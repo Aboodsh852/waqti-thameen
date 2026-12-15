@@ -1,3 +1,4 @@
+import {management,localDay,selected,summary} from './club.mjs'
 const enc = new TextEncoder()
 const bytes = x => enc.encode(x)
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('')
@@ -46,7 +47,7 @@ async function dispatch(request, env, ctx) {
   const url = new URL(request.url), path=request.method+' '+url.pathname
   const sql=(query,...args)=>DB.prepare(query).bind(...args)
   const now=Date.now()
-  if(path==='GET /v1/selection') return reply(await sql('SELECT * FROM selections ORDER BY period DESC LIMIT 1').first())
+  if(path==='GET /v1/selection') return reply(await selected(sql,localDay(now)))
   check(PEPPER,503,'offline')
   const post=request.method==='POST'
   check(post || request.method==='GET',405)
@@ -90,9 +91,13 @@ async function dispatch(request, env, ctx) {
   const row=await sql('SELECT reader FROM sessions WHERE digest=? AND expires>?',hash,now).first()
   check(row,401,'session')
   const user=row.reader
+  if(url.pathname==='/v1/role'||url.pathname.startsWith('/v1/admin'))
+    return management({path,sql,DB,user,now,body,limit,reply,check,clean})
   if(path==='POST /v1/logout') { await sql('DELETE FROM sessions WHERE digest=?',hash).run(); return reply({ok:true}) }
   if(path==='POST /v1/delete') {
+    check(!await sql('SELECT 1 FROM administrators WHERE reader=?',user).first(),403,'owner')
     const account=await sql('SELECT salt, verifier FROM readers WHERE id=?',user).first()
+    clean(body.password,128,12)
     await limit('delete:'+user,6)
     check(crypto.subtle.timingSafeEqual(bytes(account.verifier),bytes(await passwordHash(PEPPER,body.password,account.salt))),403,'credentials')
     await sql('DELETE FROM readers WHERE id=?',user).run()
@@ -106,9 +111,12 @@ async function dispatch(request, env, ctx) {
     check(body.data && typeof body.data==='object' && Number.isSafeInteger(body.version) && body.version>=0)
     await limit('save:'+user,180)
     const payload=JSON.stringify(body.data)
-    const out=body.version===0?
-      await sql('INSERT OR IGNORE INTO shelves VALUES (?,1,?)',user,payload).run():
-      await sql('UPDATE shelves SET payload=?, version=version+1 WHERE reader=? AND version=?',payload,user,body.version).run()
+    const update = body.version===0?
+      sql('INSERT OR IGNORE INTO shelves VALUES (?,1,?)',user,payload):
+      sql('UPDATE shelves SET payload=?, version=version+1 WHERE reader=? AND version=?',payload,user,body.version)
+    const [out] = await DB.batch([update,
+      sql('INSERT OR REPLACE INTO usage_summary(reader,activity,minutes,completed,read_count) SELECT ?,?,?,?,? WHERE changes()=1',user,...summary(body.data))
+    ])
     check(out.meta.changes===1,409,'conflict')
     return reply({version:body.version+1})
   }
