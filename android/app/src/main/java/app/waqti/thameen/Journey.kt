@@ -45,6 +45,9 @@ import kotlin.math.roundToInt
     var text by remember{ mutableStateOf(s.str("note-"+b.id)) }
     Popup("فوائدي الخاصة",{n.dialog=""}){
         Label(b.title,16,Teal,true)
+        if(s.int("total-"+b.id)>0)TextButton({
+            text=(text+"\nص "+ar(s.int("pos-"+b.id)+1)+"  •  ").trimStart().take(2500)
+        }){Label("أضف رقم الصفحة الحالية",14,Teal)}
         Field(text,"ماذا تعلّمت؟",2500,multi=true){text=it}
         Action("حفظ",O.Done){s.note(b,text);n.dialog=""}
     }
@@ -120,12 +123,14 @@ import kotlin.math.roundToInt
             }
             Action("سجّل وقت القراءة",O.Timer){n.dialog="timer"}
         }
+        ProgressJourney()
         Head("أوسمة القراءة")
         Panel {
             Badge("خطوتك الأولى",O.AutoStories,s.finished,1,"كتاب")
             Badge("موعد لا يفوت",O.LocalFireDepartment,s.streak,3,"أيام متتالية")
             Badge("ساعة بين الكتب",O.Schedule,s.week,60,"دقيقة في ٧ أيام")
             Badge("صيّاد الفوائد",O.EditNote,s.all.count{s.str("note-"+it.id)!=""},3,"كتب بفوائد")
+            Badge("رحّالة المكتبات",O.Public,s.all.count{it.pdf&&s.int("total-"+it.id)>0},5,"كتب رقمية")
         }
         Head("مسابقة اليوم")
         if(s.logged)Quiz() else Connect()
@@ -185,9 +190,10 @@ import kotlin.math.roundToInt
                 Action("مزامنة الآن",O.Sync,enabled=!s.busy){s.runTask{s.sync()}}
                 if(s.conflict) Action("مراجعة التعارض",light=true){n.dialog="conflict"}
             }
+            if(s.admin)Action("لوحة إدارة المبادرة",O.AdminPanelSettings){n.overlay="admin"}
             Label("عند الخروج تبقى مكتبة الحساب محفوظة على الجهاز. الملف المستورد نفسه لا ينتقل إلى أجهزتك الأخرى.",14,Muted)
             Action("تسجيل الخروج",O.Logout,light=true,enabled=!s.busy){s.runTask{s.leave();n.go(0)}}
-            TextButton({n.dialog="delete"}){Label("حذف الحساب والبيانات",14,Color(0xff994541))}
+            if(!s.admin)TextButton({n.dialog="delete"}){Label("حذف الحساب والبيانات",14,Color(0xff994541))}
         }else{
             var register by remember{mutableStateOf(true)}
             var phone by remember{mutableStateOf(false)}

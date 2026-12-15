@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
     var count by remember{mutableIntStateOf(pages.size)}
     var error by remember{mutableStateOf("")}
     var attempt by remember{mutableIntStateOf(0)}
+    var progress by remember{mutableIntStateOf(-1)}
     var tools by remember{mutableStateOf(false)}
     var jump by remember{mutableStateOf(false)}
     var quiet by remember{mutableStateOf(false)}
@@ -55,12 +56,15 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
     val bg=when(s.int("paper")){1->Color(0xffFCF3DD);2->Color(0xff10272C);else->Paper}
     val fg=if(night)Color(0xffDEEAE7) else Ink
     val font=s.int("font",24).coerceIn(18,36)
-    val mark=s.int("mark-"+book.id,-1)
+    val marks=s.markers(book)
+    val marked=page in marks
+    var search by remember{mutableStateOf("")}
     LaunchedEffect(attempt) {
         error=""
         try {
             if(book.pdf){
-                val f=s.content(book)
+                progress=-1
+                val f=s.content(book){progress=it}
                 count=withContext(Dispatchers.IO) {PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY)).use{it.pageCount}}
                 pdf=f
             }else if(book.local){
@@ -87,7 +91,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
         if(!quiet) Row(fill.padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton({n.back()}){Icon(O.ArrowForward,"عودة",tint=fg)}
             Label(book.title,17,fg,true,Modifier.weight(1f),1)
-            IconButton({s.set("mark-"+book.id,if(page==mark)-1 else page)}){Icon(if(page==mark)F.Bookmark else O.BookmarkBorder,"فاصل",tint=if(page==mark)Gold else fg)}
+            IconButton({s.toggleMark(book,page)}){Icon(if(marked)F.Bookmark else O.BookmarkBorder,"فاصل",tint=if(marked)Gold else fg)}
             IconButton({n.dialog="note"}){Icon(O.EditNote,"فائدة",tint=fg)}
             IconButton({tools=true}){Icon(O.Tune,"إعدادات",tint=fg)}
         }
@@ -98,7 +102,13 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
                     Label(error,15,fg)
                     Action("أعد المحاولة"){attempt++}
                 }
-                count==0->CircularProgressIndicator()
+                count==0->Column(fill.padding(30.dp),verticalArrangement=gap,horizontalAlignment=Alignment.CenterHorizontally){
+                    Cover(book,Modifier.width(128.dp))
+                    Label(book.title,19,fg,true,lines=2,center=true)
+                    Panel {LoadingRow(if(progress>=0)"تنزيل الكتاب" else "نجهّز صفحتك",progress)}
+                    Label("سيعود بك القارئ إلى آخر صفحة محفوظة",14,fg)
+                    Action("إلغاء",light=true){n.back()}
+                }
                 book.pdf->pdf?.let{key(page){PdfPage(it,page,night)}}
                 page in pages.indices->key(page){
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(25.dp,24.dp,25.dp,38.dp)) {
@@ -114,6 +124,11 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
                     }
                 }
             }
+        }
+        if(count>10&&!quiet){
+            var preview by remember{mutableFloatStateOf(-1f)}
+            if(preview>=0f)Label("صفحة ${ar(preview.toInt()+1)}",13,fg,true,fill,center=true)
+            Slider(if(preview>=0)preview else page.toFloat(),{preview=it},Modifier.padding(horizontal=22.dp).height(29.dp),valueRange=0f..(count-1).toFloat(),onValueChangeFinished={if(preview>=0)page=preview.toInt();preview=-1f})
         }
         if(count>0) Row(fill.padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
             IconButton({page--},enabled=page>0){Icon(O.ChevronRight,"السابق",tint=if(page>0)fg else Muted)}
@@ -131,7 +146,24 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
             Slider(font.toFloat(),{s.set("font",it.toInt())},valueRange=18f..36f,steps=8)
         }else Label("باعد بين إصبعَيك لتكبير الصفحة، واسحب للتنقّل داخلها.")
         Label("تُسجّل كل دقيقة مكتملة أثناء فتح القارئ ضمن وِردك.",14,Muted)
-        if(mark in 0 until count)Action("انتقل إلى الفاصل  ·  ${ar(mark+1)}",O.Bookmark){page=mark;tools=false}
+        if(marks.isNotEmpty()){
+            Label("فواصلك  ·  اختر صفحة",14,Teal,true)
+            Row(fill.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(8.dp)){
+                marks.filter{it in 0 until count}.forEach { m->
+                    Action(ar(m+1),O.Bookmark,mod=Modifier.widthIn(min=70.dp),light=true){page=m;tools=false}
+                }
+            }
+        }
+        if(!book.pdf){
+            Field(search,"ابحث داخل النص",60){search=it}
+            if(search.isNotBlank()){
+                val found=remember(search,pages){ pages.indices.filter{pages[it].contains(search.trim(),true)}.take(30) }
+                if(found.isEmpty()) Label("لا توجد نتائج مطابقة",13,Muted)
+                else Row(fill.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(8.dp)){
+                    found.forEach { m->Action("ص ${ar(m+1)}",mod=Modifier.widthIn(min=58.dp),light=true){page=m;tools=false;search=""} }
+                }
+            }
+        }
         Action("تمّ",light=true){tools=false}
     }
     if(jump)Popup("انتقال إلى صفحة",{jump=false}){

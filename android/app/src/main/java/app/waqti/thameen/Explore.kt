@@ -45,13 +45,14 @@ import android.net.Uri
                 Label("صفحة ${ar(pos)} من ${ar(total)}",12,Teal)
             } else Label(when{
                 b.local->"ملف شخصي"
-                b.pdf->"PDF  ·  هنداوي"
+                b.pdf->if(s.file(b).exists())"جاهز بلا اتصال" else "PDF  ·  "+b.publisher
                 b.readable->"متاح بلا إنترنت"
                 b.url.isNotEmpty()->"بيانات الكتاب"
                 else->"أرشيف المبادرة"
             },12,Teal)
         }
         if(resume) Icon(O.ChevronLeft,null,tint=Teal)
+        else if(b.pdf)Glyph(O.AutoStories,"اقرأ مباشرة"){n.origin=n.overlay;n.read(b)}
         else Glyph(if(s.saved(b))F.Bookmark else O.BookmarkBorder,"حفظ الكتاب"){s.save(b)}
     }
 }
@@ -71,8 +72,9 @@ import android.net.Uri
         catch(e:Exception){if(e !is CancellationException)error="تعذّر البحث. جرّب الفهرس الآخر أو أعد المحاولة."}
     }
     Page("مكتبتي",extra={Glyph(O.FileUpload,"استيراد ملف",import)}){
+        Portal()
         Field(query,"ابحث بالعنوان أو المؤلف"){query=it}
-        Choices(listOf("الكل","المحفوظة","بحث عالمي","فوائدي"),n.filter){n.filter=it}
+        Choices(listOf("الكل","المحفوظة","بحث عالمي","فوائدي","المنزّلة","السجل"),n.filter){n.filter=it}
         if(n.filter==2) {
             Choices(listOf("Open Library","Google Books"),if(google)1 else 0){google=it==1;page=0}
             Action("ابحث في الفهرس",O.Search,enabled=query.isNotBlank()){page=0;term=query.trim();attempt++}
@@ -94,10 +96,11 @@ import android.net.Uri
                 Action("أضف كتابًا من جهازك  ·  PDF أو TXT",O.Add,light=true,doIt=import)
                 Label("يبقى الملف على الجهاز. تُزامَن بيانات الكتاب وفوائدك مع حسابك.",12,Muted)
             }
-            val list=(s.books+s.all).distinctBy{it.id}.filter {
+            val list=(if(n.filter==5)s.recent() else (s.books+s.all).distinctBy{it.id}).filter {
                 (it.title+" "+it.author).contains(query.trim(),true)&&when(n.filter){
                     1->s.saved(it)
                     3->s.str("note-"+it.id).isNotBlank()
+                    4->(it.pdf||it.local)&&s.file(it).isFile
                     else->true
                 }
             }
@@ -122,20 +125,18 @@ import android.net.Uri
         }
         if(b.readable) {
             Action(if(s.int("total-"+b.id)>0)"تابع القراءة" else "افتح الكتاب",O.AutoStories){n.read(b)}
-            if(b.pdf&&!b.local)Label("نسخة هنداوي المتاحة للقراءة. تُحمّل على جهازك عند الفتح الأول.",13,Muted)
-        } else if(b.id.startsWith("club-")){
-            if(b==s.selection) {
-                val k="part-"+b.id
-                val count=s.int(k)
-                Panel {
-                    Head("أوراد كتاب الشهر")
-                    Label("قراءة ${ar(s.period)}  ·  ثبّت إنجازك من نسختك الخاصة. هذا السجل شخصي.",14,Muted)
-                    Meter(count.toFloat()/s.parts)
-                    Label("أتممت ${ar(count)} من ${ar(s.parts)}")
-                    if(count<s.parts)Action("أتممت الورد ${ar(count+1)}",O.Done){s.set(k,count+1);if(count+1==s.parts)s.set(key,true)}
-                    if(count>0)TextButton({s.set(k,count-1);s.set(key,false)}){Label("تراجع عن آخر ورد",14,Teal)}
+            if(b.pdf&&!b.local){
+                var offline by remember(b){mutableStateOf(s.file(b).isFile)}
+                Label("${b.publisher}  ·  ${b.subject}  •  "+if(offline)"متاح الآن بلا اتصال" else "تنزيل مرة واحدة عند الفتح",13,Muted)
+                if(offline)TextButton({
+                    if(s.file(b).delete()){offline=false;s.notice="أُزيل التنزيل واحتُفظ بموضعك"}
+                }){Label("إزالة التنزيل من هذا الجهاز",13,Teal)}
+                if(s.admin)Action("إنشاء خطة لهذا الكتاب",O.Event,light=true){
+                    n.planBook=b;n.overlay="admin";n.book=null;n.origin=""
                 }
             }
+        } else if(b.id.startsWith("club-")){
+            if(b==s.selection)PlanReader(b)
             Action("الانتقال إلى قناة المبادرة",O.OpenInNew,light=true){browser.openUri(CHANNEL)}
         } else if(b.url.startsWith("https://openlibrary.org/")||b.url.startsWith("https://books.google.com/")){
             Action("افتح بيانات الكتاب في المصدر",O.OpenInNew){browser.openUri(b.url)}
@@ -187,6 +188,7 @@ import android.net.Uri
     val n=nav;val s=lib
     Page("مجلس القرّاء",extra={Glyph(O.Info,"عن المبادرة"){n.overlay="about"}}){
         Monthly()
+        Upcoming()
         Panel(color=Mist) {
             Label("سؤال المجلس",14,Teal,true)
             Label("أيّ فكرة غيّرت نظرتك إلى الوقت هذا الأسبوع؟",18,Ink,true)

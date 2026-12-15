@@ -31,6 +31,7 @@ import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
@@ -78,10 +79,16 @@ class MainActivity:ComponentActivity(){
     var book by mutableStateOf<Book?>(null)
     var dialog by mutableStateOf("")
     var filter by mutableIntStateOf(0)
-    fun go(i:Int,f:Int=0){tab=i;filter=f;overlay="";dialog="";book=null}
-    fun detail(b:Book){book=b;overlay="detail"}
+    var origin by mutableStateOf("")
+    var planBook by mutableStateOf<Book?>(null)
+    fun go(i:Int,f:Int=0){tab=i;filter=f;overlay="";dialog="";book=null;origin="";planBook=null}
+    fun detail(b:Book){if(overlay!="detail")origin=overlay;book=b;overlay="detail"}
     fun read(b:Book){book=b;overlay="reader"}
-    fun back(){if(overlay=="reader")overlay="detail" else {overlay="";book=null}}
+    fun back(){when(overlay){
+        "reader"->overlay="detail"
+        "detail"->{overlay=origin;origin="";book=null}
+        else->{overlay="";book=null;origin=""}
+    }}
 }
 val LocalRoute=staticCompositionLocalOf<Route>{error("route")}
 val LocalStore=staticCompositionLocalOf<Library>{error("store")}
@@ -153,26 +160,10 @@ val lib:Library @Composable get()=LocalStore.current
     Image(painterResource(R.drawable.brand),"شعار مبادرة وقتي ثمين",Modifier.size((size*.77).dp,size.dp),contentScale=ContentScale.Crop)
 }
 @Composable fun Cover(b:Book,mod:Modifier) {
-    val index=listOf("train","letters","olive").indexOf(b.id)
     Box(mod.aspectRatio(.67f).shadow(5.dp,RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp))
         .background(Brush.linearGradient(listOf(if(b.id=="club-nuqta")Color(0xff125C63) else Teal,Ink))),
         contentAlignment=Alignment.Center) {
-        if(index>=0){
-            val ctx=LocalContext.current
-            val img=remember(index){
-                val src=BitmapFactory.decodeResource(ctx.resources,R.drawable.jackets)
-                val w=src.width/3
-                Bitmap.createBitmap(src,w*index+3,0,w-6,src.height).asImageBitmap()
-            }
-            Image(img,b.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        } else {
-            Box(Modifier.fillMaxSize().padding(5.dp).border(.7.dp,Gold.copy(.7f),RoundedCornerShape(6.dp)))
-            Column(Modifier.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                Icon(if(b.local)O.Description else O.AutoStories,null,Modifier.size(18.dp),Honey)
-                Spacer(Modifier.height(5.dp))
-                Text(b.title,fontFamily=Script,fontSize=16.sp,color=Paper,textAlign=TextAlign.Center,maxLines=3,overflow=TextOverflow.Ellipsis)
-            }
-        }
+        Painting(b)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(.15f),.026f to Paper.copy(.17f),.055f to Color.Black.copy(.09f),.09f to Color.Transparent)))
     }
 }
@@ -180,6 +171,8 @@ val lib:Library @Composable get()=LocalStore.current
     val n=remember{Route()}
     val holder=rememberSaveableStateHolder()
     val snack=remember{SnackbarHostState()}
+    var opening by rememberSaveable{mutableStateOf(true)}
+    LaunchedEffect(Unit){delay(650);opening=false}
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)s.runTask{n.read(s.import(uri))}
     }
@@ -208,11 +201,19 @@ val lib:Library @Composable get()=LocalStore.current
             Box(Modifier.fillMaxSize().padding(pads),contentAlignment=Alignment.TopCenter) {
                 Box(Modifier.widthIn(max=720.dp).fillMaxSize()) {
                     val page=n.overlay.ifEmpty{"tab"+n.tab}
-                    holder.SaveableStateProvider(s.owner+page+(n.book?.id?:"")){
+                    val enter=remember(page){Animatable(0f)}
+                    LaunchedEffect(page){enter.animateTo(1f,tween(280,easing=FastOutSlowInEasing))}
+                    Box(Modifier.fillMaxSize().graphicsLayer{
+                        alpha=enter.value
+                        translationY=(1f-enter.value)*32f
+                    }){
+                    holder.SaveableStateProvider(s.owner+page+(if(page=="reader"||page=="detail")n.book?.id?:"" else "")){
                         when(page){
                             "reader"->Reader(n.book!!)
                             "detail"->Detail(n.book!!)
                             "about"->About()
+                            "catalog"->Catalog()
+                            "admin"->Dashboard()
                             "tab0"->Home()
                             "tab1"->Shelf{importFile.launch(arrayOf("application/pdf","text/plain"))}
                             "tab2"->Community()
@@ -220,8 +221,17 @@ val lib:Library @Composable get()=LocalStore.current
                             else->Account()
                         }
                     }
+                    }
                     if(s.busy)LinearProgressIndicator(fill)
                 }
+            }
+        }
+        AnimatedVisibility(opening,exit=fadeOut(tween(320))+scaleOut(targetScale=1.045f)){
+            Column(Modifier.fillMaxSize().background(Paper).clickable{opening=false},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                Brand(198)
+                Label("نقرأ معًا، ونرتقي مع كل صفحة",17,Teal,true)
+                Spacer(Modifier.height(24.dp))
+                LinearProgressIndicator(Modifier.width(100.dp),color=Gold,trackColor=Mist)
             }
         }
         when(n.dialog){
@@ -244,7 +254,7 @@ val lib:Library @Composable get()=LocalStore.current
                 Label(if(s.logged)"أهلًا، ${s.name}" else "أهلًا بك يا قارئ",20,Ink,true,lines=1)
                 Label(s.day.format(DateTimeFormatter.ofPattern("EEEE، d MMMM",Locale("ar"))).let{ar(it)},13,Muted)
             }
-            Glyph(O.Search,"ابحث عن كتاب"){n.go(1,2)}
+            Glyph(O.Search,"ابحث عن كتاب"){n.overlay="catalog"}
             Spacer(Modifier.width(9.dp))
             Glyph(O.BookmarkBorder,"كتبي المحفوظة"){n.go(1,1)}
         }
@@ -256,7 +266,8 @@ val lib:Library @Composable get()=LocalStore.current
                     Label("وِرد اليوم",21,Paper,true);Spacer(Modifier.width(9.dp));Icon(O.Tune,"تعديل الهدف",Modifier.size(18.dp),Honey)
                 }
                 Label("${ar(s.minutes)} من ${ar(s.goal)} دقيقة",15,Paper)
-                Meter(s.minutes.toFloat()/s.goal,Honey,Paper.copy(.25f))
+                val amount by animateFloatAsState((s.minutes.toFloat()/s.goal).coerceIn(0f,1f),tween(700),label="ورد")
+                Meter(amount,Honey,Paper.copy(.25f))
                 Spacer(Modifier.height(1.dp))
                 Row(Modifier.clip(CircleShape).background(Honey).clickable{n.dialog="timer"}.padding(horizontal=15.dp,vertical=9.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -275,6 +286,7 @@ val lib:Library @Composable get()=LocalStore.current
             Head("تابع القراءة")
             BookRow(last,true)
         }
+        if(last!=null)ForYou()
         Head("قراءات قصيرة","كل الكتب"){n.go(1)}
         Row(fill,Arrangement.spacedBy(15.dp)){
             s.books.take(3).forEach { b->
@@ -286,8 +298,11 @@ val lib:Library @Composable get()=LocalStore.current
                 }
             }
         }
+        Portal()
+        if(last==null)ForYou()
         Head("من المبادرة","عن وقتي ثمين"){n.overlay="about"}
         Monthly()
+        Upcoming()
         Spacer(Modifier.height(15.dp))
     }
 }

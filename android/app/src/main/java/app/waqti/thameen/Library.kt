@@ -28,14 +28,20 @@ const val CHANNEL="https://t.me/Waqti_th"
 fun ar(n:Any)=n.toString().map { if(it in '0'..'9') '٠'+(it-'0') else it }.joinToString("")
 fun arr(a:JSONArray?)=List(a?.length()?:0){ a!!.getJSONObject(it) }
 fun obj(vararg pairs:Pair<String,Any>)=JSONObject().apply { pairs.forEach { put(it.first,it.second) } }
-data class Book(val id:String,val title:String,val author:String,val pages:List<String> = emptyList(),val url:String="") {
-    val pdf get()=id.matches(Regex("h[0-9]{8}")) || id.startsWith("pdf-")
+data class Book(val id:String,val title:String,val author:String,val pages:List<String> = emptyList(),val url:String="",val topic:String="") {
+    val pdf get()=id.startsWith("pdf-")||id.matches(hindawi)||id.matches(aco)
+    val publisher get()=if(id.matches(aco)) "المجموعات العربية" else if(id.matches(hindawi)) "هنداوي" else ""
+    val remote get()=when {
+        id.matches(hindawi)->"https://downloads.hindawi.org/books/"+id.drop(1)+".pdf"
+        id.matches(aco)->"https://mc.dlib.nyu.edu/files/books/$id/${id}_lo.pdf"
+        else->""
+    }
     val local get()=id.startsWith("pdf-")||id.startsWith("txt-")
     val readable get()=pages.isNotEmpty()||pdf||id.startsWith("txt-")
-    fun json()=obj("id" to id,"title" to title,"author" to author,"url" to url)
+    fun json()=obj("id" to id,"title" to title,"author" to author,"url" to url,"topic" to topic)
     companion object {
         fun parse(j:JSONObject)=Book(j.getString("id"),j.getString("title"),j.optString("author"),
-            j.optJSONArray("pages")?.let { a->List(a.length()){a.getString(it)} }.orEmpty(),j.optString("url"))
+            j.optJSONArray("pages")?.let { a->List(a.length()){a.getString(it)} }.orEmpty(),j.optString("url"),j.optString("topic"))
     }
 }
 
@@ -48,6 +54,13 @@ fun message(e:Throwable)=when((e as? ServiceError)?.code){
     "conflict"->"هناك نسخة أحدث. افتح حسابي لمراجعة المزامنة"
     "unavailable"->"تعذّر إنشاء الحساب. جرّب تسجيل الدخول"
     "invalid"->"تحقّق من طول النص والحقول المطلوبة"
+    "date"->"موعد البداية غير صالح أو مضى"
+    "pages"->"راجع الصفحات وعدد أيام القراءة"
+    "started"->"الخطة الجارية ثابتة ولا يمكن إلغاؤها"
+    "overlap"->"تتداخل هذه التواريخ مع خطة منشورة"
+    "admin"->"هذه العملية مخصّصة للإدارة"
+    "source"->"المصدر لم يرسل نسخة PDF صالحة. جرّب لاحقًا أو اختر إصدارًا آخر."
+    "space"->"لا توجد مساحة كافية لحفظ هذا الملف"
     "size"->"تجاوزت السعة المسموحة"
     "file"->"لم أتمكن من فتح الملف. اختر PDF غير محمي أو نص UTF-8"
     else->"تعذّر الاتصال. تحقّق من الإنترنت وحاول مجددًا"
@@ -142,24 +155,59 @@ class Library(val app:Application):AndroidViewModel(app) {
     var notice by mutableStateOf("")
     var conflict by mutableStateOf(false)
     var selection by mutableStateOf(books[6])
+    var stock by mutableStateOf<List<String>>(emptyList())
+    var currentPlan by mutableStateOf(JSONObject())
+    var admin by mutableStateOf(false)
+    val nextPlan get()=currentPlan.optJSONObject("next")
     var period by mutableStateOf("2026-11")
     var parts by mutableIntStateOf(7)
     var day by mutableStateOf(LocalDate.now())
     init {
-        refresh()
         viewModelScope.launch {
-            runCatching {request("selection")}.onSuccess {
-                if(it.optString("id").startsWith("club-")) {
-                    selection=Book.parse(it)
-                    parts=it.optInt("parts",7).coerceIn(1,60)
-                    period=it.optString("period")
-                }
+            stock=withContext(Dispatchers.IO) {
+                app.assets.open("catalog.tsv").bufferedReader().use { it.readLines() }
+            }
+        }
+        refresh()
+    }
+    suspend fun club(){
+        val j=request("selection")
+        if(j.optString("id").startsWith("club-")){
+            currentPlan=j;selection=Book.parse(j)
+            parts=j.optInt("parts",7).coerceIn(1,60)
+            period=j.optString("period")
+        }
+    }
+    private var lastRefresh=0L
+    fun refresh(){
+        day=LocalDate.now()
+        if(logged)schedule()
+        if(System.currentTimeMillis()-lastRefresh>60000) {
+            lastRefresh=System.currentTimeMillis()
+            viewModelScope.launch {
+                runCatching{club()}
+                role()
             }
         }
     }
-    fun refresh(){ day=LocalDate.now(); if(logged) schedule() }
+    suspend fun role(){
+        val who=token
+        if(who.isNotEmpty()) runCatching{request("role",token=who)}.onSuccess{
+            if(who==token)admin=it.optBoolean("admin")
+        }
+    }
     fun int(key:String,default:Int=0)=data.optInt(key,default)
     fun str(key:String)=data.optString(key)
+    fun markers(b:Book):List<Int>{
+        val old=int("mark-"+b.id,-1)
+        return (str("marks-"+b.id).split(",").mapNotNull{it.toIntOrNull()}+old).filter{it>=0}.distinct().sorted()
+    }
+    fun toggleMark(b:Book,page:Int)=edit{
+        val marks=markers(b)
+        val result=if(page in marks)marks-page else (marks+page).takeLast(100)
+        put("marks-"+b.id,result.joinToString(","))
+        put("mark-"+b.id,result.lastOrNull()?:-1)
+    }
     val goal get()=int("goal",20).coerceIn(5,120)
     val minutes get()=int("min-$day")
     val streak get():Int {
@@ -186,9 +234,15 @@ class Library(val app:Application):AndroidViewModel(app) {
     private fun JSONObject.add(b:Book) {
         if(find(b.id)==null)put("custom",(optJSONArray("custom")?:JSONArray()).put(b.json()))
     }
+    fun recent():List<Book>{
+        val ids=(listOf(str("last"))+str("recent").split(",")).distinct().filter{it.isNotEmpty()}
+        val map=all.associateBy{it.id}
+        return ids.mapNotNull{map[it]}
+    }
     fun save(b:Book)=edit { add(b);put("saved-"+b.id,!saved(b)) }
     fun position(b:Book,p:Int,n:Int)=edit{
         add(b);put("last",b.id);put("pos-"+b.id,p);put("total-"+b.id,n)
+        put("recent",(listOf(b.id)+str("recent").split(",")).distinct().take(10).joinToString(","))
     }
     fun note(b:Book,n:String)=edit{ add(b); put("note-"+b.id,n) }
     fun log(minutes:Int,book:Book?=null) {
@@ -240,13 +294,14 @@ class Library(val app:Application):AndroidViewModel(app) {
     }
     private fun switch(to:JSONObject?) {
         task?.cancel()
-        vault.save(to);account=to
+        vault.save(to);account=to;admin=false
         data=cached();version=prefs.getInt("version",0);changed=prefs.getBoolean("dirty",false)
         status="";conflict=false
     }
     suspend fun auth(path:String,input:JSONObject) {
         val session=request(path,input)
         switch(session)
+        role()
         sync()
     }
     suspend fun leave(password:String?=null) {
@@ -262,7 +317,7 @@ class Library(val app:Application):AndroidViewModel(app) {
     }
     val libraryDir get()= File(app.filesDir,owner).apply { mkdirs() }
     fun file(b:Book):File {
-        require(Regex("[a-zA-Z0-9-]+").matches(b.id))
+        require(Regex("[a-zA-Z0-9_-]+").matches(b.id))
         return File(libraryDir,b.id)
     }
     private fun copy(input:InputStream, out:File,limit:Int) {
@@ -290,13 +345,48 @@ class Library(val app:Application):AndroidViewModel(app) {
         }
         save(book);return book
     }
-    suspend fun content(b:Book):File=withContext(Dispatchers.IO) {
+    suspend fun content(b:Book, progress:(Int)->Unit={}):File=withContext(Dispatchers.IO) {
         val f=file(b)
-        if(!f.exists()&&!b.local&&b.pdf) {
-            val c=connection("https://downloads.hindawi.org/books/"+b.id.drop(1)+".pdf")
-            try { copy(c.inputStream,f,30000000) } finally {c.disconnect()}
+        if(!f.exists()&&!b.local&&b.remote.isNotEmpty()) {
+            val c=connection(b.remote)
+            val tmp=File.createTempFile("download",".part",f.parentFile)
+            try {
+                if(c.responseCode!=200) throw ServiceError("source")
+                val bytes=c.contentLengthLong
+                val limit=300_000_000L
+                if(bytes>limit)throw ServiceError("size")
+                if(f.parentFile!!.usableSpace<bytes.coerceAtLeast(1L)+32_000_000)throw ServiceError("space")
+                c.inputStream.buffered().use{src->
+                    tmp.outputStream().buffered().use{dest->
+                        val chunk=ByteArray(65536)
+                        var count=0L
+                        var shown=-1
+                        while(true){
+                            ensureActive()
+                            val n=src.read(chunk)
+                            if(n<0)break
+                            count+=n
+                            if(count>limit)throw ServiceError("size")
+                            dest.write(chunk,0,n)
+                            val percent=if(bytes>0)((count*100)/bytes).toInt().coerceAtMost(99) else -1
+                            if(percent!=shown){shown=percent;withContext(Dispatchers.Main){progress(percent)}}
+                        }
+                        if(bytes>0&&count!=bytes)throw ServiceError("source")
+                    }
+                }
+                val header=tmp.inputStream().use { it.readBytesPrefix() }
+                if(!header.contains("%PDF-"))throw ServiceError("source")
+                android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(tmp,android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use{
+                    if(it.pageCount==0)throw ServiceError("source")
+                }
+                if(!tmp.renameTo(f))throw ServiceError("space")
+            }finally{tmp.delete();c.disconnect()}
         }
         if(!f.exists())throw ServiceError("file")
         f
+    }
+    private fun InputStream.readBytesPrefix():String{
+        val buf=ByteArray(1024)
+        return String(buf,0,read(buf).coerceAtLeast(0),Charsets.US_ASCII)
     }
 }

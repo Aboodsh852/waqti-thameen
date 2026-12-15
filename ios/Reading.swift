@@ -29,7 +29,13 @@ struct Reader: View {
         let night = s.num("paper")==2
         VStack(spacing: 10) {
             if !error.isEmpty { Text(error) }
-            else if count == 0 { ProgressView() }
+            else if count == 0 {
+                VStack(spacing:24) {
+                    Jacket(book:book).frame(width:125)
+                    ProgressView("نجهّز صفحتك")
+                    Button("إلغاء") { dismiss() }
+                }
+            }
             else {
                 ProgressView(value: Double(position+1)/Double(count))
                 if let pdf { PDFCanvas(document:pdf,page:position) }
@@ -72,7 +78,7 @@ struct Reader: View {
                 else {
                     let path = try s.localFile(book.id)
                     if book.pdf && !FileManager.default.fileExists(atPath:path.path) {
-                        let url = URL(string:"https://downloads.hindawi.org/books/"+String(book.id.dropFirst())+".pdf")!
+                        guard let url = book.pdfURL else { throw Issue("مصدر غير متاح") }
                         let (tmp,_) = try await URLSession.shared.download(from:url)
                         guard PDFDocument(url:tmp) != nil else { throw Issue("ملف غير صالح") }
                         try FileManager.default.moveItem(at:tmp,to:path)
@@ -91,7 +97,9 @@ struct Reader: View {
                 }
                 guard count > 0 else { throw Issue("لا توجد صفحات") }
                 position = min(count-1,max(0,s.num("pos-"+book.id)))
-                s.set("last",book.id)
+                s.set("last",book.id,book:book)
+                let previous = (s.shelf["recent"] as? String ?? "").split(separator:",").map { String($0) }.filter { $0 != book.id }
+                s.set("recent",([book.id]+previous.prefix(9)).joined(separator:","))
                 s.set("total-"+book.id,count)
             } catch { self.error = "تعذّر فتح الكتاب. تحقّق من الاتصال أو استورد الملف على هذا الجهاز." }
         }
@@ -228,12 +236,14 @@ struct Profile: View {
                         defer { submitting = false }
                         let session = try await s.call(register ? "register" : "login",["identifier":id,"name":name,"password":password])
                         try s.change(session)
+                        await s.checkRole()
                         password = ""
                         await s.sync()
                     }
                 }.disabled(id.isEmpty || password.count < 12 || submitting || (register && name.count < 2))
             } else {
                 Text(s.account["name"] as? String ?? "قارئ")
+                if s.admin { NavigationLink("لوحة إدارة المبادرة") { Management(chosen:nil) } }
                 Button("مزامنة الآن") { Task { await s.sync() } }
                 if s.conflict {
                     Button("تجاهل التغييرات المحلية وتحميل نسخة الخادم",role:.destructive) { Task { await s.sync(discard:true) } }
@@ -245,7 +255,7 @@ struct Profile: View {
                         try s.change([:])
                     }
                 }
-                Button("حذف حسابي",role:.destructive) { deleting = true }
+                if !s.admin { Button("حذف حسابي",role:.destructive) { deleting = true } }
             }
             Text("تُزامَن بيانات المكتبة والفوائد مع الحساب في Cloudflare. الملفات الشخصية تبقى على الجهاز.")
         }.navigationTitle("حسابي")

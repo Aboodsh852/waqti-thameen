@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
     @StateObject private var store = Store()
     var body: some Scene {
         WindowGroup {
-            Root()
-                .environmentObject(store)
+            Welcome().environmentObject(store)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar"))
                 .tint(teal)
@@ -44,15 +43,11 @@ struct Jacket: View {
     var body: some View {
         Group {
             if let i = ["train","letters","olive"].firstIndex(of: book.id),
-               let file = Bundle.main.path(forResource: "jackets", ofType: "png"),
-               let image = UIImage(contentsOfFile: file)?.cgImage,
+               let image = UIImage(named:"jackets.png")?.cgImage,
                let cover = image.cropping(to: CGRect(x: i*image.width/3+3, y: 0, width: image.width/3-6, height: image.height)) {
                 Image(uiImage: UIImage(cgImage: cover)).resizable()
             } else {
-                ZStack {
-                    LinearGradient(colors: [teal,ink], startPoint: .top, endPoint: .bottom)
-                    Text(book.title).font(.headline).foregroundStyle(honey).padding(6).minimumScaleFactor(0.45)
-                }
+                ArtCover(book:book)
             }
         }.aspectRatio(0.67, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 9)).shadow(radius: 3, y: 2)
     }
@@ -103,7 +98,7 @@ struct Today: View {
                     Spacer()
                     Label("\(s.books.filter{s.flag("done-"+$0.id)}.count) كتب مكتملة",systemImage: "checkmark.seal")
                 }.foregroundStyle(teal).font(.subheadline.bold())
-                if let last = s.books.first(where: { $0.id == s.shelf["last"] as? String }) {
+                if let last = s.books.first(where: { $0.id == (s.shelf["last"] as? String) }) {
                     NavigationLink("تابع القراءة  ·  "+last.title) { Detail(book: last) }
                 }
                 Text("قراءات قصيرة").font(.title3.bold())
@@ -117,8 +112,13 @@ struct Today: View {
                         }.buttonStyle(.plain)
                     }
                 }
+                DigitalEntrance()
+                Suggestions()
                 Text("من المبادرة").font(.title3.bold())
                 Monthly()
+                if let next=s.current["next"] as? JSON {
+                    Text("القراءة التالية  ·  "+(next["title"] as? String ?? "")+"  ·  "+(next["start"] as? String ?? "")).foregroundStyle(teal).font(.footnote)
+                }
             }.padding(.horizontal,18).padding(.bottom,12).foregroundStyle(ink)
         }
         .sheet(isPresented: $timer) { Session() }
@@ -162,6 +162,7 @@ struct Shelf: View {
     @State private var importing = false
     var body: some View {
         List {
+            DigitalEntrance()
             Toggle("المحفوظة فقط",isOn: $saved)
             Button("استيراد PDF أو TXT") { importing = true }
             if !text.isEmpty {
@@ -222,8 +223,10 @@ struct Detail: View {
                 }
                 if book.pages != nil || book.pdf || book.local {
                     NavigationLink("افتح الكتاب") { Reader(book:book) }.buttonStyle(.borderedProminent)
+                    if book.pdf && s.admin { NavigationLink("جدولة هذا الكتاب") { Management(chosen:book) } }
                 } else if book.id.hasPrefix("club-") {
                     if s.selected?.id == book.id {
+                        PlanDetails()
                         let key = "part-"+book.id
                         Stepper("أورادي  \(s.num(key)) من \(s.parts)",value: Binding(get:{s.num(key)},set:{s.set(key,$0)}),in:0...max(1,s.parts))
                     }

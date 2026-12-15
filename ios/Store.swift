@@ -14,9 +14,24 @@ struct Book: Identifiable, Codable, Hashable {
     var author: String
     var pages: [String]? = nil
     var url: String? = nil
-    var pdf: Bool { id.range(of: "^h[0-9]{8}$", options: .regularExpression) != nil }
+    var topic: String? = nil
+    var isArchive: Bool { id.range(of:"^(nyu|auc|aub|princeton|cornell|columbia|uaena)_aco[0-9]{6}$",options:.regularExpression) != nil }
+    var pdf: Bool { isArchive || id.range(of: "^h[0-9]{8}$", options: .regularExpression) != nil }
+    var pdfURL: URL? {
+        guard pdf else { return nil }
+        if isArchive { return URL(string:"https://mc.dlib.nyu.edu/files/books/\(id)/\(id)_lo.pdf") }
+        return URL(string:"https://downloads.hindawi.org/books/"+String(id.dropFirst())+".pdf")
+    }
+    var subject: String {
+        if let topic, !topic.isEmpty { return topic }
+        switch id {
+        case "olive","train","club-nuqta": return "روايات"
+        case "h90463596": return "فلسفة"
+        default: return "أدب"
+        }
+    }
     var local: Bool { id.hasPrefix("pdf-") || id.hasPrefix("txt-") }
-    var info: JSON { ["id": id, "title": title, "author": author, "url": url ?? ""] }
+    var info: JSON { ["id": id, "title": title, "author": author, "url": url ?? "", "topic":topic ?? ""] }
 }
 struct Issue: LocalizedError {
     var message: String
@@ -55,6 +70,9 @@ enum Credentials {
     @Published var selected: Book?
     @Published var period = "2026-11"
     @Published var parts = 7
+    @Published var admin = false
+    @Published var current: JSON = [:]
+    @Published var index: [CatalogItem] = []
     @Published var syncing = false
     @Published var conflict = false
     private var revision = 0
@@ -68,7 +86,7 @@ enum Credentials {
     var custom: [Book] {
         (shelf["custom"] as? [JSON] ?? []).compactMap {
             guard let id = $0["id"] as? String, let title = $0["title"] as? String else { return nil }
-            return Book(id: id, title: title, author: $0["author"] as? String ?? "", url: $0["url"] as? String)
+            return Book(id: id, title: title, author: $0["author"] as? String ?? "", url: $0["url"] as? String, topic:$0["topic"] as? String)
         }
     }
     var books: [Book] { catalog + custom }
@@ -77,6 +95,10 @@ enum Credentials {
         catalog = url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Book].self, from: $0) } ?? []
         selected = catalog.first(where: { $0.id == "club-nuqta" })
         load()
+        Task {
+            let items = await Task.detached(priority:.utility) { CatalogItem.load() }.value
+            index = items
+        }
     }
     func load() {
         let data = UserDefaults.standard.data(forKey: key) ?? Data()
@@ -137,11 +159,18 @@ enum Credentials {
     }
     func refresh() async {
         if let json = try? await call("selection"), let id = json["id"] as? String, let title = json["title"] as? String {
+            current = json
             selected = Book(id: id, title: title, author: json["author"] as? String ?? "")
             period = json["period"] as? String ?? period
             parts = json["parts"] as? Int ?? 7
         }
+        await checkRole()
         await sync()
+    }
+    func checkRole() async {
+        let id = owner
+        guard !token.isEmpty else { admin = false; return }
+        if let role = try? await call("role"), id==owner { admin = role["admin"] as? Bool ?? false }
     }
     func sync(discard: Bool = false) async {
         guard !token.isEmpty, !syncing else { return }
@@ -172,6 +201,7 @@ enum Credentials {
     func change(_ newAccount: JSON) throws {
         delayed?.cancel()
         try Credentials.save(newAccount)
+        admin = false
         account = newAccount
         load()
     }
@@ -179,7 +209,7 @@ enum Credentials {
         Task { do { try await work() } catch { message = error.localizedDescription } }
     }
     func localFile(_ id: String) throws -> URL {
-        guard id.range(of: "^[a-zA-Z0-9-]+$", options: .regularExpression) != nil else { throw Issue("ملف غير صالح") }
+        guard id.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { throw Issue("ملف غير صالح") }
         let dir = URL.documentsDirectory.appending(path: owner, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: id)
