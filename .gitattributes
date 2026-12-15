@@ -10,3 +10,4 @@ gradlew text eol=lf
 *.png binary
 *.ttf binary
 *.jar binary
+*.tsv text eol=lf

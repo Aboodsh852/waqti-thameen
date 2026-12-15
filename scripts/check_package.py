@@ -1,5 +1,8 @@
 """Inspect the built APK and its shared assets without starting Gradle or an emulator."""
 import hashlib
+import re
+import io
+import collections
 import json
 import pathlib
 import sys
@@ -34,7 +37,20 @@ with zipfile.ZipFile(apk) as package:
     assert len(offline) >= 3
     print(len(books), "records,", len(offline), "offline texts,", sum(len(b["pages"]) for b in offline), "pages")
     project = (root / "ios/Waqti.xcodeproj/project.pbxproj").read_text(encoding="utf8")
-    for name in ["brand.jpg", "hero.png", "jackets.png"]:
+    counts = collections.Counter()
+    ids = set()
+    with package.open("assets/catalog.tsv") as compact, (src / "assets/catalog.tsv").open("rb") as reference:
+        assert digest(compact)==digest(reference)
+    with package.open("assets/catalog.tsv") as index:
+        for row in io.TextIOWrapper(index,encoding="utf-8"):
+            code,title,author,topic,key=row.rstrip("\n").split("\t")
+            assert re.fullmatch(r"h\d{8}|(?:nyu|princeton|aub|auc|columbia|cornell|uaena)_aco\d{6}",code)
+            assert code not in ids and title and topic and key
+            ids.add(code)
+            counts[code.split("_")[0] if "_" in code else "hindawi"]+=1
+    assert len(ids)>=20000 and len(counts)==8
+    print(len(ids),"PDF references",dict(counts))
+    for name in ["brand.jpg", "hero.png", "jackets.png", "atlas.png"]:
         entry = next(x for x in names if x.endswith("/" + name))
         with package.open(entry) as included, (src / "res/drawable-nodpi" / name).open("rb") as source:
             same = digest(included) == digest(source)
