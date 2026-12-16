@@ -1,329 +1,202 @@
 package app.waqti.thameen
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.style.*
-import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.text.input.*
-import androidx.compose.foundation.text.KeyboardOptions
-import kotlinx.coroutines.*
-import org.json.JSONObject
-
+import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import android.graphics.BitmapFactory
-import android.graphics.Bitmap
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.*
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
 
-val Teal=Color(0xff207E86)
-val Aqua=Color(0xff1390A2)
-val Gold=Color(0xffDEB951)
-val Honey=Color(0xffFCE097)
-val Ink=Color(0xff123E43)
-val Muted=Color(0xff587377)
-val Mist=Color(0xffEFF8F8)
-val Line=Color(0xffE3EEEE)
-val Paper=Color.White
-val Plex=FontFamily(Font(R.font.plex),Font(R.font.plexbold,FontWeight.Bold))
-val Script=FontFamily(Font(R.font.amiri))
-val round=RoundedCornerShape(20.dp)
-val fill=Modifier.fillMaxWidth()
-val gap=Arrangement.spacedBy(14.dp)
-val O=Icons.Outlined
-val F=Icons.Filled
-
-class MainActivity:ComponentActivity(){
+class MainActivity : ComponentActivity() {
     private val store by viewModels<Library>()
-    override fun onCreate(savedInstanceState:Bundle?) {
-        super.onCreate(savedInstanceState)
+    private var want by mutableStateOf("")
+
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
         enableEdgeToEdge()
-        setContent{
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff05262B.toInt()))
+        Art.open(this)
+        Art.warm(glasses[0], 226 * resources.displayMetrics.density)
+        if (saved == null) want = intent.getStringExtra("open").orEmpty()
+        setContent {
+            val dark = when (store.int("theme", 1)) { 0 -> isSystemInDarkTheme(); 2 -> true; else -> false }
+            SideEffect { P.dark = dark }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme=lightColorScheme(primary=Teal,secondary=Aqua,onPrimary=Paper,
-                    background=Paper,surface=Paper,onSurface=Ink,onBackground=Ink,primaryContainer=Mist,outline=Muted)) {
-                    ProvideTextStyle(TextStyle(fontFamily=Plex,color=Ink,fontSize=15.sp)) { Waqti(store) }
-                }
+                MaterialTheme(
+                    (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = P.teal, onPrimary = Color.White, background = P.bg, surface = P.bg, onSurface = P.ink, onBackground = P.ink, surfaceContainerHigh = P.soft, surfaceContainerHighest = P.soft, primaryContainer = P.soft, onPrimaryContainer = P.ink, outline = P.muted)
+                ) { ProvideTextStyle(TextStyle(fontFamily = Plex, color = P.ink, fontSize = 15.sp)) { Waqti(store, want) { want = "" } } }
             }
         }
     }
-    override fun onResume(){ super.onResume();store.refresh() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); want = intent.getStringExtra("open").orEmpty() }
+    override fun onResume() { super.onResume(); store.refresh() }
+    override fun onPause() { super.onPause(); store.flush() }
+
+    override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
+        val turn = Keys.turn
+        if (turn != null && (code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP)) {
+            if (event.repeatCount == 0) turn(if (code == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1)
+            return true
+        }
+        return super.onKeyDown(code, event)
+    }
 }
 
-@Stable class Route {
-    var tab by mutableIntStateOf(0)
-    var overlay by mutableStateOf("")
-    var book by mutableStateOf<Book?>(null)
-    var dialog by mutableStateOf("")
-    var filter by mutableIntStateOf(0)
-    var origin by mutableStateOf("")
-    var planBook by mutableStateOf<Book?>(null)
-    fun go(i:Int,f:Int=0){tab=i;filter=f;overlay="";dialog="";book=null;origin="";planBook=null}
-    fun detail(b:Book){if(overlay!="detail")origin=overlay;book=b;overlay="detail"}
-    fun read(b:Book){book=b;overlay="reader"}
-    fun back(){when(overlay){
-        "reader"->overlay="detail"
-        "detail"->{overlay=origin;origin="";book=null}
-        else->{overlay="";book=null;origin=""}
-    }}
-}
-val LocalRoute=staticCompositionLocalOf<Route>{error("route")}
-val LocalStore=staticCompositionLocalOf<Library>{error("store")}
-val nav:Route @Composable get()=LocalRoute.current
-val lib:Library @Composable get()=LocalStore.current
+@Composable
+private fun Waqti(s: Library, want: String, taken: () -> Unit) {
+    val n = remember { Nav() }
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    val focus = remember { Focus(ctx.applicationContext) }
+    val holder = rememberSaveableStateHolder()
+    val snack = remember { SnackbarHostState() }
+    var opening by rememberSaveable { mutableStateOf(true) }
+    var hello by rememberSaveable { mutableStateOf(!s.flag("hello") && s.allMinutes == 0 && !s.logged) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) s.runTask { n.read(s.import(uri)) } }
+    val import = { pick.launch(arrayOf("application/pdf", "text/plain")) }
+    LaunchedEffect(Unit) { snapshotFlow { s.notice }.filter { it.isNotBlank() }.collectLatest { s.notice = ""; snack.showSnackbar(it) } }
+    LaunchedEffect(want, s.ready) {
+        if (want.isEmpty() || !s.ready) return@LaunchedEffect
+        when (want) { "focus" -> if (n.top?.name != "focus") n.open("focus"); "read" -> if (n.top?.name != "reader") s.current?.let { n.read(it) } ?: n.go(1) }
+        taken()
+    }
+    BackHandler(n.sheet != null || n.stack.isNotEmpty() || n.tab != 0) { if (n.sheet == null && n.stack.isEmpty()) n.tab = 0 else n.back() }
 
-@Composable fun Label(text:String,size:Int=15,color:Color=Ink,bold:Boolean=false,mod:Modifier=Modifier,
-                      lines:Int=Int.MAX_VALUE,center:Boolean=false) {
-    Text(text,mod,color=color,fontSize=size.sp,lineHeight=(size*1.52f).sp,fontFamily=Plex,
-        fontWeight=if(bold)FontWeight.Bold else FontWeight.Normal,maxLines=lines,
-        overflow=TextOverflow.Ellipsis,textAlign=if(center)TextAlign.Center else TextAlign.Start)
-}
-@Composable fun Glyph(icon:ImageVector,title:String,action:()->Unit) {
-    IconButton(action,Modifier.size(44.dp).background(Mist,CircleShape)){Icon(icon,title,tint=Teal,modifier=Modifier.size(23.dp))}
-}
-@Composable fun Action(title:String,icon:ImageVector?=null,mod:Modifier=fill,light:Boolean=false,enabled:Boolean=true,doIt:()->Unit){
-    Button(doIt,mod.heightIn(min=49.dp),enabled=enabled,shape=RoundedCornerShape(15.dp),
-        colors=ButtonDefaults.buttonColors(containerColor=if(light)Mist else Teal,contentColor=if(light)Teal else Paper),
-        contentPadding=PaddingValues(horizontal=12.dp,vertical=9.dp)) {
-        if(icon!=null){Icon(icon,null,Modifier.size(20.dp));Spacer(Modifier.width(7.dp))}
-        Label(title,15,if(light)Teal else Paper,true,center=true)
+    val top = n.top
+    // الترويسات كلها فيروزية داكنة، فأيقونات شريط الحالة بيضاء إلا في صفحة الكتاب
+    LaunchedEffect(P.dark, top?.key, opening, hello) {
+        if (top?.name != "reader") (ctx as? ComponentActivity)?.window?.let { w -> WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = !P.dark && !hello && !opening && top?.name !in listOf("focus", "finished") } }
     }
-}
-@Composable fun Panel(mod:Modifier=fill,color:Color=Paper,block:@Composable ColumnScope.()->Unit) {
-    Column(mod.clip(round).background(color).border(1.dp,Line,round).padding(16.dp),Arrangement.spacedBy(10.dp),content=block)
-}
-@Composable fun Head(title:String,more:String="",action:()->Unit={}) {
-    Row(fill,verticalAlignment=Alignment.CenterVertically) {
-        Label(title,20,Ink,true,Modifier.weight(1f))
-        if(more.isNotBlank()) Row(Modifier.clip(round).clickable(onClick=action).padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
-            Label(more,13,Teal,true);Icon(O.ChevronLeft,null,tint=Teal,modifier=Modifier.size(17.dp))
-        }
-    }
-}
-@Composable fun Page(title:String,back:Boolean=false,extra:(@Composable ()->Unit)?=null,block:@Composable ColumnScope.()->Unit) {
-    val n=nav
-    Column(fill.verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=14.dp),gap) {
-        Row(fill,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            if(back)Glyph(O.ArrowForward,"رجوع"){n.back()}
-            Label(title,24,Ink,true,Modifier.weight(1f));extra?.invoke()
-        }
-        block()
-        Spacer(Modifier.height(15.dp))
-    }
-}
-@Composable fun Field(value:String,hint:String,limit:Int=150,secret:Boolean=false,multi:Boolean=false,
-                      keyboard:KeyboardType=KeyboardType.Text,change:(String)->Unit) {
-    OutlinedTextField(value,{change(it.take(limit))},fill,shape=RoundedCornerShape(15.dp),singleLine=!multi,minLines=if(multi)3 else 1,
-        textStyle=TextStyle(fontFamily=Plex,fontSize=16.sp,color=Ink,textDirection=if(keyboard==KeyboardType.Text)TextDirection.Content else TextDirection.Ltr),
-        label={Label(hint,13,Muted)},visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions=KeyboardOptions(keyboardType=if(secret)KeyboardType.Password else keyboard))
-}
-@Composable fun Choices(labels:List<String>,current:Int,select:(Int)->Unit) {
-    Row(fill.horizontalScroll(rememberScrollState()),Arrangement.spacedBy(7.dp)) {
-        labels.forEachIndexed { i,title->
-            val on=i==current
-            Box(Modifier.clip(CircleShape).background(if(on)Teal else Mist).clickable{select(i)}.padding(horizontal=15.dp,vertical=10.dp)){
-                Label(title,14,if(on)Paper else Teal,true)
-            }
-        }
-    }
-}
-@Composable fun Meter(fraction:Float,color:Color=Teal,track:Color=Line) {
-    Box(fill.height(6.dp).clip(CircleShape).background(track)){
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f,1f)).background(color,CircleShape))
-    }
-}
-@Composable fun Brand(size:Int){
-    Image(painterResource(R.drawable.brand),"شعار مبادرة وقتي ثمين",Modifier.size((size*.77).dp,size.dp),contentScale=ContentScale.Crop)
-}
-@Composable fun Cover(b:Book,mod:Modifier) {
-    Box(mod.aspectRatio(.67f).shadow(5.dp,RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp))
-        .background(Brush.linearGradient(listOf(if(b.id=="club-nuqta")Color(0xff125C63) else Teal,Ink))),
-        contentAlignment=Alignment.Center) {
-        Painting(b)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(.15f),.026f to Paper.copy(.17f),.055f to Color.Black.copy(.09f),.09f to Color.Transparent)))
-    }
-}
-@Composable private fun Waqti(s:Library) {
-    val n=remember{Route()}
-    val holder=rememberSaveableStateHolder()
-    val snack=remember{SnackbarHostState()}
-    var opening by rememberSaveable{mutableStateOf(true)}
-    LaunchedEffect(Unit){delay(650);opening=false}
-    val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)s.runTask{n.read(s.import(uri))}
-    }
-    val tabs=listOf("الرئيسية" to O.Home,"المكتبة" to O.MenuBook,"المجتمع" to O.Groups,"التحديات" to O.EmojiEvents,"حسابي" to O.Person)
-    LaunchedEffect(s.notice) {
-        if(s.notice.isNotBlank()){snack.showSnackbar(s.notice);s.notice=""}
-    }
-    BackHandler(n.overlay!=""||n.tab!=0){if(n.overlay!="")n.back() else n.go(0)}
-    CompositionLocalProvider(LocalStore provides s,LocalRoute provides n) {
-        Scaffold(modifier=Modifier.imePadding(),snackbarHost={ SnackbarHost(snack) },bottomBar={
-            if(n.overlay=="") Column(Modifier.navigationBarsPadding()) {
-                HorizontalDivider(color=Line)
-                Row(fill.padding(top=6.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                    tabs.forEachIndexed { i,(title,icon)->
-                        val active=n.tab==i
-                        Column(Modifier.weight(1f).clip(round).clickable{n.go(i)}.padding(vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                            Box(Modifier.size(51.dp,33.dp).background(if(active)Mist else Paper,CircleShape),contentAlignment=Alignment.Center) {
-                                Icon(icon,null,Modifier.size(25.dp),if(active)Teal else Muted)
-                            }
-                            Label(title,12,if(active)Teal else Muted,active)
-                        }
-                    }
+    CompositionLocalProvider(LocalStore provides s, LocalNav provides n) {
+        Box(Modifier.fillMaxSize().background(P.bg)) {
+            val here = top ?: Screen("tab" + n.tab)
+            AnimatedContent(here, Modifier.fillMaxSize().imePadding(), contentKey = { it.key }, label = "screen", transitionSpec = {
+                val deeper = !targetState.name.startsWith("tab")
+                val out = !initialState.name.startsWith("tab")
+                when {
+                    targetState.name == "reader" || targetState.name == "focus" -> (fadeIn(tween(320)) + scaleIn(tween(380, easing = FastOutSlowInEasing), .93f)) togetherWith fadeOut(tween(220))
+                    initialState.name == "reader" || initialState.name == "focus" -> fadeIn(tween(300)) togetherWith (fadeOut(tween(220)) + scaleOut(tween(320), .95f))
+                    deeper -> (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { -it / 4 } + fadeIn(tween(260))) togetherWith fadeOut(tween(160))
+                    out -> fadeIn(tween(240)) togetherWith (slideOutHorizontally(tween(280)) { -it / 4 } + fadeOut(tween(200)))
+                    else -> fadeIn(tween(230)) togetherWith fadeOut(tween(140))
                 }
-            }
-        }){ pads->
-            Box(Modifier.fillMaxSize().padding(pads),contentAlignment=Alignment.TopCenter) {
-                Box(Modifier.widthIn(max=720.dp).fillMaxSize()) {
-                    val page=n.overlay.ifEmpty{"tab"+n.tab}
-                    val enter=remember(page){Animatable(0f)}
-                    LaunchedEffect(page){enter.animateTo(1f,tween(280,easing=FastOutSlowInEasing))}
-                    Box(Modifier.fillMaxSize().graphicsLayer{
-                        alpha=enter.value
-                        translationY=(1f-enter.value)*32f
-                    }){
-                    holder.SaveableStateProvider(s.owner+page+(if(page=="reader"||page=="detail")n.book?.id?:"" else "")){
-                        when(page){
-                            "reader"->Reader(n.book!!)
-                            "detail"->Detail(n.book!!)
-                            "about"->About()
-                            "catalog"->Catalog()
-                            "admin"->Dashboard()
-                            "tab0"->Home()
-                            "tab1"->Shelf{importFile.launch(arrayOf("application/pdf","text/plain"))}
-                            "tab2"->Community()
-                            "tab3"->Challenges()
-                            else->Account()
-                        }
+            }) { screen ->
+                CompositionLocalProvider(LocalHere provides screen.key) { holder.SaveableStateProvider(s.owner + screen.key) {
+                    when (screen.name) {
+                        "tab0" -> Today()
+                        "tab1" -> Halls(import)
+                        "tab2" -> AskTab()
+                        "tab3" -> Account()
+                        "ask" -> AskTab(true)
+                        "asking" -> AskTab(true, only = screen.book)
+                        "answer" -> AnswerPage(screen.text, screen.book)
+                        "asks" -> AsksPage()
+                        "reader" -> Reader(screen.book!!, screen.arg, screen.text)
+                        "book" -> BookPage(screen.book!!)
+                        "hall" -> HallPage(screen.arg, false)
+                        "century" -> HallPage(screen.arg, true)
+                        "path" -> PathPage(screen.arg)
+                        "search" -> Search(screen.text, screen.arg == 1)
+                        "shelf" -> MyShelf(import)
+                        "quotes" -> Quotes()
+                        "journey" -> Journey()
+                        "council" -> Council()
+                        "focus" -> { LaunchedEffect(screen) { if (screen.book != null && !focus.begun) focus.read(screen.book) }; FocusScreen(focus) }
+                        "finished" -> Finished(screen.book!!)
+                        "author" -> AuthorPage(screen.text)
+                        "review" -> Review()
+                        "about" -> About()
+                        "admin" -> Dashboard(screen.book, screen.arg)
+                        "desk" -> MajlisDesk(screen.text)
+                        "ward" -> WardPage(screen.arg)
                     }
-                    }
-                    if(s.busy)LinearProgressIndicator(fill)
-                }
+                } }
             }
-        }
-        AnimatedVisibility(opening,exit=fadeOut(tween(320))+scaleOut(targetScale=1.045f)){
-            Column(Modifier.fillMaxSize().background(Paper).clickable{opening=false},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                Brand(198)
-                Label("نقرأ معًا، ونرتقي مع كل صفحة",17,Teal,true)
-                Spacer(Modifier.height(24.dp))
-                LinearProgressIndicator(Modifier.width(100.dp),color=Gold,trackColor=Mist)
+            Band(n.strips[here.key] == true && here.name !in listOf("reader", "focus", "finished"))
+            AnimatedVisibility(top == null && !hello, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) { Dock(focus) }
+            if (s.busy) LinearProgressIndicator(fill.align(Alignment.TopCenter).statusBarsPadding(), color = P.gold, trackColor = Color.Transparent)
+            AnimatedVisibility(s.harvest != null && top?.name != "reader", enter = fadeIn(tween(400)), exit = fadeOut(tween(260))) {
+                var last by remember { mutableStateOf(s.harvest) }
+                s.harvest?.let { last = it }
+                last?.let { h -> HarvestScreen(h) { s.harvest = null } }
             }
-        }
-        when(n.dialog){
-            "goal"->Goal()
-            "timer"->Timer()
-            "note"->Note(n.book!!)
-            "delete"->DeleteAccount()
-            "conflict"->Conflict()
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (top == null) 98.dp else 16.dp)) {
+                Box(fill.padding(horizontal = 20.dp).shadow(10.dp, CircleShape).background(P.night, CircleShape).padding(22.dp, 13.dp)) { Txt(it.visuals.message, 14, Color.White) }
+            }
+            when (val k = n.sheet?.name) {
+                "goal" -> GoalSheet()
+                "rack" -> RackSheet(n.sheet!!.book!!)
+                "reach" -> ReachSheet(n.sheet!!.book!!)
+                "own" -> OwnBookSheet({ n.sheet = null }) { b -> n.sheet = null; n.open("book", b) }
+                "note" -> NoteSheet(n.sheet!!.book!!)
+                "plan" -> PlanSheet(n.sheet!!.book!!, n.sheet!!.arg)
+                "quote" -> QuoteSheet(n.sheet!!.text)
+                "delete" -> DeleteSheet()
+                "conflict" -> ConflictSheet()
+                else -> k?.let { }
+            }
+            Gained()
+            BackHandler(s.harvest != null && top?.name != "reader") { s.harvest = null }
+            AnimatedVisibility(hello, enter = EnterTransition.None, exit = fadeOut(tween(500))) { Welcome { hello = false } }
+            AnimatedVisibility(opening, enter = EnterTransition.None, exit = fadeOut(tween(420)) + scaleOut(tween(420), 1.06f)) { Opening { opening = false } }
         }
     }
 }
 
-@Composable fun Home() {
-    val s=lib;val n=nav
-    val last=s.find(s.str("last"))
-    Column(fill.verticalScroll(rememberScrollState()).padding(horizontal=19.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        Row(fill.padding(top=3.dp),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.clickable{n.overlay="about"}){Brand(81)}
-            Column(Modifier.weight(1f)) {
-                Label(if(s.logged)"أهلًا، ${s.name}" else "أهلًا بك يا قارئ",20,Ink,true,lines=1)
-                Label(s.day.format(DateTimeFormatter.ofPattern("EEEE، d MMMM",Locale("ar"))).let{ar(it)},13,Muted)
-            }
-            Glyph(O.Search,"ابحث عن كتاب"){n.overlay="catalog"}
-            Spacer(Modifier.width(9.dp))
-            Glyph(O.BookmarkBorder,"كتبي المحفوظة"){n.go(1,1)}
-        }
-        Box(fill.clip(RoundedCornerShape(24.dp)).background(Teal)) {
-            Image(painterResource(R.drawable.hero),null,Modifier.matchParentSize(),contentScale=ContentScale.FillBounds)
-            Column(Modifier.fillMaxWidth(.53f).heightIn(min=179.dp).padding(start=18.dp,end=5.dp,top=13.dp,bottom=14.dp),
-                verticalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterVertically)) {
-                Row(Modifier.clickable{n.dialog="goal"},verticalAlignment=Alignment.CenterVertically) {
-                    Label("وِرد اليوم",21,Paper,true);Spacer(Modifier.width(9.dp));Icon(O.Tune,"تعديل الهدف",Modifier.size(18.dp),Honey)
-                }
-                Label("${ar(s.minutes)} من ${ar(s.goal)} دقيقة",15,Paper)
-                val amount by animateFloatAsState((s.minutes.toFloat()/s.goal).coerceIn(0f,1f),tween(700),label="ورد")
-                Meter(amount,Honey,Paper.copy(.25f))
-                Spacer(Modifier.height(1.dp))
-                Row(Modifier.clip(CircleShape).background(Honey).clickable{n.dialog="timer"}.padding(horizontal=15.dp,vertical=9.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Icon(F.PlayArrow,null,Modifier.size(21.dp),Ink);Spacer(Modifier.width(4.dp));Label("ابدأ جلسة",15,Ink,true)
+/** شريط التنقل: أربع وجهات، وفي الوسط الساعة الرملية: قلب التطبيق. */
+@Composable
+private fun Dock(focus: Focus) {
+    val n = nav
+    val s = lib
+    val g = myGlass()
+    val f = (s.minutes.toFloat() / s.goal).coerceIn(0f, 1f)
+    Box(fill) {
+        Row(
+            fill.align(Alignment.BottomCenter).shadow(22.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), ambientColor = P.night, spotColor = P.night)
+                .background(P.bg, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).navigationBarsPadding().height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("اليوم" to I.Home, "المكتبة" to I.LocalLibrary, null, "اسأل" to I.Ask, "حسابي" to I.Person).forEachIndexed { k, t ->
+                if (t == null) { Spacer(Modifier.weight(1f)); return@forEachIndexed }
+                val i = if (k > 2) k - 1 else k
+                val on = n.tab == i
+                val c by animateColorAsState2(if (on) P.link else P.muted)
+                Column(Modifier.weight(1f).press { n.go(i) }.padding(vertical = 8.dp).semantics(true) { selected = on }, Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
+                    Icon(t.second, null, Modifier.size(22.dp), c); Txt(t.first, 11, c, on, lines = 1, tall = 1.3f)
                 }
             }
         }
-        Row(fill.clip(round).border(1.dp,Line,round).clickable{n.go(3)}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-            Stat(O.LocalFireDepartment,"${ar(s.streak)} أيام","تتابع القراءة")
-            VerticalDivider(Modifier.height(29.dp),color=Line)
-            Stat(O.Schedule,"${ar(s.week)} د","آخر ٧ أيام")
-            VerticalDivider(Modifier.height(29.dp),color=Line)
-            Stat(O.Verified,"${ar(s.finished)}","كتب أتممتها")
-        }
-        if(last!=null){
-            Head("تابع القراءة")
-            BookRow(last,true)
-        }
-        if(last!=null)ForYou()
-        Head("قراءات قصيرة","كل الكتب"){n.go(1)}
-        Row(fill,Arrangement.spacedBy(15.dp)){
-            s.books.take(3).forEach { b->
-                Column(Modifier.weight(1f).clickable{n.detail(b)},horizontalAlignment=Alignment.CenterHorizontally) {
-                    Cover(b,fill)
-                    Spacer(Modifier.height(7.dp))
-                    Label(b.title,14,Ink,true,lines=1)
-                    Label("${ar(b.pages.size)} صفحات",12,Muted)
-                }
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 7.dp).press { n.open("focus") }.semantics(true) { contentDescription = "ساعة القراءة" }, Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).shadow(12.dp, CircleShape, ambientColor = P.night, spotColor = P.night).clip(CircleShape).dial(.5f, 32.dp, 0f, 5.dp, 20).border(1.5.dp, goldLeaf, CircleShape), Alignment.Center) {
+                if (focus.running) TurningGlass(Modifier.size(31.dp, 50.dp), g) else Canvas(Modifier.size(31.dp, 50.dp)) { hourglass(g, f, 0f, false, glow = .7f) }
             }
+            Txt(if (focus.running) "تعمل" else "الساعة", 11, P.link, true, lines = 1, tall = 1.3f)
         }
-        Portal()
-        if(last==null)ForYou()
-        Head("من المبادرة","عن وقتي ثمين"){n.overlay="about"}
-        Monthly()
-        Upcoming()
-        Spacer(Modifier.height(15.dp))
     }
 }
-@Composable fun RowScope.Stat(icon:ImageVector,value:String,label:String) {
-    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Icon(icon,null,Modifier.size(21.dp),if(icon==O.Schedule)Aqua else Gold)
-            Spacer(Modifier.width(5.dp));Label(value,16,Ink,true)
-        }
-        Label(label,12,Muted)
-    }
-}
-@Composable fun Monthly() {
-    val n=nav;val s=lib;val b=s.selection
-    Row(fill.clip(round).background(Mist).clickable{n.detail(b)}.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap){
-        Cover(b,Modifier.width(61.dp))
-        Column(Modifier.weight(1f)){
-            Label("كتاب الشهر  •  "+if(s.period=="2026-11")"نوفمبر ٢٠٢٦" else ar(s.period),13,Teal,true)
-            Label(b.title,19,Ink,true)
-            Label("${b.author}   ·   ${ar(s.parts)} أوراد",13,Muted)
-        }
-        Icon(O.ChevronLeft,null,tint=Teal)
-    }
+
+/** يلوّن شريط الحالة حين يجاوز التمرير الترويسة. يتحرك وحده فلا يعيد تركيب الشاشة. */
+@Composable
+private fun BoxScope.Band(on: Boolean) {
+    val a = animateFloatAsState(if (on) 1f else 0f, tween(180), label = "strip")
+    Box(fill.align(Alignment.TopCenter).windowInsetsTopHeight(WindowInsets.statusBars).graphicsLayer { alpha = a.value }.background(Color(0xff0A555E)))
 }

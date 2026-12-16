@@ -1,0 +1,122 @@
+[
+ {
+  "name": "b00",
+  "args": "--part bulb --level 0 --height 1240 --samples 56 --out out/b00;--part bulb --level 13 --height 1240 --samples 56 --out out/b13;--part bulb --level 26 --height 1240 --samples 56 --out out/b26;--part bulb --level 39 --height 1240 --samples 56 --out out/b39"
+ },
+ {
+  "name": "b01",
+  "args": "--part bulb --level 1 --height 1240 --samples 56 --out out/b01;--part bulb --level 14 --height 1240 --samples 56 --out out/b14;--part bulb --level 27 --height 1240 --samples 56 --out out/b27;--part bulb --level 40 --height 1240 --samples 56 --out out/b40"
+ },
+ {
+  "name": "b02",
+  "args": "--part bulb --level 2 --height 1240 --samples 56 --out out/b02;--part bulb --level 15 --height 1240 --samples 56 --out out/b15;--part bulb --level 28 --height 1240 --samples 56 --out out/b28;--part bulb --level 41 --height 1240 --samples 56 --out out/b41"
+ },
+ {
+  "name": "b03",
+  "args": "--part bulb --level 3 --height 1240 --samples 56 --out out/b03;--part bulb --level 16 --height 1240 --samples 56 --out out/b16;--part bulb --level 29 --height 1240 --samples 56 --out out/b29;--part bulb --level 42 --height 1240 --samples 56 --out out/b42"
+ },
+ {
+  "name": "b04",
+  "args": "--part bulb --level 4 --height 1240 --samples 56 --out out/b04;--part bulb --level 17 --height 1240 --samples 56 --out out/b17;--part bulb --level 30 --height 1240 --samples 56 --out out/b30;--part bulb --level 43 --height 1240 --samples 56 --out out/b43"
+ },
+ {
+  "name": "b05",
+  "args": "--part bulb --level 5 --height 1240 --samples 56 --out out/b05;--part bulb --level 18 --height 1240 --samples 56 --out out/b18;--part bulb --level 31 --height 1240 --samples 56 --out out/b31;--part bulb --level 44 --height 1240 --samples 56 --out out/b44"
+ },
+ {
+  "name": "b06",
+  "args": "--part bulb --level 6 --height 1240 --samples 56 --out out/b06;--part bulb --level 19 --height 1240 --samples 56 --out out/b19;--part bulb --level 32 --height 1240 --samples 56 --out out/b32;--part bulb --level 45 --height 1240 --samples 56 --out out/b45"
+ },
+ {
+  "name": "b07",
+  "args": "--part bulb --level 7 --height 1240 --samples 56 --out out/b07;--part bulb --level 20 --height 1240 --samples 56 --out out/b20;--part bulb --level 33 --height 1240 --samples 56 --out out/b33;--part bulb --level 46 --height 1240 --samples 56 --out out/b46"
+ },
+ {
+  "name": "b08",
+  "args": "--part bulb --level 8 --height 1240 --samples 56 --out out/b08;--part bulb --level 21 --height 1240 --samples 56 --out out/b21;--part bulb --level 34 --height 1240 --samples 56 --out out/b34;--part bulb --level 47 --height 1240 --samples 56 --out out/b47"
+ },
+ {
+  "name": "b09",
+  "args": "--part bulb --level 9 --height 1240 --samples 56 --out out/b09;--part bulb --level 22 --height 1240 --samples 56 --out out/b22;--part bulb --level 35 --height 1240 --samples 56 --out out/b35;--part bulb --level 48 --height 1240 --samples 56 --out out/b48"
+ },
+ {
+  "name": "b10",
+  "args": "--part bulb --level 10 --height 1240 --samples 56 --out out/b10;--part bulb --level 23 --height 1240 --samples 56 --out out/b23;--part bulb --level 36 --height 1240 --samples 56 --out out/b36"
+ },
+ {
+  "name": "b11",
+  "args": "--part bulb --level 11 --height 1240 --samples 56 --out out/b11;--part bulb --level 24 --height 1240 --samples 56 --out out/b24;--part bulb --level 37 --height 1240 --samples 56 --out out/b37"
+ },
+ {
+  "name": "b12",
+  "args": "--part bulb --level 12 --height 1240 --samples 56 --out out/b12;--part bulb --level 25 --height 1240 --samples 56 --out out/b25;--part bulb --level 38 --height 1240 --samples 56 --out out/b38"
+ },
+ {
+  "name": "m0",
+  "args": "--part back --kind 0 --level 0 --height 1240 --samples 64 --out out/m0_back;--part front --kind 0 --level 24 --height 1240 --samples 64 --out out/m0_front"
+ },
+ {
+  "name": "m1",
+  "args": "--part back --kind 1 --level 0 --height 1240 --samples 64 --out out/m1_back;--part front --kind 1 --level 24 --height 1240 --samples 64 --out out/m1_front"
+ },
+ {
+  "name": "m2",
+  "args": "--part back --kind 2 --level 0 --height 1240 --samples 64 --out out/m2_back;--part front --kind 2 --level 24 --height 1240 --samples 64 --out out/m2_front"
+ },
+ {
+  "name": "m3",
+  "args": "--part back --kind 3 --level 0 --height 1240 --samples 64 --out out/m3_back;--part front --kind 3 --level 24 --height 1240 --samples 64 --out out/m3_front"
+ },
+ {
+  "name": "t00",
+  "args": "--turn 6 --kind 0 --height 760 --samples 48 --out out/t0_01;--turn 30 --kind 0 --height 760 --samples 48 --out out/t0_05;--turn 54 --kind 0 --height 760 --samples 48 --out out/t0_09;--turn 78 --kind 0 --height 760 --samples 48 --out out/t0_13;--turn 102 --kind 0 --height 760 --samples 48 --out out/t0_17;--turn 126 --kind 0 --height 760 --samples 48 --out out/t0_21;--turn 150 --kind 0 --height 760 --samples 48 --out out/t0_25;--turn 174 --kind 0 --height 760 --samples 48 --out out/t0_29"
+ },
+ {
+  "name": "t01",
+  "args": "--turn 12 --kind 0 --height 760 --samples 48 --out out/t0_02;--turn 36 --kind 0 --height 760 --samples 48 --out out/t0_06;--turn 60 --kind 0 --height 760 --samples 48 --out out/t0_10;--turn 84 --kind 0 --height 760 --samples 48 --out out/t0_14;--turn 108 --kind 0 --height 760 --samples 48 --out out/t0_18;--turn 132 --kind 0 --height 760 --samples 48 --out out/t0_22;--turn 156 --kind 0 --height 760 --samples 48 --out out/t0_26"
+ },
+ {
+  "name": "t02",
+  "args": "--turn 18 --kind 0 --height 760 --samples 48 --out out/t0_03;--turn 42 --kind 0 --height 760 --samples 48 --out out/t0_07;--turn 66 --kind 0 --height 760 --samples 48 --out out/t0_11;--turn 90 --kind 0 --height 760 --samples 48 --out out/t0_15;--turn 114 --kind 0 --height 760 --samples 48 --out out/t0_19;--turn 138 --kind 0 --height 760 --samples 48 --out out/t0_23;--turn 162 --kind 0 --height 760 --samples 48 --out out/t0_27"
+ },
+ {
+  "name": "t03",
+  "args": "--turn 24 --kind 0 --height 760 --samples 48 --out out/t0_04;--turn 48 --kind 0 --height 760 --samples 48 --out out/t0_08;--turn 72 --kind 0 --height 760 --samples 48 --out out/t0_12;--turn 96 --kind 0 --height 760 --samples 48 --out out/t0_16;--turn 120 --kind 0 --height 760 --samples 48 --out out/t0_20;--turn 144 --kind 0 --height 760 --samples 48 --out out/t0_24;--turn 168 --kind 0 --height 760 --samples 48 --out out/t0_28"
+ },
+ {
+  "name": "t10",
+  "args": "--turn 6 --kind 1 --height 600 --samples 48 --out out/t1_01;--turn 24 --kind 1 --height 600 --samples 48 --out out/t1_04;--turn 42 --kind 1 --height 600 --samples 48 --out out/t1_07;--turn 60 --kind 1 --height 600 --samples 48 --out out/t1_10;--turn 78 --kind 1 --height 600 --samples 48 --out out/t1_13;--turn 96 --kind 1 --height 600 --samples 48 --out out/t1_16;--turn 114 --kind 1 --height 600 --samples 48 --out out/t1_19;--turn 132 --kind 1 --height 600 --samples 48 --out out/t1_22;--turn 150 --kind 1 --height 600 --samples 48 --out out/t1_25;--turn 168 --kind 1 --height 600 --samples 48 --out out/t1_28"
+ },
+ {
+  "name": "t11",
+  "args": "--turn 12 --kind 1 --height 600 --samples 48 --out out/t1_02;--turn 30 --kind 1 --height 600 --samples 48 --out out/t1_05;--turn 48 --kind 1 --height 600 --samples 48 --out out/t1_08;--turn 66 --kind 1 --height 600 --samples 48 --out out/t1_11;--turn 84 --kind 1 --height 600 --samples 48 --out out/t1_14;--turn 102 --kind 1 --height 600 --samples 48 --out out/t1_17;--turn 120 --kind 1 --height 600 --samples 48 --out out/t1_20;--turn 138 --kind 1 --height 600 --samples 48 --out out/t1_23;--turn 156 --kind 1 --height 600 --samples 48 --out out/t1_26;--turn 174 --kind 1 --height 600 --samples 48 --out out/t1_29"
+ },
+ {
+  "name": "t12",
+  "args": "--turn 18 --kind 1 --height 600 --samples 48 --out out/t1_03;--turn 36 --kind 1 --height 600 --samples 48 --out out/t1_06;--turn 54 --kind 1 --height 600 --samples 48 --out out/t1_09;--turn 72 --kind 1 --height 600 --samples 48 --out out/t1_12;--turn 90 --kind 1 --height 600 --samples 48 --out out/t1_15;--turn 108 --kind 1 --height 600 --samples 48 --out out/t1_18;--turn 126 --kind 1 --height 600 --samples 48 --out out/t1_21;--turn 144 --kind 1 --height 600 --samples 48 --out out/t1_24;--turn 162 --kind 1 --height 600 --samples 48 --out out/t1_27"
+ },
+ {
+  "name": "t20",
+  "args": "--turn 6 --kind 2 --height 600 --samples 48 --out out/t2_01;--turn 24 --kind 2 --height 600 --samples 48 --out out/t2_04;--turn 42 --kind 2 --height 600 --samples 48 --out out/t2_07;--turn 60 --kind 2 --height 600 --samples 48 --out out/t2_10;--turn 78 --kind 2 --height 600 --samples 48 --out out/t2_13;--turn 96 --kind 2 --height 600 --samples 48 --out out/t2_16;--turn 114 --kind 2 --height 600 --samples 48 --out out/t2_19;--turn 132 --kind 2 --height 600 --samples 48 --out out/t2_22;--turn 150 --kind 2 --height 600 --samples 48 --out out/t2_25;--turn 168 --kind 2 --height 600 --samples 48 --out out/t2_28"
+ },
+ {
+  "name": "t21",
+  "args": "--turn 12 --kind 2 --height 600 --samples 48 --out out/t2_02;--turn 30 --kind 2 --height 600 --samples 48 --out out/t2_05;--turn 48 --kind 2 --height 600 --samples 48 --out out/t2_08;--turn 66 --kind 2 --height 600 --samples 48 --out out/t2_11;--turn 84 --kind 2 --height 600 --samples 48 --out out/t2_14;--turn 102 --kind 2 --height 600 --samples 48 --out out/t2_17;--turn 120 --kind 2 --height 600 --samples 48 --out out/t2_20;--turn 138 --kind 2 --height 600 --samples 48 --out out/t2_23;--turn 156 --kind 2 --height 600 --samples 48 --out out/t2_26;--turn 174 --kind 2 --height 600 --samples 48 --out out/t2_29"
+ },
+ {
+  "name": "t22",
+  "args": "--turn 18 --kind 2 --height 600 --samples 48 --out out/t2_03;--turn 36 --kind 2 --height 600 --samples 48 --out out/t2_06;--turn 54 --kind 2 --height 600 --samples 48 --out out/t2_09;--turn 72 --kind 2 --height 600 --samples 48 --out out/t2_12;--turn 90 --kind 2 --height 600 --samples 48 --out out/t2_15;--turn 108 --kind 2 --height 600 --samples 48 --out out/t2_18;--turn 126 --kind 2 --height 600 --samples 48 --out out/t2_21;--turn 144 --kind 2 --height 600 --samples 48 --out out/t2_24;--turn 162 --kind 2 --height 600 --samples 48 --out out/t2_27"
+ },
+ {
+  "name": "t30",
+  "args": "--turn 6 --kind 3 --height 600 --samples 48 --out out/t3_01;--turn 24 --kind 3 --height 600 --samples 48 --out out/t3_04;--turn 42 --kind 3 --height 600 --samples 48 --out out/t3_07;--turn 60 --kind 3 --height 600 --samples 48 --out out/t3_10;--turn 78 --kind 3 --height 600 --samples 48 --out out/t3_13;--turn 96 --kind 3 --height 600 --samples 48 --out out/t3_16;--turn 114 --kind 3 --height 600 --samples 48 --out out/t3_19;--turn 132 --kind 3 --height 600 --samples 48 --out out/t3_22;--turn 150 --kind 3 --height 600 --samples 48 --out out/t3_25;--turn 168 --kind 3 --height 600 --samples 48 --out out/t3_28"
+ },
+ {
+  "name": "t31",
+  "args": "--turn 12 --kind 3 --height 600 --samples 48 --out out/t3_02;--turn 30 --kind 3 --height 600 --samples 48 --out out/t3_05;--turn 48 --kind 3 --height 600 --samples 48 --out out/t3_08;--turn 66 --kind 3 --height 600 --samples 48 --out out/t3_11;--turn 84 --kind 3 --height 600 --samples 48 --out out/t3_14;--turn 102 --kind 3 --height 600 --samples 48 --out out/t3_17;--turn 120 --kind 3 --height 600 --samples 48 --out out/t3_20;--turn 138 --kind 3 --height 600 --samples 48 --out out/t3_23;--turn 156 --kind 3 --height 600 --samples 48 --out out/t3_26;--turn 174 --kind 3 --height 600 --samples 48 --out out/t3_29"
+ },
+ {
+  "name": "t32",
+  "args": "--turn 18 --kind 3 --height 600 --samples 48 --out out/t3_03;--turn 36 --kind 3 --height 600 --samples 48 --out out/t3_06;--turn 54 --kind 3 --height 600 --samples 48 --out out/t3_09;--turn 72 --kind 3 --height 600 --samples 48 --out out/t3_12;--turn 90 --kind 3 --height 600 --samples 48 --out out/t3_15;--turn 108 --kind 3 --height 600 --samples 48 --out out/t3_18;--turn 126 --kind 3 --height 600 --samples 48 --out out/t3_21;--turn 144 --kind 3 --height 600 --samples 48 --out out/t3_24;--turn 162 --kind 3 --height 600 --samples 48 --out out/t3_27"
+ }
+]

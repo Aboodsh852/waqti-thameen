@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "waqti-thameen-ask",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["17 2 * * *"] },
+  "vars": { "PER_DEVICE": "4", "PER_DAY": "5000", "HOUSE_TOKENS": "500000" },
+  "d1_databases": [{ "binding": "DB", "database_name": "waqti-thameen-ask", "database_id": "9040b260-1e56-4199-a887-c31ba615bff1" }]
+}

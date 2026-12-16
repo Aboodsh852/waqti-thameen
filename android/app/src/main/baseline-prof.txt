@@ -1,0 +1,2 @@
+HSPLapp/waqti/thameen/**->**(**)**
+Lapp/waqti/thameen/**;

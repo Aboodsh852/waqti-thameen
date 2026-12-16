@@ -1,0 +1,9 @@
+<resources>
+    <color name="night">#05262B</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="enamel">#0B5C65</color>
+    <style name="Waqti" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:colorAccent">#207E86</item>
+    </style>
+</resources>

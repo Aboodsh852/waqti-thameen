@@ -1,0 +1,323 @@
+package app.waqti.thameen
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+import kotlin.math.roundToInt
+
+class Quest(val title: String, val prize: Int, val have: Int, val need: Int, val unit: (Int) -> String)
+
+fun quests(s: Library): List<Quest> {
+    val d = s.day.toEpochDay().toInt()
+    val first = Quest("أتمّ وِرد اليوم", 10, s.minutes, s.goal, ::minutesWord)
+    val second = when (d % 3) {
+        0 -> Quest("اقرأ عشر صفحات", 8, s.pagesOn(s.day), 10, ::pagesWord)
+        1 -> Quest("جلسة واحدة من ١٥ دقيقة", 12, s.int("long-${s.day}"), 15, ::minutesWord)
+        else -> Quest("اقرأ خمس صفحات", 5, s.pagesOn(s.day), 5, ::pagesWord)
+    }
+    val third = when (d % 2) {
+        0 -> Quest("احفظ مقتطفًا أعجبك", 5, s.int("qt-${s.day}"), 1) { ar(it) }
+        else -> Quest("زِد خمس دقائق على وِردك", 10, s.minutes, s.goal + 5, ::minutesWord)
+    }
+    return listOf(first, second, third)
+}
+
+@Composable
+fun Today() {
+    val s = lib
+    val n = nav
+    val scroll = rememberScrollState()
+    val far = with(LocalDensity.current) { 250.dp.roundToPx() }
+    Strip { scroll.value > far }
+    Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(scroll)) {
+        Hero()
+        val now = s.current
+        Column(fill.padding(horizontal = 22.dp).padding(top = 18.dp), Arrangement.spacedBy(26.dp)) {
+            if (now != null) WhereYouLeft(now)
+            ClubLine()
+            if (now == null) FirstSteps()
+            Week()
+            Gem()
+            Quests()
+        }
+        if (now != null) Column(fill.padding(top = 30.dp), Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.padding(horizontal = 22.dp)) { Section("على رفّك", "كلها") { n.open("shelf") } }
+            ShelfRow(s.recent().filter { it.readable }.drop(1).ifEmpty { s.recent() }.take(10), 84.dp, 22.dp) { if (s.done(it)) n.open("book", it) else n.read(it) }
+        }
+        Column(fill.padding(horizontal = 22.dp).padding(top = 24.dp), Arrangement.spacedBy(26.dp)) { Memory() }
+        Spacer(Modifier.navigationBarsPadding().height(116.dp))
+    }
+}
+
+/** الترويسة: ساعة وِردك. الرمل الباقي في أعلاها هو ما بقي من يومك. */
+@Composable
+private fun Hero() {
+    val s = lib
+    val n = nav
+    val t by seconds(true)
+    val light by tiltLight()
+    val part = s.minutes.toFloat() / s.goal
+    val f by animateFloatAsState(part.coerceAtMost(1f), tween(1400, easing = FastOutSlowInEasing), label = "sand")
+    val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val g = myGlass()
+    val dense = LocalDensity.current.density
+    // صور الساعة الكبيرة تُفتح وأنت هنا، فلا تنتظرها حين تبدأ الجلسة
+    LaunchedEffect(g) { delay(1200); Art.warm(g, 420 * dense) }
+    val narrow = LocalConfiguration.current.screenWidthDp < 385
+    val mic = voice { n.open("answer", text = question(it).toString()) }
+    Box(fill.height(bar + 322.dp)) {
+        Box(Modifier.matchParentSize().dial(.235f, bar + 143.dp, .62f, 20.dp, 40) { light })
+        Canvas(Modifier.align(Alignment.TopEnd).padding(top = bar + 30.dp, end = if (narrow) 14.dp else 27.dp).size(140.dp, 226.dp).press { n.open("focus") }.semantics { contentDescription = "الساعة الرملية، قرأت ${minutesWord(s.minutes)} من ${minutesWord(s.goal)}" }) {
+            hourglass(g, f, t, part < 1f, light * .0035f, 1.1f)
+        }
+        Column(Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = bar + 16.dp).width((LocalConfiguration.current.screenWidthDp - (if (narrow) 180 else 198)).dp)) {
+            Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(90.dp))
+            Spacer(Modifier.height(26.dp))
+            Txt("وِرد اليوم", 13, P.honey)
+            Head(
+                when { part >= 1f -> "اكتمل وِردك"; s.minutes == 0 -> minutesSaid(s.goal).let { if (s.goal in 3..10) it else "وِردك $it" }; else -> "بقيت ${minutesSaid(s.goal - s.minutes)}" },
+                if (narrow) 25 else 29, Color.White, Modifier.press { n.ask("goal") }, 2, tall = 1.4f
+            )
+            Txt(if (s.minutes == 0) "المس الساعة لتبدأ" else if (part > 1f) "قرأت ${minutesWord(s.minutes)}، والزيادة لك" else "قرأت ${ar(s.minutes)} من ${minutesWord(s.goal)}", 14, Color.White.copy(.84f), mod = Modifier.padding(top = 2.dp))
+            if (s.streak > 0) Row(Modifier.padding(top = 11.dp).press { n.open("journey") }.semantics(true) { contentDescription = "رحلتي، تتابع ${daysWord(s.streak)}" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                Icon(I.LocalFireDepartment, null, Modifier.size(17.dp), P.honey); Txt(if (s.streak == 1) "أول يوم في تتابعك" else "${daysWord(s.streak)} متتابعة".replace("يومان متتابعة", "يومان متتابعان").replace("يومًا متتابعة", "يومًا متتابعًا"), 13, Color.White, true)
+            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(29.dp).background(P.bg, RoundedCornerShape(topStart = 29.dp, topEnd = 29.dp)))
+        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp)) { AskBar("اسأل الكتب، أو ابحث عن كتاب", mic = mic) { n.open("ask") } }
+    }
+}
+
+/** الكتاب كما تركته: غلافه، وآخر سطر بلغته. */
+@Composable
+private fun WhereYouLeft(b: Book) {
+    val s = lib
+    val n = nav
+    val pos = s.int("pos-" + b.id)
+    val total = s.int("total-" + b.id)
+    var page by remember(b.id, pos) { mutableStateOf<ShPage?>(null) }
+    LaunchedEffect(b.id, pos) { if (b.sh > 0) page = runCatching { Shamela.page(b.sh, pos + 1) }.getOrNull() }
+    val text = page?.paras?.firstOrNull { !it.foot && !it.head && it.text.length > 40 }?.text ?: page?.paras?.firstOrNull { !it.foot }?.text
+    Column(fill, Arrangement.spacedBy(17.dp)) {
+        Row(fill.press { n.read(b) }, Arrangement.spacedBy(18.dp)) {
+            Binding(b, Modifier.width(104.dp).press { n.open("book", b) }.semantics { contentDescription = "عن الكتاب" })
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                Txt("حيث توقّفت", 13, P.amber)
+                Head(b.title, 21, lines = 2, tall = 1.45f)
+                Txt(b.author, 13, P.muted, lines = 1)
+                if (!text.isNullOrBlank()) Box(Modifier.padding(top = 5.dp)) {
+                    Txt(text, 17, P.ink, lines = 2, font = Taha, tall = 1.8f)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(.35f to P.bg.copy(0f), 1f to P.bg)))
+                }
+            }
+        }
+        val target = s.target(b)
+        val left = if (target != null) (target - pos).coerceAtLeast(0) else 0
+        Row(fill, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Big("أكمل", I.AutoStories, Modifier) { n.read(b) }
+            if (target != null) { val from = s.opened(b); Box(Modifier.weight(1f)) { Meter(if (target == from) 1f else (pos - from).toFloat() / (target - from)) }; Txt(if (left == 0) "تمّ نصيب اليوم" else "بقي ${pagesWord(left)}", 13, P.muted) }
+            else { Box(Modifier.weight(1f)) { Meter(s.progress(b)) }; if (total > 0) Txt("${ar(pos + 1)} من ${ar(total)}", 13, P.muted) }
+        }
+    }
+}
+
+@Composable
+private fun FirstSteps() {
+    val n = nav
+    val s = lib
+    Column(fill, Arrangement.spacedBy(14.dp)) {
+        Head("من أين تبدأ؟", 21)
+        Txt("كتب قصيرة تُختم في أيام. افتح أيها شئت، ويبدأ الوقت وحده.", 15, P.muted)
+        if (s.ready) Box(Modifier.layoutWide()) { ShelfRow(paths.take(2).flatMap { it.books }.distinct().mapNotNull { Shamela.book(it) }, 96.dp, 22.dp) { n.open("book", it) } }
+        paths.take(3).forEach { PathLine(it) }
+    }
+}
+
+/** يمدّ الصف إلى حافتي الشاشة خارج هامش الصفحة. */
+fun Modifier.layoutWide(side: Dp = 22.dp) = layout { m, c -> val p = m.measure(c.copy(maxWidth = c.maxWidth + (side * 2).roundToPx(), minWidth = c.maxWidth + (side * 2).roundToPx())); layout(c.maxWidth, p.height) { p.place(-side.roundToPx(), 0) } }
+
+@Composable
+fun PathLine(p: Trail) {
+    val n = nav
+    val s = lib
+    val list = if (s.ready) p.books.mapNotNull { Shamela.book(it) } else emptyList()
+    val done = list.count { s.done(it) }
+    Column(fill.press { n.open("path", arg = paths.indexOf(p)) }) {
+        Row(fill.padding(vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(58.dp, 52.dp)) { list.take(3).reversed().forEachIndexed { i, b -> Binding(b, Modifier.align(Alignment.CenterStart).offset(x = (10 * (minOf(3, list.size) - 1 - i)).dp).width(32.dp)) } }
+            Column(Modifier.weight(1f)) { Head(p.title, 16); Txt(p.line, 13, P.muted, lines = 1) }
+            Txt(if (done > 0) "${ar(done)} من ${ar(p.books.size)}" else booksWord(p.books.size), 13, P.muted)
+            Icon(I.ChevronLeft, null, Modifier.size(17.dp), tint = P.muted.copy(.6f))
+        }
+        Hair()
+    }
+}
+
+private val dayNames = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+
+/** سبعة أيام، لكل يوم ساعته. */
+@Composable
+fun Week() {
+    val s = lib
+    val n = nav
+    Column(fill.press { n.open("journey") }, Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Head("أسبوعك", 19, mod = Modifier.weight(1f))
+            Txt(if (s.week == 0) "لم تبدأ بعد" else hours(s.week), 13, P.muted)
+        }
+        Row(fill, Arrangement.SpaceBetween) {
+            (6L downTo 0L).forEach { ago ->
+                val d = s.day.minusDays(ago)
+                val m = s.minutesOn(d)
+                val v by animateFloatAsState((m.toFloat() / s.goal).coerceIn(0f, 1f), tween(1100), label = "day")
+                Column(Modifier.width(44.dp).semantics(true) { contentDescription = "${ar(d.dayOfMonth)}، ${minutesWord(m)}" }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) { DayGlass(v); Txt(dayNames[d.dayOfWeek.value - 1], 11, if (ago == 0L) P.link else P.muted, ago == 0L, lines = 1) }
+            }
+        }
+    }
+}
+
+@Composable
+fun DayGlass(v: Float, mod: Modifier = Modifier.size(32.dp, 44.dp)) {
+    val line = if (v >= 1f) Color(0xffB88A30) else if (v > 0f) P.link else if (P.dark) P.line else Color(0xffC6D6D5)
+    val back = if (v >= 1f) P.cream else if (v > 0f) P.soft.copy(.6f) else P.card
+    val dry = P.soft
+    Canvas(mod) { miniGlass(v, line, if (v > 0f) Brush.linearGradient(listOf(Color(0xffF0D182), Color(0xffD2A443), Color(0xffB07F27)), Offset.Zero, Offset(size.width, size.height)) else SolidColor(dry), back) }
+}
+
+/** فائدة اليوم: نص حرفي من كتاب، وموضعه. */
+@Composable
+private fun Gem() {
+    val s = lib
+    val n = nav
+    val ctx = LocalContext.current
+    var shift by remember { mutableIntStateOf(0) }
+    val all by produceState<List<List<String>>>(emptyList()) { value = withContext(Dispatchers.IO) { runCatching { ctx.assets.open("gems.tsv").bufferedReader().readLines().map { it.split('\t') }.filter { it.size > 3 } }.getOrDefault(emptyList()) } }
+    if (all.isEmpty() || !s.ready) return
+    val g = all[((s.day.toEpochDay() * 7 + shift) % all.size).toInt()]
+    val b = Shamela.book(g[0].toInt()) ?: return
+    Column(fill.background(P.cream, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        Txt("فائدة اليوم", 12, P.amber)
+        Txt(g[3], 20, P.ink, font = Taha, tall = 1.85f, center = true)
+        Row(fill, verticalAlignment = Alignment.CenterVertically) {
+            Txt(listOf(b.title.substringBefore(" - "), b.author, ar(g[2])).filter { it.isNotBlank() }.joinToString("، "), 12, P.amber, mod = Modifier.weight(1f).press { n.read(b, g[1].toInt() - 1, g[3]) }, lines = 2)
+            Round(I.Share, "شارك الفائدة", P.amber, Color.Transparent, 38) { shareCard(ctx, g[3], b.title.substringBefore(" - "), listOf(b.author, ar(g[2])).filter { it.isNotBlank() }.joinToString("، ")) }
+            Round(I.Refresh, "فائدة أخرى", P.amber, Color.Transparent, 38) { shift++ }
+        }
+    }
+}
+
+@Composable
+fun Quests() {
+    val s = lib
+    Column(fill) {
+        Head("مهام اليوم", 19, mod = Modifier.padding(bottom = 4.dp))
+        quests(s).forEachIndexed { i, q ->
+            val done = q.have >= q.need
+            val taken = s.flag("quest-${s.day}-$i")
+            Row(fill.heightIn(min = 60.dp).padding(vertical = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                val v by animateFloatAsState((q.have.toFloat() / q.need).coerceIn(0f, 1f), tween(900), label = "q")
+                DayGlass(v, Modifier.size(25.dp, 34.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(q.title, 15, P.ink)
+                    Txt(if (taken) "أُضيفت ${grainsWord(q.prize)}" else if (done) "تمّت" else if (q.have == 0) "لم تبدأ بعد" else "${ar(q.have)} من ${q.unit(q.need)}", 12, P.muted)
+                }
+                if (done && !taken) Box(Modifier.press { s.claim(i, q.prize); s.notice = "أُضيفت ${grainsWord(q.prize)} إلى ساعتك" }.background(goldLeaf, CircleShape).padding(horizontal = 15.dp, vertical = 8.dp)) { Txt("خذ ${grainsWord(q.prize)}", 13, Color(0xff3A2903), true) }
+                else if (taken) Icon(I.Check, null, Modifier.size(20.dp), P.gold) else Txt("+${ar(q.prize)}", 14, P.amber)
+            }
+            if (i < 2) Hair()
+        }
+    }
+}
+
+/** مقتطف قديم يعود إليك، واحد في اليوم. */
+@Composable
+private fun Memory() {
+    val s = lib
+    val n = nav
+    if (s.quotes.isEmpty()) return
+    val q = s.quotes[(s.day.toEpochDay() * 7 % s.quotes.size).toInt()]
+    Column(fill, Arrangement.spacedBy(10.dp)) {
+        Section("من مقتطفاتك", "كلها") { n.open("quotes") }
+        QuoteTile(q)
+        val due = s.due().size
+        if (due > 0) Big("راجع ${ar(due)} من مقتطفاتك", I.Cards, kind = 1) { n.open("review") }
+    }
+}
+
+private val months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
+fun monthName(p: String) = p.split('-').let { v -> v.getOrNull(1)?.toIntOrNull()?.let { months.getOrNull(it - 1) }?.let { "$it ${ar(v[0])}" } ?: ar(p) }
+
+@Composable
+fun GoalSheet() {
+    val s = lib
+    val n = nav
+    var goal by remember { mutableIntStateOf(s.goal) }
+    Sheet("وِردك اليومي", { n.sheet = null }) {
+        Row(fill, Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
+            Cased(122, 176) { HourglassView(myGlass(), 1f - goal / 130f, Modifier.size(96.dp, 155.dp), false) }
+            Column(Modifier.weight(1f)) { Head(minutesSaid(goal), 28, P.link); Txt("نحو ${ar((goal * 365 / 60))} ساعة في السنة", 14, P.muted) }
+        }
+        Slide(goal.toFloat(), 5f..120f) { goal = (it / 5).roundToInt() * 5 }
+        Big("اعتمد الوِرد") { s.set("goal", goal); n.sheet = null }
+    }
+}
+
+/** منزلق رفيع: خط، وحبّة ذهب تُسحب. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, night: Boolean = false, done: (() -> Unit)? = null, change: (Float) -> Unit) {
+    val track = if (night) Color.White.copy(.22f) else P.soft
+    val lead = if (night) Brush.horizontalGradient(listOf(P.honey, P.gold)) else SolidColor(P.link)
+    Slider(
+        value, change, fill.height(44.dp), valueRange = range, onValueChangeFinished = done,
+        thumb = { Box(Modifier.size(24.dp).shadow(5.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(goldLeaf, CircleShape).border(2.5.dp, Color.White, CircleShape)) },
+        track = { st ->
+            Canvas(fill.height(5.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(track, cornerRadius = r)
+                val w = size.width * ((st.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+                drawRoundRect(lead, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f, 0f), Size(w, size.height), r)
+            }
+        }
+    )
+}
+
+/** أول فتح للتطبيق: قرار واحد، والساعة تتبع اختيارك. */
+@Composable
+fun Welcome(done: () -> Unit) {
+    val s = lib
+    var goal by remember { mutableIntStateOf(20) }
+    val t by seconds(true)
+    val light by tiltLight()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val high = (maxHeight * .46f).coerceAtMost(400.dp)
+        Box(Modifier.fillMaxSize().dial(.5f, maxHeight * .42f, 0f, 60.dp, 44) { light })
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 26.dp, vertical = 18.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(180.dp).padding(bottom = 8.dp))
+                Txt("كل دقيقة تقرؤها حبّة رمل تبقى لك", 16, P.honey, center = true)
+            }
+            val f by animateFloatAsState(goal / 125f, spring(stiffness = 60f), label = "goal")
+            Canvas(Modifier.size(high * .62f, high)) { hourglass(glasses[0], f, t, true, light * .0035f, 1.1f) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt("كم تقرأ كل يوم؟", 16, Color.White.copy(.9f), center = true)
+                Head(minutesSaid(goal), 34, Color.White, center = true, tall = 1.35f)
+                Slide(goal.toFloat(), 5f..120f, night = true) { goal = (it / 5).roundToInt() * 5 }
+                Big("ابدأ", kind = 2) { s.set("goal", goal); s.set("hello", true); done() }
+            }
+        }
+    }
+}

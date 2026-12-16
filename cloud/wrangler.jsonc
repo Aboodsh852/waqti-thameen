@@ -6,6 +6,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "ai": { "binding": "AI" },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "waqti-thameen-books" }],
   "d1_databases": [{
     "binding": "DB",
     "database_name": "waqti-thameen-data",
