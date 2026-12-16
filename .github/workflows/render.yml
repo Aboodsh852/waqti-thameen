@@ -1,0 +1,59 @@
+# Photographs the hourglass: Blender traces the light here, never on the laptop.
+# Started by scripts/render.sh (pushes tools/glass to render/run). Pictures come back on the branch render-results.
+name: render
+on:
+  push:
+    branches: ['render/**']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      list: ${{ steps.l.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "list=$(jq -c . tools/glass/jobs.json)" >> "$GITHUB_OUTPUT"
+  draw:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: blender
+        uses: actions/cache@v4
+        with: { path: ~/blender, key: blender-4.2.3 }
+      - if: steps.blender.outputs.cache-hit != 'true'
+        run: mkdir -p ~/blender && curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar xJ -C ~/blender --strip-components=1
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 > /dev/null
+      - name: Trace
+        run: |
+          set -o pipefail; mkdir -p out; nproc
+          while IFS= read -r line; do [ -z "$line" ] || { date +%T; echo "$line"; ~/blender/blender -b -noaudio --python-exit-code 1 -P tools/glass/hourglass.py -- $line 2>&1 | grep -vE "^Fra:|Read prefs" | tail -6; }; done <<< "$(tr ';' '\n' <<< '${{ matrix.job.args }}')" | tee "out/${{ matrix.job.name }}.log"
+      - run: pip install -q numpy pillow && python tools/glass/finish.py out 1 && rm -f out/*.npy
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: '${{ matrix.job.name }}', path: out, retention-days: 1 }
+  results:
+    needs: [plan, draw]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: res, merge-multiple: true }
+      - name: Send back through git
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p res; cd res; [ -f keep-raw ] || rm -f *.npy
+          git init -q -b render-results; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A -f; git commit -qm "${{ github.sha }} draw=${{ needs.draw.result }}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" render-results
