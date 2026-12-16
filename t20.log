@@ -1,0 +1,80 @@
+14:45:42
+--turn 6 --kind 2 --height 600 --samples 48 --out out/t2_01
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_01.exr'
+Time: 00:32.65 (Saving: 00:00.02)
+
+DONE out/t2_01 600 600
+
+Blender quit
+14:46:20
+--turn 24 --kind 2 --height 600 --samples 48 --out out/t2_04
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_04.exr'
+Time: 00:29.20 (Saving: 00:00.01)
+
+DONE out/t2_04 600 600
+
+Blender quit
+14:46:53
+--turn 42 --kind 2 --height 600 --samples 48 --out out/t2_07
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_07.exr'
+Time: 00:30.17 (Saving: 00:00.01)
+
+DONE out/t2_07 600 600
+
+Blender quit
+14:47:28
+--turn 60 --kind 2 --height 600 --samples 48 --out out/t2_10
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_10.exr'
+Time: 00:30.23 (Saving: 00:00.02)
+
+DONE out/t2_10 600 600
+
+Blender quit
+14:48:03
+--turn 78 --kind 2 --height 600 --samples 48 --out out/t2_13
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_13.exr'
+Time: 00:29.56 (Saving: 00:00.02)
+
+DONE out/t2_13 600 600
+
+Blender quit
+14:48:37
+--turn 96 --kind 2 --height 600 --samples 48 --out out/t2_16
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_16.exr'
+Time: 00:29.12 (Saving: 00:00.02)
+
+DONE out/t2_16 600 600
+
+Blender quit
+14:49:11
+--turn 114 --kind 2 --height 600 --samples 48 --out out/t2_19
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_19.exr'
+Time: 00:30.02 (Saving: 00:00.01)
+
+DONE out/t2_19 600 600
+
+Blender quit
+14:49:45
+--turn 132 --kind 2 --height 600 --samples 48 --out out/t2_22
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_22.exr'
+Time: 00:30.57 (Saving: 00:00.01)
+
+DONE out/t2_22 600 600
+
+Blender quit
+14:50:20
+--turn 150 --kind 2 --height 600 --samples 48 --out out/t2_25
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_25.exr'
+Time: 00:30.17 (Saving: 00:00.01)
+
+DONE out/t2_25 600 600
+
+Blender quit
+14:50:55
+--turn 168 --kind 2 --height 600 --samples 48 --out out/t2_28
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/t2_28.exr'
+Time: 00:29.29 (Saving: 00:00.01)
+
+DONE out/t2_28 600 600
+
+Blender quit

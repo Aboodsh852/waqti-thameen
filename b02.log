@@ -1,0 +1,32 @@
+14:45:42
+--part bulb --level 2 --height 1240 --samples 56 --out out/b02
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/b02.exr'
+Time: 00:56.25 (Saving: 00:00.02)
+
+DONE out/b02 430 874
+
+Blender quit
+14:46:43
+--part bulb --level 15 --height 1240 --samples 56 --out out/b15
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/b15.exr'
+Time: 01:07.45 (Saving: 00:00.02)
+
+DONE out/b15 430 874
+
+Blender quit
+14:47:54
+--part bulb --level 28 --height 1240 --samples 56 --out out/b28
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/b28.exr'
+Time: 01:13.64 (Saving: 00:00.02)
+
+DONE out/b28 430 874
+
+Blender quit
+14:49:13
+--part bulb --level 41 --height 1240 --samples 56 --out out/b41
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/b41.exr'
+Time: 01:07.89 (Saving: 00:00.02)
+
+DONE out/b41 430 874
+
+Blender quit

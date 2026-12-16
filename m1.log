@@ -1,0 +1,16 @@
+14:51:26
+--part back --kind 1 --level 0 --height 1240 --samples 64 --out out/m1_back
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/m1_back.exr'
+Time: 00:57.16 (Saving: 00:00.02)
+
+DONE out/m1_back 769 1240
+
+Blender quit
+14:52:27
+--part front --kind 1 --level 24 --height 1240 --samples 64 --out out/m1_front
+Saved: '/home/runner/work/waqti-thameen/waqti-thameen/out/m1_front.exr'
+Time: 00:51.41 (Saving: 00:00.03)
+
+DONE out/m1_front 769 1240
+
+Blender quit
