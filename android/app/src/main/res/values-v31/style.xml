@@ -1,0 +1,8 @@
+<resources>
+    <style name="Waqti" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/enamel</item>
+        <item name="android:colorAccent">#207E86</item>
+        <item name="android:windowSplashScreenBackground">@color/enamel</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_mark_light</item>
+    </style>
+</resources>

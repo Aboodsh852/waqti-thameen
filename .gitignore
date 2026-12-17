@@ -25,3 +25,7 @@ node_modules/
 Admin.txt
 Private/
 grant.sql
+.ci/
+.render/
+__pycache__/
+.ci-device/

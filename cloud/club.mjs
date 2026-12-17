@@ -1,8 +1,9 @@
+import {isFile,manage} from './majlis.mjs'
 const isInt = (x,min,max) => Number.isInteger(x) && x>=min && x<=max
 export const localDay = now => new Date(now+10800000).toISOString().slice(0,10)
 const format = d => d.toISOString().slice(0,10)
 const plus = (date, days) => format(new Date(Date.parse(date)+days*86400000))
-const libraryId = /^(?:h\d{8}|(?:nyu|aub|auc|columbia|cornell|princeton|uaena)_aco\d{6})$/
+const libraryId = /^sh-\d{1,7}$/
 const query = 'SELECT s.*,p.start,p.first_page,p.last_page,p.pdf_id,p.prompt FROM selections s LEFT JOIN plans p ON s.id=p.id '
 
 export function splitPlan(plan) {
@@ -35,11 +36,13 @@ export async function selected(sql, today) {
   return {...splitPlan(current),next:splitPlan(next)??null}
 }
 
-export async function management({path,sql,DB,user,now,body,limit,reply,check,clean}) {
+export async function management(tools) {
+  const {path,sql,DB,BUCKET,user,now,body,limit,reply,check,clean}=tools
   const today=localDay(now)
   const privileged=!!await sql("SELECT 1 FROM administrators WHERE reader=?",user).first()
   if(path==='GET /v1/role')return reply({admin:privileged})
   check(privileged,403,'admin')
+  if(/ \/v1\/admin\/majlis(\/|$)/.test(path)) return manage(tools)
   if(path==='GET /v1/admin'){
     const metrics=await sql("SELECT (SELECT COUNT(*) FROM readers) AS members,(SELECT COUNT(*) FROM posts) AS posts,(SELECT COUNT(*) FROM reports) AS reports,(SELECT COUNT(*) FROM scores WHERE day=?) AS answers,COALESCE(SUM(minutes),0) AS minutes,COALESCE(SUM(completed),0) AS completed,COALESCE(SUM(read_count),0) AS books,COUNT(CASE WHEN activity BETWEEN date(?,'-6 days') AND ? THEN 1 END) AS active FROM usage_summary",today,today,today).first()
     const plans=await sql(query+'WHERE p.start IS NOT NULL ORDER BY p.start DESC LIMIT 12').all()
@@ -62,10 +65,10 @@ export async function management({path,sql,DB,user,now,body,limit,reply,check,cl
     check(isInt(first,1,100000)&&isInt(last,first,100000)&&isInt(parts,1,Math.min(60,last-first+1)),400,'pages')
     const title=clean(body.title,145),author=clean(body.author,110),prompt=clean(body.prompt??'',300,0)
     const pdf=clean(body.pdf_id??'',80,0)
-    check(!pdf || libraryId.test(pdf))
+    check(!pdf || libraryId.test(pdf) || isFile(pdf) && await sql('SELECT 1 FROM files WHERE id=?',pdf).first())
     const id='club-'+crypto.randomUUID(),period=start.slice(0,7)
     const end=plus(start,parts-1)
-    const source=pdf.startsWith('h')?'https://www.safahat.org/books/'+pdf.slice(1)+'/':pdf?'https://aco.dlib.nyu.edu/':'https://t.me/Waqti_th'
+    const source=libraryId.test(pdf)?'https://shamela.ws/book/'+pdf.slice(3):'https://t.me/Waqti_th'
     // Both writes are transactional. Reject a second plan that overlaps an announced reading.
     try {
       await DB.batch([
@@ -80,11 +83,13 @@ export async function management({path,sql,DB,user,now,body,limit,reply,check,cl
   }
   if(path==='POST /v1/admin/cancel'){
     const id=clean(body.id,50)
+    const gone=await sql('SELECT pdf_id FROM plans WHERE id=? AND start>?',id,today).first()
     const [deleted]=await DB.batch([
       sql('DELETE FROM plans WHERE id=? AND start>?',id,today),
       sql('DELETE FROM selections WHERE id=? AND changes()=1 AND NOT EXISTS(SELECT 1 FROM plans WHERE id=?)',id,id)
     ])
     check(deleted.meta.changes===1,409,'started')
+    if(isFile(gone?.pdf_id||'')) { await BUCKET.delete('books/'+gone.pdf_id); await sql('DELETE FROM files WHERE id=?',gone.pdf_id).run() }
     return reply({ok:true})
   }
   return reply({error:'route'},404)

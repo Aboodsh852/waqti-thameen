@@ -1,0 +1,71 @@
+# Heavy work happens here, never on the laptop: tests, release build, and a walk through the app with pictures.
+# Started by scripts/ci.sh (pushes a snapshot to ci/run). Results come back on the branch ci-results.
+name: check
+on:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - name: Server tests
+        run: mkdir -p res; node --test cloud/test.mjs 2>&1 | tee res/server.txt; exit ${PIPESTATUS[0]}
+      - name: Parser tests and release build
+        working-directory: android
+        run: |
+          set -o pipefail; chmod +x gradlew
+          ./gradlew testReleaseUnitTest assembleRelease --console=plain 2>&1 | tee ../res/build.txt | tail -60
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../res/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: build, path: res }
+  walk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository, key: robolectric-34 }
+      - name: Use every screen and take pictures
+        working-directory: android
+        run: |
+          set -o pipefail; mkdir -p ../shots; chmod +x gradlew
+          ( sleep 420; for k in 1 2; do for p in $(jps -l | grep -i worker | cut -d' ' -f1); do jstack $p; done; sleep 5; done ) > ../shots/stacks.txt 2>&1 &
+          timeout 1200 ./gradlew testDebugUnitTest --tests '*WalkTest*' --console=plain 2>&1 | tee ../shots/walk.txt | tail -60
+      - name: Collect
+        if: ${{ !cancelled() }}
+        run: cp android/app/build/walk/* shots/ || true; cp android/app/build/test-results/testDebugUnitTest/*.xml shots/ || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: shots, path: shots }
+  results:
+    needs: [build, walk]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: res }
+      - name: Send back through git
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd res
+          git init -q -b ci-results; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A -f; git commit -qm "${{ github.sha }} build=${{ needs.build.result }} walk=${{ needs.walk.result }}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" ci-results

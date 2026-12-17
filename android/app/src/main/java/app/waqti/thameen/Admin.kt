@@ -1,0 +1,89 @@
+package app.waqti.thameen
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
+import java.time.LocalDate
+
+@Composable
+fun Dashboard(book: Book?, first: Int = 0) {
+    val s = lib
+    val n = nav
+    var update by remember { mutableIntStateOf(0) }
+    var data by remember { mutableStateOf<JSONObject?>(null) }
+    var error by remember { mutableStateOf("") }
+    var tab by rememberSaveable { mutableIntStateOf(if (book == null) first.coerceIn(0, 3) else 1) }
+    var confirm by remember { mutableStateOf<JSONObject?>(null) }
+    var path by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    fun ask(text: String, endpoint: String, input: JSONObject) { title = text; path = endpoint; confirm = input }
+    LaunchedEffect(update) {
+        if (!s.admin) return@LaunchedEffect
+        error = ""
+        try { data = request("admin", token = s.token) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) }
+    }
+    Page("إدارة المبادرة", extra = { Round(I.Refresh, "حدّث", androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.White.copy(.13f)) { update++ } }) {
+        val j = data
+        if (!s.admin) Txt("هذه الصفحة لمدير المبادرة.")
+        else if (error != "") Oops(error) { update++ }
+        else if (j == null) Wait("نجمع الأرقام")
+        else {
+            Chips(listOf("الأرقام", "مجلس جديد", "المجالس", "البلاغات"), tab) { tab = it }
+            when (tab) {
+                0 -> {
+                    val m = j.getJSONObject("metrics")
+                    listOf("members" to "حسابات", "active" to "قرؤوا هذا الأسبوع", "minutes" to "دقائق مسجّلة", "completed" to "كتب خُتمت", "books" to "كتب فُتحت", "answers" to "إجابات اليوم", "posts" to "مشاركات", "reports" to "بلاغات").chunked(2).forEach { line ->
+                        Row(fill, Arrangement.spacedBy(12.dp)) { line.forEach { (k, v) -> Tile(Modifier.weight(1f), gap = 2) { Txt(ar(m.optLong(k)), 25, P.link, true); Txt(v, 14, P.muted) } } }
+                    }
+                    val quiz = arr(j.optJSONArray("quiz"))
+                    val today = LocalDate.parse(j.getString("today"))
+                    Tile {
+                        Txt("سؤال اليوم خلال الأسبوع", 16, P.ink, true)
+                        val high = quiz.maxOfOrNull { it.optInt("count") }?.coerceAtLeast(1) ?: 1
+                        (6L downTo 0L).forEach { i ->
+                            val d = today.minusDays(i).toString()
+                            val c = quiz.find { it.optString("day") == d }?.optInt("count") ?: 0
+                            Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(5)), 13, P.muted); Box(Modifier.weight(1f)) { Meter(c.toFloat() / high) }; Txt(ar(c), 14, P.link, true) }
+                        }
+                    }
+                    Txt("الأرقام من آخر مزامنة للحسابات. لا تظهر هنا أسماء القرّاء ولا ملاحظاتهم.", 13, P.muted)
+                }
+                1 -> NewMajlis(book, j.getString("today"))
+                2 -> {
+                    val plans = arr(j.optJSONArray("plans"))
+                    if (plans.isEmpty()) Txt("لم يُعقد مجلس بعد.", 15, P.muted)
+                    plans.forEach { p ->
+                        Tile(act = { n.open("desk", text = p.getString("id")) }) {
+                            Txt(p.getString("title"), 17, P.ink, true)
+                            Txt("من ${ar(p.getString("start"))}، ${daysWord(p.getInt("parts"))}، الصفحات ${ar(p.getInt("first_page"))} – ${ar(p.getInt("last_page"))}", 14, P.muted)
+                        }
+                    }
+                }
+                else -> {
+                    val flags = arr(j.optJSONArray("flags"))
+                    if (flags.isEmpty()) Txt("لا بلاغات تنتظرك.", 15, P.muted)
+                    flags.forEach { p ->
+                        Tile {
+                            Txt(p.getString("title"), 15, P.link, true); Txt(p.getString("body"), 16); Txt("البلاغات: ${ar(p.getInt("flags"))}", 13, P.muted)
+                            Row(fill, Arrangement.spacedBy(10.dp)) {
+                                Big("أبقِها", mod = Modifier.weight(1f), kind = 1) { ask("إبقاء المشاركة وإغلاق البلاغ؟", "admin/moderate", obj("id" to p.getString("id"), "action" to "keep")) }
+                                Big("احذفها", mod = Modifier.weight(1f)) { ask("حذف المشاركة؟", "admin/moderate", obj("id" to p.getString("id"), "action" to "remove")) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    confirm?.let { payload ->
+        Sheet("تأكيد", { confirm = null }) {
+            Txt(title, 16)
+            Big("أكّد", enabled = !s.busy) { s.runTask { confirm = null; request(path, payload, s.token); update++; s.notice = "تمّ" } }
+            Big("تراجع", kind = 1) { confirm = null }
+        }
+    }
+}

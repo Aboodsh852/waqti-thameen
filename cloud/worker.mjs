@@ -1,4 +1,5 @@
 import {management,localDay,selected,summary} from './club.mjs'
+import {majlis,upload} from './majlis.mjs'
 const enc = new TextEncoder()
 const bytes = x => enc.encode(x)
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('')
@@ -30,7 +31,7 @@ export function identity(s) {
 }
 const rounds = [
   ['في أي كتاب يروي بيدبا حكاياته للملك دبشليم؟',['كليلة ودمنة','العقد الفريد','البخلاء'],0],
-  ['مَن كتب «حي بن يقظان» الذي في مكتبتنا؟',['ابن المقفع','ابن طفيل','الجاحظ'],1],
+  ['مَن كتب «حي بن يقظان»؟',['ابن المقفع','ابن طفيل','الجاحظ'],1],
   ['أيّ كتاب من تأليف الجاحظ؟',['المقدمة','رسالة الغفران','البخلاء'],2],
   ['مَن صاحب «رسالة الغفران»؟',['أبو العلاء المعري','أبو تمام','ابن حزم'],0],
   ['ما جمع كلمة فهرس؟',['فهرسات فقط','فهارس','فراس'],1],
@@ -52,10 +53,11 @@ async function dispatch(request, env, ctx) {
   const post=request.method==='POST'
   check(post || request.method==='GET',405)
   let body={}
-  if(post) {
+  const raw=path==='POST /v1/admin/file'
+  if(post && !raw) {
     check(request.headers.get('content-type')?.startsWith('application/json'),415)
     const size=Number(request.headers.get('content-length')??-1)
-    check(size>0 && size<=(path==='POST /v1/shelf'?262144:4096),413,'size')
+    check(size>0 && size<=(path==='POST /v1/shelf'?262144:path==='POST /v1/admin/majlis/compose'?2800000:4096),413,'size')
     try { body=await request.json() } catch { check(false) }
     check(body && typeof body==='object' && !Array.isArray(body))
   }
@@ -91,8 +93,11 @@ async function dispatch(request, env, ctx) {
   const row=await sql('SELECT reader FROM sessions WHERE digest=? AND expires>?',hash,now).first()
   check(row,401,'session')
   const user=row.reader
+  const tools={path,url,request,sql,DB,BUCKET:env.BUCKET,user,now,body,limit,reply,check,clean,env}
+  if(raw) return upload(tools)
+  if(/^\/v1\/majlis(\/|$)/.test(url.pathname)) return majlis(tools)
   if(url.pathname==='/v1/role'||url.pathname.startsWith('/v1/admin'))
-    return management({path,sql,DB,user,now,body,limit,reply,check,clean})
+    return management(tools)
   if(path==='POST /v1/logout') { await sql('DELETE FROM sessions WHERE digest=?',hash).run(); return reply({ok:true}) }
   if(path==='POST /v1/delete') {
     check(!await sql('SELECT 1 FROM administrators WHERE reader=?',user).first(),403,'owner')
