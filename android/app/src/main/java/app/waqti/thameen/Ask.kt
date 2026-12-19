@@ -78,6 +78,16 @@ fun question(text: String, mode: String = "ask", deep: Boolean = false, hall: In
     return j
 }
 
+/** Normalize presentation only. Keep numbers, vowels, scope, selected text and conversation intact. */
+fun requestId(q: JSONObject): String {
+    val copy = JSONObject()
+    q.keys().asSequence().toList().sorted().forEach { key ->
+        copy.put(key, if (key == "q") q.optString(key).trim().trimEnd('؟', '?', '!', '.')
+            .trimEnd().replace(Regex("\\s+"), " ") else q.get(key))
+    }
+    return copy.toString()
+}
+
 object Asker {
     private val places = Regex("^\\[(.*)]\\((.*)\\)$", RegexOption.DOT_MATCHES_ALL)
 
@@ -98,7 +108,7 @@ object Asker {
         val job = currentCoroutineContext()[Job]?.invokeOnCompletion { runCatching { c.disconnect() } }
         try {
             c.connectTimeout = 12000; c.readTimeout = 80000; c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.2"); c.setRequestProperty("x-device", s.device)
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.3"); c.setRequestProperty("x-device", s.device)
             val bytes = q.toString().toByteArray()
             c.setFixedLengthStreamingMode(bytes.size); c.outputStream.use { it.write(bytes) }
             if (c.responseCode !in 200..299) throw ServiceError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") }.getOrDefault("network"))
@@ -125,7 +135,7 @@ object Asker {
             val c = URL("https://mcp.shamela.ws").openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 12000; c.readTimeout = 25000; c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.2")
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.3")
                 c.outputStream.use { it.write(obj("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to obj("name" to name, "arguments" to args)).toString().toByteArray()) }
                 var t = c.inputStream.bufferedReader().use { it.readText() }
                 if (t.startsWith("event:") || t.contains("\ndata:") || t.startsWith("data:")) t = t.lines().last { it.startsWith("data:") }.drop(5)
@@ -256,6 +266,13 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
         }
         if (deep) item { Txt("يبحث مرتين ويتوسّع في الأقوال وأدلتها. أبطأ قليلًا.", 13, P.muted, mod = Modifier.padding(horizontal = 22.dp)) }
         if (text.trim().length > 1 && only == null) {
+            val previous = s.asks.filter { normalize(titleOf(it.getJSONObject("q"))).contains(normalize(text)) }.take(3)
+            if (previous.isNotEmpty()) item {
+                Column(fill.padding(horizontal = 20.dp).background(P.cream, round).padding(horizontal = 13.dp)) {
+                    Head("من ذاكرتك · بلا رصيد", 16, P.amber, Modifier.padding(top = 12.dp))
+                    previous.forEach { Asked(it) }
+                }
+            }
             item { Column(Modifier.padding(horizontal = 20.dp)) { Line(I.Ask, "اسأل الكتب: ${text.trim()}") { go(text) }; Line(I.ManageSearch, "ابحث داخل النصوص عن هذه الكلمات") { keys?.hide(); n.open("search", arg = 1, text = text.trim()) } } }
             items(books, key = { it.id }) { Box(Modifier.padding(horizontal = 20.dp)) { BookLine(it) } }
         } else {
@@ -333,8 +350,9 @@ fun spoken(title: String, r: Reply) = buildString {
 @Composable
 fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, open: (Cite) -> Unit) {
     val s = lib
-    val id = remember(q) { q.toString() }
-    var reply by remember(id) { mutableStateOf(s.answerTo(id)?.let { Reply(it) }) }
+    val id = remember(q) { requestId(q) }
+    val previous = remember(id) { s.answerTo(id) }
+    var reply by remember(id) { mutableStateOf(previous?.let { Reply(it) }) }
     var stage by remember(id) { mutableStateOf(listOf<JSONObject>()) }
     var error by remember(id) { mutableStateOf("") }
     var code by remember(id) { mutableStateOf("") }
@@ -343,16 +361,18 @@ fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, open: (Cite) -> Unit) {
         if (reply != null) { got(reply); return@LaunchedEffect }
         error = ""; stage = emptyList()
         try {
-            val j = Asker.ask(s, q) { stage = stage + it }
+            val j = s.askOnce(q) { stage = stage + it }
             val r = Reply(j); reply = r; got(r)
-            if (!r.none && !r.plain) s.keepAsk(id, q, j)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { code = (e as? ServiceError)?.code.orEmpty(); error = message(e) }
     }
     val r = reply
     when {
         error.isNotEmpty() -> Column(Modifier.padding(top = 12.dp)) { if (code == "yours") { Head("انتهت أسئلتك الأربعة اليوم", 20); Txt("تتجدد غدًا. وأجوبتك السابقة محفوظة في «أسئلتك».", 15, P.muted) } else Oops(error) { go++ } }
         r == null -> Seeking(stage, open)
-        else -> Shown(q, r, open)
+        else -> {
+            if (previous != null) Txt("من أسئلتك المحفوظة · لم تُخصم من حصتك", 13, P.link, true)
+            Shown(q, r, open)
+        }
     }
 }
 

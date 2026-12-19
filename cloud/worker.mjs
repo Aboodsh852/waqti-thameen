@@ -15,6 +15,7 @@ async function passwordHash(secret, password, salt) {
   return protect(secret,'password:'+hex(bits))
 }
 const reply = (data,status=200) => Response.json(data,{status,headers:{
+  'X-Waqti-Version':'2.3.0',
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"
 }})
 function check(ok,status=400,error='invalid') { if (!ok) throw reply({error},status) }

@@ -2,7 +2,7 @@
 import {think} from './ask/think.mjs'
 import {light,locate,tidy} from './ask/text.mjs'
 const MODEL='@cf/google/gemma-4-26b-a4b-it'
-const ASK=`أنت معلّم يختبر فهم القارئ لما قرأه اليوم من كتاب. اكتب ثلاثة أسئلة عن المعاني الكبرى في النص، لا عن الألفاظ ولا أرقام الصفحات ولا عنوان الكتاب ولا مؤلفه. لكل سؤال أربعة خيارات قصيرة متقاربة الطول، واحد منها صحيح يدل عليه النص دلالة صريحة، والثلاثة الأخرى خطأ لا تحتمل الصواب ولا يذكرها النص جوابًا ولو جزئيًا. اجعل السؤال مفهومًا وحده، ولا تقل: في النص، أو في الصفحة.
+const ASK=`أنت معلّم يختبر فهم القارئ لما قرأه اليوم من كتاب. اكتب سؤالين عن المعاني الكبرى في النص، لا عن الألفاظ ولا أرقام الصفحات ولا عنوان الكتاب ولا مؤلفه. لكل سؤال أربعة خيارات قصيرة متقاربة الطول، واحد منها صحيح يدل عليه النص دلالة صريحة، والثلاثة الأخرى خطأ لا تحتمل الصواب ولا يذكرها النص جوابًا ولو جزئيًا. اجعل السؤال مفهومًا وحده، ولا تقل: في النص، أو في الصفحة.
 اكتب كل سؤال بهذه الصورة تمامًا، بلا مقدمة ولا خاتمة:
 # السؤال
 + الخيار الصحيح
@@ -37,15 +37,26 @@ export function leaves(text) {
   if(now.trim()) out.push(now.trim())
   return out
 }
+// Spread a fixed text budget across the whole ward instead of truncating the last pages.
+export function sampleWard(pages) {
+  const unique=[...new Set(pages.map(t=>t.trim()).filter(Boolean))]
+  const budget=Math.floor(4600/Math.max(1,unique.length))
+  return unique.map(t=>{
+    if(t.length<=budget) return t
+    const part=t.slice(0,budget)
+    const stop=Math.max(...['.','؟','!','\n','؛'].map(c=>part.lastIndexOf(c)))
+    return stop>budget*.55 ? part.slice(0,stop+1) : part.replace(/\s+\S*$/,'')
+  }).join('\n\n')
+}
 async function pages(env,p,day) {
   const span=day.to-day.from+1, take=Math.min(span,7), picks=Array.from({length:take},(_,i)=>day.from+Math.floor((i+.5)*span/take))
   if(p.pdf_id.startsWith('sh-')) {
     const got=await Promise.all(picks.map(n=>fetch(`https://shamela.ws/ajax/pageContent/${p.pdf_id.slice(3)}/${n}`,{signal:AbortSignal.timeout(9000),headers:{'user-agent':'WaqtiThameen/2.0','x-requested-with':'XMLHttpRequest'}}).then(r=>r.ok?r.json():{}).then(j=>bare(j.nass||'')).catch(()=>'')))
-    return got.filter(Boolean).map(t=>t.slice(0,2200)).join('\n\n').slice(0,9000)
+    return sampleWard(got)
   }
   if(p.pdf_id.startsWith('txt-')) {
     const o=await env.BUCKET.get('books/'+p.pdf_id); if(!o) return ''
-    const all=leaves(await o.text()); return picks.map(n=>all[n-1]||'').join('\n\n').slice(0,9000)
+    const all=leaves(await o.text()); return sampleWard(picks.map(n=>all[n-1]||''))
   }
   return ''
 }
@@ -71,13 +82,11 @@ export async function compose(env,p,day,images=[]) {
     return null
   }
   const text=await pages(env,p,day); if(text.length<120) return null
-  for(let k=0;k<2;k++) {
-    const raw=(await think(env,'write',ASK,`من كتاب «${p.title}»، ${p.author}:\n\n${light(text)}`,900)).text
-    for(const x of readQuestions(raw)) {
-      const hit=locate({text},x.quote); if(!hit) continue
-      const q=shuffled(x,hit.text.length>320?hit.text.slice(0,320).replace(/\s+\S*$/,'')+'…':hit.text)
-      if(only(q,(await think(env,'quick',FAIR,`النص:\n${light(text).slice(0,7000)}\n\n${put(q)}`,16)).text)) return q
-    }
+  const raw=(await think(env,'write',ASK,`من كتاب «${p.title}»، ${p.author}:\n\n${light(text)}`,900)).text
+  for(const x of readQuestions(raw).slice(0,2)) {
+    const hit=locate({text},x.quote); if(!hit) continue
+    const q=shuffled(x,hit.text.length>320?hit.text.slice(0,320).replace(/\s+\S*$/,'')+'…':hit.text)
+    if(only(q,(await think(env,'quick',FAIR,`النص:\n${light(text)}\n\n${put(q)}`,16)).text)) return q
   }
   return null
 }

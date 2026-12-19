@@ -309,7 +309,18 @@ class Library(val app:Application):AndroidViewModel(app) {
     }
     fun save(b:Book)=edit { add(b);put("saved-"+b.id,!optBoolean("saved-"+b.id)) }
     fun finish(b:Book,on:Boolean)=edit{add(b);put("done-"+b.id,on)}
-    fun position(b:Book,p:Int,n:Int)=edit{touch(b);put("pos-"+b.id,p);put("total-"+b.id,n)}
+    fun position(b:Book,p:Int,n:Int,spot:Spot?=null,vowels:Int=1)=edit{
+        touch(b)
+        put("pos-"+b.id,p)
+        put("total-"+b.id,n)
+        if(spot==null) remove("spot-"+b.id)
+        else put("spot-"+b.id,obj("p" to p,"q" to spot.para,"at" to spot.at,"v" to vowels))
+    }
+    fun readerSpot(b:Book,page:Int,vowels:Int):Spot {
+        val at=data.optJSONObject("spot-"+b.id)?.takeIf{it.optInt("p",-1)==page}
+        return Spot(page,at?.optInt("q")?.coerceAtLeast(0)?:0,
+            if(at?.optInt("v")==vowels) at.optInt("at").coerceAtLeast(0) else 0)
+    }
     fun progress(b:Book)=int("total-"+b.id).let{if(it>0)(int("pos-"+b.id)+1f)/it else 0f}
     fun note(b:Book,n:String)=edit{ add(b); put("note-"+b.id,n) }
     /** متوسط ثواني الصفحة في هذا الكتاب من قراءتك أنت، وصفر ما لم تتوفّر صفحات كافية. */
@@ -377,16 +388,64 @@ class Library(val app:Application):AndroidViewModel(app) {
     }
     /** ما بقي من أسئلة اليوم الأربعة، كما يقوله الخادم. */
     var asksLeft by mutableIntStateOf(4)
-    suspend fun countAsks(){runCatching{withContext(Dispatchers.IO){val c=connection(ASK);try{c.setRequestProperty("x-device",device);JSONObject(c.inputStream.bufferedReader().use{it.readText()}).getInt("left")}finally{c.disconnect()}}}.onSuccess{asksLeft=it}}
+    private var counted = 0L
+    suspend fun countAsks() {
+        val now = System.currentTimeMillis()
+        if (now - counted in 0..60000L) return
+        val before = asksLeft
+        val left = try {
+            withContext(Dispatchers.IO) {
+                val c = connection(ASK)
+                try {
+                    c.setRequestProperty("x-device",device)
+                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getInt("left")
+                } finally { c.disconnect() }
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        if (before == asksLeft) asksLeft = left
+        counted = now
+    }
     var asks by mutableStateOf<List<JSONObject>>(emptyList())
         private set
     private val askFile get()=File(app.filesDir,"asks.json")
-    fun answerTo(id:String)=asks.firstOrNull{it.optString("i")==id}?.optJSONObject("r")
+    private val byQuestion by derivedStateOf { asks.associateBy { requestId(it.getJSONObject("q")) } }
+    fun answerTo(id:String)=byQuestion[id]?.optJSONObject("r")
+    private class Pending {
+        val listeners = mutableSetOf<(JSONObject) -> Unit>()
+        lateinit var result: Deferred<JSONObject>
+    }
+    private val active = mutableMapOf<String, Pending>()
+    private var revision = 0
+    // One request per question, even if the reader closes the sheet and comes back while streaming.
+    suspend fun askOnce(q: JSONObject, stage: (JSONObject) -> Unit): JSONObject {
+        val id = requestId(q)
+        history.join()
+        answerTo(id)?.let { return it }
+        val epoch = revision
+        val pending = active.getOrPut(id) {
+            Pending().also { p ->
+                p.result = viewModelScope.async(start = CoroutineStart.LAZY) {
+                    try {
+                        val result = Asker.ask(this@Library, q) { event -> p.listeners.toList().forEach { it(event) } }
+                        if (epoch == revision && !result.optBoolean("none") && !result.optBoolean("plain")) keepAsk(id, q, result)
+                        result
+                    } finally { if (active[id] === p) active.remove(id) }
+                }
+            }
+        }
+        pending.listeners.add(stage)
+        return try { pending.result.await() } finally { pending.listeners.remove(stage) }
+    }
     fun keepAsk(id:String,q:JSONObject,r:JSONObject){
         asks=(listOf(obj("i" to id,"q" to q,"r" to r,"d" to day.toString()))+asks.filter{it.optString("i")!=id}).take(60);saveAsks()
     }
-    fun forgetAsks(){asks=emptyList();saveAsks()}
-    private fun saveAsks(){val a=JSONArray(asks).toString();viewModelScope.launch(Dispatchers.IO){runCatching{askFile.writeText(a)}}}
+    fun forgetAsks(){revision++;active.clear();asks=emptyList();saveAsks()}
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val askWriter = Dispatchers.IO.limitedParallelism(1)
+    private fun saveAsks(){
+        val snapshot = asks
+        viewModelScope.launch(askWriter) { runCatching { askFile.writeText(JSONArray(snapshot).toString()) } }
+    }
 
     // ---- النسخة الاحتياطية
     fun export()=obj("app" to "waqti","at" to day.toString(),"data" to data).toString()
@@ -432,6 +491,7 @@ class Library(val app:Application):AndroidViewModel(app) {
         if(logged) schedule()
     }
     fun set(key:String,value:Any)=edit { put(key,value) }
+    fun applyPaper(values: Map<String, Int>) = edit { values.forEach { (key, value) -> put(key, value) } }
     private fun JSONObject.count(m:Int,b:Book?){
         put("min-$day",(optInt("min-$day")+m).coerceAtMost(1440))
         if(b!=null){
@@ -509,10 +569,14 @@ class Library(val app:Application):AndroidViewModel(app) {
             .toList().forEach{remove(it)}
     }
 
+    private val history: Job
     init {
         Art.open(app)
         viewModelScope.launch{withContext(Dispatchers.IO){Shamela.prepare(app)};ready=true}
-        viewModelScope.launch{val old=withContext(Dispatchers.IO){runCatching{arr(JSONArray(askFile.readText()))}.getOrDefault(emptyList())};if(asks.isEmpty())asks=old}
+        history=viewModelScope.launch{
+            val old=withContext(Dispatchers.IO){runCatching{arr(JSONArray(askFile.readText())).filter { it.optJSONObject("q") != null && it.optJSONObject("r") != null }}.getOrDefault(emptyList())}
+            if(asks.isEmpty() && revision==0)asks=old
+        }
         refresh()
     }
     private var lastRefresh=0L

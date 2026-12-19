@@ -119,6 +119,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                         "search" -> Search(screen.text, screen.arg == 1)
                         "shelf" -> MyShelf(import)
                         "quotes" -> Quotes()
+                        "notebook" -> BookNotes(screen.book!!)
                         "journey" -> Journey()
                         "council" -> Council()
                         "focus" -> { LaunchedEffect(screen) { if (screen.book != null && !focus.begun) focus.read(screen.book) }; FocusScreen(focus) }

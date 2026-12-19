@@ -79,7 +79,7 @@ private fun Hero() {
     val narrow = LocalConfiguration.current.screenWidthDp < 385
     val mic = voice { n.open("answer", text = question(it).toString()) }
     Box(fill.height(bar + 322.dp)) {
-        Box(Modifier.matchParentSize().dial(.235f, bar + 143.dp, .62f, 20.dp, 40) { light })
+        HourDial(Modifier.matchParentSize().clipToBounds(), f)
         Canvas(Modifier.align(Alignment.TopEnd).padding(top = bar + 30.dp, end = if (narrow) 14.dp else 27.dp).size(140.dp, 226.dp).press { n.open("focus") }.semantics { contentDescription = "الساعة الرملية، قرأت ${minutesWord(s.minutes)} من ${minutesWord(s.goal)}" }) {
             hourglass(g, f, t, part < 1f, light * .0035f, 1.1f)
         }
@@ -109,27 +109,43 @@ private fun WhereYouLeft(b: Book) {
     val pos = s.int("pos-" + b.id)
     val total = s.int("total-" + b.id)
     var page by remember(b.id, pos) { mutableStateOf<ShPage?>(null) }
-    LaunchedEffect(b.id, pos) { if (b.sh > 0) page = runCatching { Shamela.page(b.sh, pos + 1) }.getOrNull() }
-    val text = page?.paras?.firstOrNull { !it.foot && !it.head && it.text.length > 40 }?.text ?: page?.paras?.firstOrNull { !it.foot }?.text
-    Column(fill, Arrangement.spacedBy(17.dp)) {
-        Row(fill.press { n.read(b) }, Arrangement.spacedBy(18.dp)) {
-            Binding(b, Modifier.width(104.dp).press { n.open("book", b) }.semantics { contentDescription = "عن الكتاب" })
+    LaunchedEffect(b.id, pos) {
+        if (b.sh > 0) page = runCatching { Shamela.page(b.sh, pos + 1) }.getOrNull()
+        else if (b.txt) page = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = s.content(b)
+                if (file.length() > 350000) null else split(file.readText()).getOrNull(pos)?.let { text ->
+                    ShPage(pos + 1, "", pos + 1, "", text.lines().filter { it.isNotBlank() }.map { Para(it, emptyList(), false, false) })
+                }
+            }.getOrNull()
+        }
+    }
+    val anchor = s.readerSpot(b, pos, 1)
+    val line = page?.paras?.getOrNull(anchor.para)?.takeUnless { it.foot || it.head }?.text?.drop(anchor.at)?.takeIf { it.isNotBlank() }
+    val text = line ?: page?.paras?.firstOrNull { !it.foot && !it.head && it.text.length > 40 }?.text ?: page?.paras?.firstOrNull { !it.foot }?.text
+    val color = if (P.dark) P.card else Color(0xFFF8F5EC)
+    Column(fill.clip(round).background(Brush.linearGradient(listOf(color, P.bg, color))).border(1.dp, P.amber.copy(.15f), round).padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Row(fill.press { n.read(b) }, Arrangement.spacedBy(16.dp)) {
+            Binding(b, Modifier.width(90.dp).shadow(7.dp, RoundedCornerShape(4.dp)).press { n.open("book", b) }.semantics { contentDescription = "عن الكتاب" })
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                Txt("حيث توقّفت", 13, P.amber)
-                Head(b.title, 21, lines = 2, tall = 1.45f)
-                Txt(b.author, 13, P.muted, lines = 1)
+                Txt("حيث توقّفت", 13, P.amber, true)
+                Head(b.title, 20, lines = 2, tall = 1.45f)
+                if (b.author.isNotBlank()) Txt(b.author, 13, P.muted, lines = 1)
                 if (!text.isNullOrBlank()) Box(Modifier.padding(top = 5.dp)) {
                     Txt(text, 17, P.ink, lines = 2, font = Taha, tall = 1.8f)
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(.35f to P.bg.copy(0f), 1f to P.bg)))
                 }
             }
         }
         val target = s.target(b)
         val left = if (target != null) (target - pos).coerceAtLeast(0) else 0
         Row(fill, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Big("أكمل", I.AutoStories, Modifier) { n.read(b) }
+
             if (target != null) { val from = s.opened(b); Box(Modifier.weight(1f)) { Meter(if (target == from) 1f else (pos - from).toFloat() / (target - from)) }; Txt(if (left == 0) "تمّ نصيب اليوم" else "بقي ${pagesWord(left)}", 13, P.muted) }
             else { Box(Modifier.weight(1f)) { Meter(s.progress(b)) }; if (total > 0) Txt("${ar(pos + 1)} من ${ar(total)}", 13, P.muted) }
+        }
+        Row(fill, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Big("أكمل", I.AutoStories, Modifier.weight(1f)) { n.read(b) }
+            Big("دفتر الكتاب", I.EditNote, Modifier.weight(1.12f), 1) { n.open("notebook", b) }
         }
     }
 }

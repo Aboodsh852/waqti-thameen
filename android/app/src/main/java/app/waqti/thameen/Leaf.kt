@@ -94,13 +94,13 @@ fun rangeOf(q: org.json.JSONObject, text: String): IntRange? {
     if (e <= text.length && s < e && text.startsWith(x.take(12), s)) return s until e
     val bare = Shamela.bare(x)
     val at = text.indexOf(bare.take(60))
-    return if (at >= 0) at until minOf(text.length, at + bare.length) else null
+    return if (at >= 0) at until minOf(text.length, at + bare.length) else locate(x, text)
 }
 
 @Composable
 fun PaperBook(
     b: Book, count: Int, start: Spot, jump: Int, paper: Paper, face: FontFamily, size: Int, tall: Float, side: Int, even: Boolean, frame: Boolean, marks: Boolean, bars: PaddingValues,
-    load: suspend (Int) -> ShPage, moved: (Spot) -> Unit, turned: () -> Unit, centre: () -> Unit, hold: (ShPage, Int, Int) -> Unit, touch: (ShPage, Int, Int) -> Boolean, before: () -> Boolean, end: () -> Unit, mark: String = ""
+    load: suspend (Int) -> ShPage, moved: (Spot) -> Unit, turned: () -> Unit, centre: () -> Unit, hold: (ShPage, Int, Int) -> Unit, touch: (ShPage, Int, Int) -> Boolean, before: () -> Boolean, end: () -> Unit, mark: String = "", target: Spot? = null
 ) {
     val s = lib
     val density = LocalDensity.current
@@ -131,6 +131,7 @@ fun PaperBook(
         LaunchedEffect(jump) { if (jump >= 0 && jump != old) spot = Spot(jump % 1_000_000, 0, 0) }
         LaunchedEffect(spot.page, shape, again) {
             problem = ""
+            made.keys.filter { abs(it - spot.page) > 2 }.forEach { made.remove(it) }
             for (p in listOf(spot.page, spot.page + 1, spot.page - 1, spot.page + 2)) if (p in 0 until count && p !in made) {
                 try {
                     val info = load(p)
@@ -139,13 +140,15 @@ fun PaperBook(
             }
         }
         // النص الذي جئت إليه: تُفتح الورقة التي هو فيها ويُظلَّل
-        val lit = remember(mark) { java.util.IdentityHashMap<TextLayoutResult, IntRange?>() }
-        fun glow(l: TextLayoutResult): IntRange? = if (mark.isBlank()) null else if (lit.containsKey(l)) lit[l] else locate(mark, l.layoutInput.text.text).also { lit[l] = it }
-        var sought by remember(mark) { mutableStateOf(mark.isBlank()) }
-        LaunchedEffect(mark, made[spot.page]) {
+        val lit = remember(mark, spot.page, shape) { java.util.IdentityHashMap<TextLayoutResult, IntRange?>() }
+        fun glow(l: TextLayoutResult): IntRange? = if (mark.isBlank()) null else if (lit.containsKey(l)) lit[l] else (printedMatch(l.layoutInput.text.text, normalize(mark)) ?: locate(mark, l.layoutInput.text.text)).also { lit[l] = it }
+        var sought by remember(mark, target, jump) { mutableStateOf(mark.isBlank()) }
+        LaunchedEffect(mark, target, jump, spot.page, made[spot.page]) {
             if (sought) return@LaunchedEffect
+            if (target != null && target.page != spot.page) return@LaunchedEffect
             val info = made[spot.page]?.firstOrNull()?.info ?: return@LaunchedEffect
             sought = true
+            if (target != null && target.para in info.paras.indices) { spot = target; return@LaunchedEffect }
             info.paras.forEachIndexed { k, para -> if (!para.foot) locate(mark, para.text)?.let { r -> spot = Spot(spot.page, k, r.first); return@LaunchedEffect } }
         }
         fun leafAt(x: Spot): Leaf? = made[x.page]?.let { l -> if (x.at == Int.MAX_VALUE) l.last() else l.lastOrNull { f -> f.slices.firstOrNull()?.let { it.para < x.para || it.para == x.para && it.layout.getLineStart(it.from) <= x.at } ?: true } ?: l.first() }
@@ -162,7 +165,7 @@ fun PaperBook(
         }
         val next = beside(1)
         val prev = beside(-1)
-        LaunchedEffect(leaf?.page, leaf?.index) { leaf?.let { moved(first(it)) } }
+        LaunchedEffect(leaf) { leaf?.let { moved(first(it)) } }
 
         // ما يُرسم فوق الورق يُحفظ في لوح، فلا يُعاد رسم النص مع كل حركة إصبع
         val plates = plates()

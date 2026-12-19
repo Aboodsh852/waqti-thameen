@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { core, fold, gist, locate, merge, passages, tidy } from './text.mjs';
 import { readAnswer, readCite, readMended, readPlan, readVerdicts, readWeights } from './think.mjs';
-import { answer, handle, school } from './worker.mjs';
+import { answer, handle, polish, school } from './worker.mjs';
 import { kindOf } from './shamela.mjs';
 
 const page = text => ({ text });
@@ -111,11 +111,11 @@ test('a careless sentence over a true quotation is written again and judged agai
   const a = (await post(env, { q: 'ما منزلة الزمان؟' })).events.at(-1);
   assert.equal(a.points.length, 1); assert.match(a.points[0].text, /^يرى ابن الجوزي/); assert.equal(judged, 2); assert.equal(readMended('1 | لا صلة\n2 | قول').size, 1);
 });
-test('a silent errand is sent a second time to the same model', async () => {
+test('a slow plan is never billed twice', async () => {
   const { env } = pretend('# حث على حفظ الوقت.\n> 1 | فلا يضيع منه لحظة في غير قربة\n= حث عليه.'), run = env.AI.run, used = []; let plans = 0;
-  env.AI.run = async (m, i) => { used.push(m.split('/').pop()); if (!i.stream && i.messages[0].content.includes('أمين مكتبة') && !plans++) return new Promise(() => {}); return run(m, i); };
+  env.AI.run = async (m, i) => { used.push(m.split('/').pop()); if (!i.stream && i.messages[0].content.includes('أمين مكتبة') && !plans++) await new Promise(r => setTimeout(r, 4200)); return run(m, i); };
   const a = (await post(env, { q: 'كيف تُعمر الأوقات؟' })).events.at(-1);
-  assert.equal(a.points.length, 1); assert.ok(plans >= 2); assert.ok(used.every(m => m.includes('gemma')));
+  assert.equal(a.points.length, 1); assert.equal(plans, 1); assert.ok(used.every(m => m.includes('gemma')));
 });
 test('a point about another matter is not a comparison', async () => {
   const said = '# حث على حفظ الوقت.\n> 1 | فلا يضيع منه لحظة في غير قربة\n= حث.', { env } = pretend(said), run = env.AI.run;
@@ -123,11 +123,11 @@ test('a point about another matter is not a comparison', async () => {
   const a = await answer(env, { q: '', pick: '', before: '', own: 'الوقت رأس مال الإنسان، ومن ضيعه فقد ضيع عمره كله.', page: null, title: 'ك', author: 'م', scope: { books: [], cats: [] }, mode: 'compare' }, () => {});
   assert.equal(a.none, true);
 });
-test('when a writer is slow to begin, a second one starts and the first to speak is heard', async () => {
+test('a slow first token does not start a duplicate generation', async () => {
   const { env } = pretend('# حث على حفظ الوقت.\n> 1 | فلا يضيع منه لحظة في غير قربة\n= حث عليه.'), run = env.AI.run; let streams = 0;
-  env.AI.run = async (m, i) => { if (i.stream && !streams++) return new ReadableStream({}); return run(m, i); };
+  env.AI.run = async (m, i) => { if (i.stream && !streams++) await new Promise(r => setTimeout(r, 4700)); return run(m, i); };
   const t = Date.now(), a = (await post(env, { q: 'كيف أعمر زماني؟' })).events.at(-1);
-  assert.equal(a.points.length, 1); assert.equal(streams, 2); assert.ok(Date.now() - t < 7000);
+  assert.equal(a.points.length, 1); assert.equal(streams, 1); assert.ok(Date.now() - t < 7000);
 });
 test('a stray quotation leaves the point, and the point stays', async () => {
   const { env } = pretend('# كان السلف يحفظون أوقاتهم.\n> 1 | جماعة من السلف يبادرون اللحظات ويحفظون الأوقات\n> 1 | فلا يضيع منه لحظة في غير قربة\n= حفظوا الأوقات.', '١ نعم\n٢ لا');
@@ -136,7 +136,7 @@ test('a stray quotation leaves the point, and the point stays', async () => {
 });
 test('a short answer that says more than its points is written again or left out', async () => {
   const { env } = pretend('# حث على حفظ الوقت.\n> 1 | فلا يضيع منه لحظة في غير قربة\n# عرف شرف الزمان.\n> 1 | يعرف شرف زمانه وقدر وقته\n= أوجب النوم.'), run = env.AI.run;
-  env.AI.run = async (m, i) => i.messages[0].content.includes('الجواب القصير') ? { choices: [{ message: { content: 'لا' } }] } : run(m, i);
+  env.AI.run = async (m, i) => i.messages[1].content.includes('الخلاصة:') ? { choices: [{ message: { content: '١ نعم\n٢ نعم\n٣ لا' } }] } : run(m, i);
   assert.equal((await post(env, { q: 'ما وصيته في الوقت؟' })).events.at(-1).lead, '');
 });
 test('an answer cut off in the middle keeps the lines it had proven', { timeout: 30000 }, async () => {
@@ -187,4 +187,74 @@ test('a quiz keeps only questions the page can prove', async () => {
   const { env } = pretend('# ماذا يعرف الإنسان؟\n+ شرف زمانه\n- قيمة ماله\n- نسب أهله\n- صنعة قومه\n> 1 | ينبغي للإنسان أن يعرف شرف زمانه\n# سؤال بلا دليل؟\n+ نعم\n- لا\n- ربما\n- أحيانا\n> 1 | كلام لا وجود له في الصفحة أصلا');
   const { cost, ...a } = await answer(env, { mode: 'quiz', q: '', pick: '', before: '', own: TEXT, page: null, title: 'ك', author: 'م', scope: { books: [], cats: [] } }, () => {});
   assert.equal(a.quiz.length, 1); assert.equal(a.quiz[0].right, 'شرف زمانه');
+});
+test('one writer and one checker cover a selected passage, with no shared copy of personal text', async () => {
+  const { env, asked, sheets, db } = pretend('# حفظ وقته.\n> 1 | فلا يضيع منه لحظة في غير قربة');
+  const a = (await post(env, { mode: 'explain', text: 'كلمات '.repeat(1030) + TEXT, pick: 'فلا يضيع منه لحظة في غير قربة' })).events.at(-1);
+  assert.equal(a.points.length, 1);
+  assert.equal(asked.length, 2);
+  assert.ok(sheets.every(x => x.includes('لحظة في غير قربة') && x.length < 2100));
+  assert.equal(db.size, 0);
+});
+test('missing verdicts do not authorize claims, and no silent deep retry', async () => {
+  const { env, asked } = pretend('# قول مرسل\n> 1 | فلا يضيع منه لحظة في غير قربة', 'غير معلوم');
+  const a = (await post(env, { q: 'هل قال ذلك؟' })).events.at(-1);
+  assert.equal(a.none, true);
+  assert.equal(asked.filter(x => x.includes('أمين مكتبة')).length, 1);
+});
+test('a different number or negation is a different question', async () => {
+  const { env } = pretend('# حفظ وقته.\n> 1 | فلا يضيع منه لحظة في غير قربة');
+  env.PER_DEVICE = 5;
+  for (const q of ['هل يجوز صيام 3 أيام', 'هل يجوز صيام 5 أيام', 'هل يجوز ألا أصوم 5 أيام']) {
+    const a = (await post(env, { q })).events.at(-1);
+    assert.ok(a.points && !a.cached);
+  }
+});
+test('scheduled cleanup runs without invoking any model unless explicitly enabled', async () => {
+  const statements = [];
+  const env = {
+    GEMINI_KEY: 'mock',
+    DB: {
+      prepare(sql) { statements.push(sql); return { bind: () => ({}) }; },
+      batch: async requests => assert.equal(requests.length, 2),
+    },
+    AI: { run: () => assert.fail('unexpected scheduled generation') },
+  };
+  assert.equal(await polish(env), 0);
+  assert.deepEqual(statements.map(s => s.split(' ')[2]), ['uses', 'answers']);
+});
+test('a normal question uses three calls including independent checking, an identical repeat uses none', async () => {
+  const { env, asked } = pretend('# حفظ وقته.\n> 1 | فلا يضيع منه لحظة في غير قربة');
+  const q = 'كيف تحفظ وقتك؟';
+  await post(env, { q });
+  assert.equal(asked.length, 3);
+  assert.equal((await post(env, { q })).events.at(-1).cached, true);
+  assert.equal(asked.length, 3);
+});
+test('a chosen dictionary word skips planning and an empty writer is still metered', async () => {
+  const { env, asked } = pretend('# وقتِه: زمانه.\n> 1 | شرف زمانه وقدر وقته');
+  const base = { q: '', pick: 'وقته', before: '', own: TEXT, page: null, title: 'كتاب', author: '', scope: { books: [], cats: [] } };
+  const word = await answer(env, { ...base, mode: 'words' }, () => {});
+  assert.equal(word.points.length, 1);
+  assert.equal(asked.length, 2);
+  const usage = { tokens: 0, models: [] };
+  const broken = { ...env, naps:new Map(), AI:{ run:async () => ({response:' ',usage:{total_tokens:13}}) } };
+  await assert.rejects(answer(broken, { ...base, mode: 'quiz' }, () => {}, usage), /think/);
+  assert.equal(usage.house, 26);
+  assert.equal(usage.models.length, 2);
+});
+test('a comparison drops the irrelevant point without comparing the same evidence again', async () => {
+  const { env } = pretend('# حفظ الوقت.\n> 1 | فلا يضيع منه لحظة في غير قربة\n# مبادرة السلف.\n> 1 | جماعة من السلف يبادرون اللحظات');
+  const run = env.AI.run;
+  let checks = 0;
+  env.AI.run = async (m,i) => {
+    if(!i.messages[0].content.includes('قارن كل نقطة')) return run(m,i);
+    checks++;
+    return { response: '1 أجنبي\n2 يوافق\n= خلاصة تحتوي على شيء زائد' };
+  };
+  const a = await answer(env, { q: '', pick: '', before: '', own: TEXT, page: null, title: 'كتاب', author: '', scope: { books: [], cats: [] }, mode: 'compare' }, () => {});
+  assert.equal(checks, 1);
+  assert.equal(a.lead,'');
+  assert.equal(a.points.length, 1);
+  assert.match(a.points[0].text, /^يوافق:/);
 });

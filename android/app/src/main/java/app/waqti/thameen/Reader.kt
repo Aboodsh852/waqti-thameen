@@ -124,6 +124,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
     val flow = mode == 2
     val leafy = mode == 0
     var leafPage by remember { mutableIntStateOf(first) }
+    var spot by remember { mutableStateOf(if (start < 0 || arrived) s.readerSpot(b, first, s.int("vowels", 1)) else Spot(first, 0, 0)) }
+    var searchTarget by remember { mutableStateOf<Spot?>(null) }
     var leap by remember { mutableIntStateOf(-1) }
     var wayBack by remember { mutableIntStateOf(-1) }
     val pager = rememberPagerState(first) { count }
@@ -145,8 +147,10 @@ fun Reader(b: Book, start: Int, find: String = "") {
     var lastTouch by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val marks = s.int("vowels", 1) == 1
     var info by remember { mutableStateOf<ShPage?>(null) }
-    fun jump(p: Int, back: Boolean = true) {
+    fun jump(p: Int, back: Boolean = true, highlight: String = "", target: Spot? = null) {
         val t = p.coerceIn(0, count - 1)
+        mark = highlight
+        searchTarget = if (highlight.isBlank()) null else target ?: Spot(t, -1, 0)
         wayBack = if (back && kotlin.math.abs(t - page) > 2) page else -1
         if (leafy) leap = t + (leap / 1_000_000 + 1) * 1_000_000 else scope.launch { if (flow) list.scrollToItem(t) else pager.scrollToPage(t) }
         panel = ""
@@ -171,8 +175,12 @@ fun Reader(b: Book, start: Int, find: String = "") {
     DisposableEffect(b.id) {
         s.sit(b)
         if (s.ward?.book != b.id) s.ward = null
-        Keys.turn = { lastTouch = SystemClock.elapsedRealtime(); Keys.leaf?.invoke(it) ?: turn(it) }
-        onDispose { Keys.turn = null; s.rise(b) }
+        onDispose { s.rise(b) }
+    }
+    DisposableEffect(mode, asking != null, panel) {
+        val turnPage: (Int) -> Unit = { lastTouch = SystemClock.elapsedRealtime(); Keys.leaf?.invoke(it) ?: turn(it) }
+        Keys.turn = turnPage.takeIf { asking == null && panel.isEmpty() }
+        onDispose { if (Keys.turn === turnPage) Keys.turn = null }
     }
     LaunchedEffect(auto) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -188,13 +196,24 @@ fun Reader(b: Book, start: Int, find: String = "") {
     LaunchedEffect(page, marks, count) {
         lastPage = page
         info = null
-        if (b.sh > 0) runCatching { Shamela.page(b.sh, page + 1, marks) }.onSuccess { info = it }
-        delay(350)
-        s.position(b, page, count)
-        if (b.sh > 0) scope.launch { for (k in 2..4) if (page + k <= count) runCatching { Shamela.page(b.sh, page + k, marks) } }
+        val current = page
+        try {
+            info = when {
+                b.sh > 0 -> Shamela.page(b.sh, current + 1, marks)
+                !b.pdf -> local(current)
+                else -> null
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
+        if (!leafy || b.pdf) s.position(b, current, count)
+        // PaperBook already prepares its neighbours. Never keep prefetch jobs alive through a jump.
+        if (b.sh > 0 && !leafy && current + 1 < count) launch {
+            delay(400)
+            try { Shamela.page(b.sh, current + 2, marks) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
         val words = info?.words ?: texts.getOrNull(page)?.count { it == ' ' } ?: 0
         delay((words * 110L).coerceIn(3500, 22000))
-        s.turned(b, page, words)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) s.turned(b, current, words)
     }
     var cheer by remember { mutableStateOf(false) }
     val reached = s.minutes >= s.goal
@@ -210,20 +229,22 @@ fun Reader(b: Book, start: Int, find: String = "") {
         window?.let { w ->
             val c = WindowCompat.getInsetsController(w, view)
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            c.isAppearanceLightStatusBars = !paper.dark; c.isAppearanceLightNavigationBars = !paper.dark
+            c.isAppearanceLightStatusBars = !paper.dark && !chrome; c.isAppearanceLightNavigationBars = !paper.dark
             if (chrome || panel != "") c.show(WindowInsetsCompat.Type.systemBars()) else c.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
     LaunchedEffect(s.sitting.asleep) { view.keepScreenOn = !s.sitting.asleep }
     val light = s.int("light", -1)
     LaunchedEffect(light) { window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = if (light < 0) -1f else (light / 100f).coerceAtLeast(.01f) } } }
-    LaunchedEffect(auto, flow) {
-        if (auto && flow) while (true) {
+    LaunchedEffect(auto, flow, chrome, panel, asking, touched, footnote, narrator, n.sheet) {
+        if (auto && !flow) auto = false
+        if (auto && flow && !chrome && panel.isEmpty() && asking == null && touched == null && footnote == null && narrator == 0 && n.sheet == null)
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (isActive && auto) {
             try {
                 var last = withFrameNanos { it }
-                while (true) { val now = withFrameNanos { it }; val px = with(view.resources.displayMetrics) { density } * (6 + s.int("rate", 4) * 5); list.scrollBy((now - last) / 1e9f * px); last = now }
+                while (true) { val now = withFrameNanos { it }; val px = with(view.resources.displayMetrics) { density } * (6 + s.int("rate", 4) * 5); list.scrollBy((now - last) / 1e9f * px); last = now; if (!list.canScrollForward) { auto = false; break } }
             } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); delay(900) }
-        }
+        } }
     }
 
     val face = faceOf(s.int("type"))
@@ -244,9 +265,13 @@ fun Reader(b: Book, start: Int, find: String = "") {
             PdfBook(b, f, count, leafPage, leap, paper, top, { leafPage = it }, { lastTouch = SystemClock.elapsedRealtime() }, { chrome = true }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }) { s.set("pdfmode", 1); s.notice = "كبّر بإصبعين. ولتقليب الورق ارجع إليه من «المظهر»" }
         }
         else if (leafy) PaperBook(
-            b, count, Spot(leafPage, 0, 0), leap, paper, face, size, tall, side, even, s.int("frame", 1) == 1, marks, top,
-            { i -> if (b.sh > 0) Shamela.page(b.sh, i + 1, marks) else local(i) }, { leafPage = it.page }, { lastTouch = SystemClock.elapsedRealtime() }, { chrome = true },
-            { p, para, at -> touched = Held(p, para, at, p.id - 1) }, { p, k, at -> pick(p, k, at) }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }, mark
+            b, count, spot.takeIf { it.page == leafPage } ?: Spot(leafPage, 0, 0), leap, paper, face, size, tall, side, even, s.int("frame", 1) == 1, marks, top,
+            { i -> if (b.sh > 0) Shamela.page(b.sh, i + 1, marks) else local(i) }, {
+                leafPage = it.page
+                spot = it
+                s.position(b, it.page, count, it, if (marks) 1 else 0)
+            }, { lastTouch = SystemClock.elapsedRealtime() }, { chrome = true },
+            { p, para, at -> touched = Held(p, para, at, p.id - 1) }, { p, k, at -> pick(p, k, at) }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }, mark, searchTarget
         )
         else Column(Modifier.fillMaxSize().padding(top)) {
             Row(fill.padding(horizontal = side.dp, vertical = 7.dp), Arrangement.spacedBy(12.dp)) {
@@ -314,8 +339,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
         OpeningCover(b, paper)
         AnimatedVisibility(!chrome && !auto && s.ward != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) { WardPill(page, Modifier) }
 
-        // زر السؤال: حاضر في كل صفحة، هادئ في زاوية الهامش
-        AnimatedVisibility(!chrome && !auto && !b.pdf, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) {
+        // اختصار اختياري، والسؤال متاح دائمًا من الأدوات
+        AnimatedVisibility(!chrome && !auto && !b.pdf && s.int("askCorner", 0) == 1, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) {
             Row(Modifier.press { asking = "" to "" }.shadow(if (paper.dark) 0.dp else 6.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(P.teal, CircleShape).padding(start = 11.dp, end = 14.dp, top = 6.dp, bottom = 6.dp).semantics(true) { contentDescription = "اسأل عن هذه الصفحة" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(I.Ask, null, Modifier.size(17.dp), P.honey); Txt("اسأل", 13, Color.White, true, tall = 1.35f)
             }
@@ -336,6 +361,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) {
             Column(fill.shadow(20.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), ambientColor = P.night, spotColor = P.night).background(P.bg, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).navigationBarsPadding().padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 8.dp), Arrangement.spacedBy(4.dp)) {
+                ReadingShortcuts(b.pdf)
                 var drag by remember { mutableFloatStateOf(-1f) }
                 val shown = if (drag >= 0) drag.roundToInt() else page
                 Row(fill.padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
@@ -344,8 +370,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 }
                 if (count > 1) Slide(if (drag >= 0) drag else page.toFloat(), 0f..(count - 1).toFloat(), done = { if (drag >= 0) jump(drag.roundToInt()); drag = -1f }) { drag = it }
                 Row(fill, Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    if (b.sh > 0) Tool("الفهرس", I.Toc) { panel = "toc" }
-                    if (b.sh > 0) Tool("بحث", I.Search) { panel = "find" }
+                    Tool(if (b.sh > 0) "الفهرس" else "فواصلي", I.Toc) { panel = "toc" }
+                    if (!b.pdf) Tool("بحث", I.Search) { panel = "find" }
                     if (!b.pdf) Column(Modifier.press { asking = "" to "" }.semantics(true) { contentDescription = "اسأل عن الصفحة" }, Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
                         Box(Modifier.size(46.dp).clip(CircleShape).dial(.5f, 23.dp, 0f, 5.dp, 18).border(1.3.dp, goldLeaf, CircleShape), Alignment.Center) { Icon(I.Ask, null, Modifier.size(22.dp), P.honey) }
                         Txt("اسأل", 11, P.link, true, lines = 1, tall = 1.3f)
@@ -377,21 +403,40 @@ fun Reader(b: Book, start: Int, find: String = "") {
 
     // ---------------- الألواح
     when (panel) {
-        "look" -> Look(b, auto, { if (!flow) s.set("mode", 2); auto = !auto; chrome = false; panel = "" }) { panel = "" }
+        "look" -> Look(b, info, auto, { if (!flow) s.set("mode", 2); auto = !auto; chrome = false; panel = "" }) { panel = ""; chrome = false }
         "time" -> SittingSheet(b) { panel = "" }
-        "toc" -> Sheet("الفهرس", { panel = "" }) {
+        "toc" -> Sheet(if (b.sh > 0) "الفهرس" else "فواصلي", { panel = "" }) {
             val marked = s.markers(b)
             val mine = s.quotes.filter { it.optString("b") == b.id }.sortedBy { it.optInt("p") }
             var side2 by remember { mutableIntStateOf(0) }
-            if (mine.isNotEmpty()) Chips(listOf("الفهرس", "مقتطفاتك منه ${ar(mine.size)}"), side2) { side2 = it }
-            if (side2 == 1) { mine.forEach { q -> Tile(act = { jump(q.optInt("p")) }, gap = 5, color = P.cream) { Txt(q.optString("x"), 17, P.ink, lines = 3, font = Taha, tall = 1.8f); Txt(q.optString("n"), 12, P.amber) } }; return@Sheet }
+            if (mine.isNotEmpty()) Chips(listOf(if (b.sh > 0) "الفهرس" else "فواصلي", "مقتطفاتك منه ${ar(mine.size)}"), side2) { side2 = it }
+            if (side2 == 1) {
+                mine.forEach { q ->
+                    Tile(act = {
+                        val i = q.optInt("p")
+                        jump(i, highlight = q.optString("x"), target = Spot(i, q.optInt("q"), q.optInt("s").coerceAtLeast(0)))
+                    }, gap = 5, color = P.cream) {
+                        Txt(q.optString("x"), 17, P.ink, lines = 3, font = Taha, tall = 1.8f)
+                        Txt(q.optString("n"), 12, P.amber)
+                    }
+                }
+                return@Sheet
+            }
             if (marked.isNotEmpty()) { Head("فواصلك", 16); Chips(marked.map { "ص ${ar(it + 1)}" }, marked.indexOf(page)) { jump(marked[it]) } }
+            if (b.sh == 0) {
+                if (marked.isEmpty()) Txt("المس علامة الفاصل أعلى الصفحة لتعود إليها من هنا.", 15, P.muted)
+                Big(if (page in marked) "أزل فاصل هذه الصفحة" else "احفظ موضع هذه الصفحة", I.BookmarkBorder) { s.toggleMark(b, page) }
+                return@Sheet
+            }
             card?.let { k ->
                 if (k.volumes.size > 1) Chips(k.volumes.map { (t, _) -> if (t.all(Char::isDigit)) "الجزء ${ar(t)}" else t }, k.volumes.indexOfLast { it.second <= page + 1 }) { jump(k.volumes[it].second - 1) }
                 Contents(b, k, page + 1) { jump(it - 1) }
             } ?: Wait("نجلب الفهرس")
         }
-        "find" -> FindInBook(b, { panel = "" }) { jump(it - 1) }
+        "find" -> BookSearch(b, texts, { panel = "" }) { p, word, at ->
+            chrome = false
+            jump(p, highlight = word, target = at)
+        }
         "jump" -> Sheet("انتقل إلى صفحة", { panel = "" }) {
             var t by remember { mutableStateOf("") }
             if (b.sh > 0) {
@@ -412,7 +457,10 @@ fun Reader(b: Book, start: Int, find: String = "") {
     touched?.let { h -> PassageSheet(b, h.page, h.para, h.at, h.index, { text, how -> touched = null; asking = text to how }) { touched = null } }
     asking?.let { (pickText, how) ->
         val here = info ?: if (b.sh == 0) local(page) else null
-        AskSheet(b, page, here?.place.orEmpty(), pickText, if (b.sh == 0) texts.getOrNull(page).orEmpty() else "", how, { asking = null }) { c -> asking = null; mark = c.quote; if (c.page - 1 != page) jump(c.page - 1) }
+        AskSheet(b, page, here?.place.orEmpty(), pickText, if (b.sh == 0) texts.getOrNull(page).orEmpty() else "", how, { asking = null }) { c ->
+            asking = null
+            jump(if (c.page > 0) c.page - 1 else page, highlight = c.quote)
+        }
     }
     footnote?.let { FootnoteSheet(it) { footnote = null } }
     if (narrator > 0) NarratorSheet(narrator) { narrator = 0 }
@@ -436,7 +484,7 @@ fun split(text: String): List<String> {
 
 @Composable
 private fun Tool(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) {
-    Column(Modifier.widthIn(min = 58.dp).press(act = act).padding(vertical = 6.dp, horizontal = 2.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
+    Column(Modifier.widthIn(min = 48.dp).press(act = act).padding(vertical = 6.dp, horizontal = 2.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.size(22.dp), P.link)
         Txt(title, 11, P.muted, lines = 1, tall = 1.3f)
     }
@@ -502,7 +550,7 @@ private fun Lines(paper: Paper) {
 private fun Paragraph(p: Para, paper: Paper, face: FontFamily, size: Int, tall: Float, even: Boolean, kept: List<org.json.JSONObject>, hold: (Int) -> Unit, pick: (Int) -> Boolean, mark: String, tap: (Float, Int) -> Unit) {
     val touch = LocalHapticFeedback.current
     val text = remember(p, paper, kept, mark) {
-        val lit = if (mark.isBlank()) null else locate(mark, p.text)
+        val lit = if (mark.isBlank()) null else printedMatch(p.text, normalize(mark)) ?: locate(mark, p.text)
         if (kept.isEmpty() && lit == null) styled(p, paper)
         else buildAnnotatedString { append(styled(p, paper)); if (lit != null) addStyle(SpanStyle(background = P.gold.copy(if (paper.dark) .30f else .34f)), lit.first, lit.last + 1); kept.forEach { q -> rangeOf(q, p.text)?.let { r -> addStyle(SpanStyle(background = inks[q.optInt("c").coerceIn(0, 3)].copy(if (paper.dark) .28f else .42f)), r.first, r.last + 1) } } }
     }
@@ -535,10 +583,27 @@ private fun Finish(b: Book, side: Int) {
 }
 
 @Composable
-private fun Look(b: Book, auto: Boolean, roll: () -> Unit, close: () -> Unit) {
+private fun Look(b: Book, page: ShPage?, auto: Boolean, roll: () -> Unit, close: () -> Unit) {
     val s = lib
     Sheet("مظهر الصفحة", close) {
-        Row(fill, Arrangement.SpaceBetween) {
+        var tab by remember { mutableIntStateOf(0) }
+        val tabs = if (b.pdf) listOf("الورق", "القراءة", "الإضاءة") else listOf("المظهر", "الخط", "القراءة", "الإضاءة")
+        Row(fill.background(P.soft, CircleShape).padding(4.dp)) {
+            tabs.forEachIndexed { i, label ->
+                val on = tab == i
+                Box(Modifier.weight(1f).press { tab = i }.semantics { selected = on }
+                    .background(if (on) P.teal else Color.Transparent, CircleShape).heightIn(min = 42.dp), Alignment.Center) {
+                    Txt(label, 14, if (on) Color.White else P.link, true)
+                }
+            }
+        }
+        if (!b.pdf && tab <= 1) PaperPreview(page)
+        if (tab == 0) {
+            if (!b.pdf) {
+                PaperChoices()
+                Head("لون الورق", 16)
+            }
+        Row(fill.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
             papers.forEachIndexed { i, p ->
                 val on = s.int("paper", 1) == i
                 Column(Modifier.press { s.set("paper", i) }, Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
@@ -547,28 +612,42 @@ private fun Look(b: Book, auto: Boolean, roll: () -> Unit, close: () -> Unit) {
                 }
             }
         }
-        if (!b.pdf) {
+            if (!b.pdf) PaperMemory()
+            Big("متابعة القراءة", I.AutoStories, act = close)
+            return@Sheet
+        }
+        if (!b.pdf && tab == 1) {
             Setting("حجم الخط", s.int("size", 21), 15..40) { s.set("size", it) }
             Head("الخط", 16)
             Chips(listOf("عثمان طه", "نسخ", "شهرزاد", "بلكس"), s.int("type")) { s.set("type", it) }
             Setting("تباعد الأسطر", s.int("tall", 20), 15..26) { s.set("tall", it) }
             Setting("الهامش", s.int("side", 24), 12..44) { s.set("side", it) }
+            Toggle("محاذاة السطور من الجهتين", s.int("even", 1) == 1) { s.set("even", if (it) 1 else 0) }
+            PaperMemory()
+            Big("متابعة القراءة", I.AutoStories, act = close)
+            return@Sheet
+        }
+        if (tab == tabs.lastIndex - 1) {
+        if (!b.pdf) {
             Head("التقليب", 16)
             Chips(listOf("كتاب يُقلَّب", "صفحة صفحة", "نص متصل"), s.int("mode", 0)) { s.set("mode", it) }
             if (b.sh > 0) Toggle("إظهار التشكيل", s.int("vowels", 1) == 1) { s.set("vowels", if (it) 1 else 0) }
-            Toggle("محاذاة السطور من الجهتين", s.int("even", 1) == 1) { s.set("even", if (it) 1 else 0) }
+            Toggle("زرّ اسأل في هامش الكتاب", s.int("askCorner") == 1) { s.set("askCorner", if (it) 1 else 0) }
         }
         if (b.pdf) Chips(listOf("كتاب يُقلَّب", "صفحة تُكبَّر"), s.int("pdfmode", 0)) { s.set("pdfmode", it) }
         if (s.int("mode", 0) == 0 && !b.pdf) Toggle("إطار الصفحة وترويساتها", s.int("frame", 1) == 1) { s.set("frame", if (it) 1 else 0) }
         if (s.int(if (b.pdf) "pdfmode" else "mode", 0) == 0) Toggle("صوت الورق عند التقليب", s.int("rustle", 1) == 1) { s.set("rustle", if (it) 1 else 0) }
         Toggle("مسطرة تركيز", s.int("ruler") == 1) { s.set("ruler", if (it) 1 else 0) }
         if (!b.pdf) Big(if (auto) "أوقف التمرير التلقائي" else "مرّر النص تلقائيًّا", if (auto) I.PauseCircle else I.PlayCircle, kind = 1, act = roll)
-        Head("دفء الشاشة", 16)
-        Slide(s.int("warm").toFloat(), 0f..100f) { s.set("warm", it.roundToInt()) }
         Toggle("إظهار وقت الجلسة أسفل الصفحة", s.int("showtime", 1) == 1) { s.set("showtime", if (it) 1 else 0) }
-        Toggle("إضاءة خاصة بالقراءة", s.int("light", -1) >= 0) { s.set("light", if (it) 45 else -1) }
-        if (s.int("light", -1) >= 0) Slide(s.int("light").toFloat(), 1f..100f) { s.set("light", it.roundToInt()) }
         Txt("زرّا الصوت يقلّبان الصفحات.", 13, P.muted)
+        } else {
+            Toggle("إضاءة خاصة بالقراءة", s.int("light", -1) >= 0) { s.set("light", if (it) 45 else -1) }
+            if (s.int("light", -1) >= 0) Slide(s.int("light").toFloat(), 1f..100f) { s.set("light", it.roundToInt()) }
+            Head("دفء الشاشة", 16)
+            Slide(s.int("warm").toFloat(), 0f..100f) { s.set("warm", it.roundToInt()) }
+        }
+        Big("متابعة القراءة", I.AutoStories, act = close)
     }
 }
 
@@ -607,29 +686,6 @@ private fun SittingSheet(b: Book, close: () -> Unit) {
             if (s.pace(b) > 0) Fact(clock(s.pace(b)), "للصفحة الواحدة")
         }
         Txt("يتوقف العدّاد وحده إذا تركت الكتاب ثلاث دقائق، فلا يُحسب لك إلا ما قرأته.", 14, P.muted)
-    }
-}
-
-@Composable
-private fun FindInBook(b: Book, close: () -> Unit, open: (Int) -> Unit) {
-    var q by remember { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<Hit>?>(null) }
-    var more by remember { mutableStateOf(false) }
-    var page by remember { mutableIntStateOf(1) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    val keys = LocalSoftwareKeyboardController.current
-    fun look(p: Int) { keys?.hide(); scope.launch {
-        busy = true; error = ""
-        try { val r = Shamela.search(q, b.sh, page = p); hits = if (p == 1) r.hits else hits.orEmpty() + r.hits; more = r.more; page = p }
-        catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) } finally { busy = false }
-    } }
-    Sheet("ابحث في هذا الكتاب", close) {
-        Field(q, "كلمة أو عبارة", icon = I.Search, done = { if (q.trim().length > 1) look(1) }) { q = it }
-        if (error.isNotEmpty()) Txt(error, 15)
-        hits?.let { l -> if (l.isEmpty() && !busy) Txt("لا توجد في هذا الكتاب.", 15, P.muted); l.forEach { h -> HitTile(h, false) { open(h.page) } } }
-        if (busy) Wait("نبحث") else if (more && hits != null) Big("مواضع أخرى", kind = 1) { look(page + 1) } else if (hits == null) Big("ابحث", enabled = q.trim().length > 1) { look(1) }
     }
 }
 

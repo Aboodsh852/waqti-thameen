@@ -22,7 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
       - name: Server tests
-        run: mkdir -p res; node --test cloud/test.mjs 2>&1 | tee res/server.txt; exit ${PIPESTATUS[0]}
+        run: mkdir -p res; node --test cloud/test.mjs cloud/ask/test.mjs 2>&1 | tee res/server.txt; exit ${PIPESTATUS[0]}
       - name: Parser tests and release build
         working-directory: android
         run: |
@@ -51,7 +51,7 @@ jobs:
           timeout 1200 ./gradlew testDebugUnitTest --tests '*WalkTest*' --console=plain 2>&1 | tee ../shots/walk.txt | tail -60
       - name: Collect
         if: ${{ !cancelled() }}
-        run: cp android/app/build/walk/* shots/ || true; cp android/app/build/test-results/testDebugUnitTest/*.xml shots/ || true
+        run: cp android/app/build/walk/* shots/ || true; cp android/app/build/reader-qa/* shots/ || true; cp android/app/build/test-results/testDebugUnitTest/*.xml shots/ || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: shots, path: shots }

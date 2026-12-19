@@ -7,7 +7,7 @@ const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 // deep: the hardest questions; write: every other answer; quick: search phrases and checking
 const LADDER = {
   deep: [['google', 'gemini-4-hydrogen'], ['google', 'gemini-3.8-flash'], ['google', 'gemini-3.6-flash']],
-  write: [['google', 'gemma-4-31b-it'], ['google', 'gemini-3.5-flash-lite'], ['google', 'gemini-3.1-flash-lite'], ['google', 'gemma-4-26b-a4b-it'], ['groq', 'openai/gpt-oss-120b'], ['groq', 'qwen/qwen3.8-27b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-120b']],
+  write: [['google', 'gemma-4-31b-it'], ['google', 'gemini-3.5-flash-lite'], ['google', 'gemini-3.1-flash-lite'], ['google', 'gemma-4-26b-a4b-it'], ['groq', 'openai/gpt-oss-120b'], ['groq', 'qwen/qwen3.8-27b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-120b']],
   quick: [['google', 'gemma-4-26b-a4b-it'], ['google', 'gemma-4-31b-it'], ['google', 'gemini-3.1-flash-lite'], ['groq', 'openai/gpt-oss-20b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-20b']],
 };
 LADDER.deep.push(...LADDER.write);
@@ -34,21 +34,13 @@ async function* words(body) {
     }
   } finally { reader.cancel().catch(() => {}); }
 }
-// Follows an answer while it is written. When the writer is slow to begin, [spare] seconds later a second one
-// starts too, and whoever speaks first writes the answer.
-async function pour(start, tell, size, spare = 0) {
-  const runs = [], launch = () => { const r = {}; runs.push(r); return (async () => { r.it = words(await start()); return { r, step: await r.it.next() }; })(); };
-  let won; const one = launch();
-  if (!spare) won = await within(one, 12000);
-  else {
-    won = await within(one, spare).catch(e => { if (e.message !== 'late') throw e; });
-    if (!won) won = await within(Promise.any([one, launch()]), 14000).catch(e => { throw e.errors?.[0] || e; });
-  }
-  for (const r of runs) if (r !== won.r) Promise.resolve(r.it?.return()).catch(() => {});
-  let text = '', step = won.step;
+// A slow first token used to start a second billable generation. Only fail over on failure.
+async function pour(start, tell, size) {
+  const it = words(await start());
+  let text = '', step = await within(it.next(), 12000);
   while (!step.done) {
     text += step.value; tell(text);
-    try { step = await within(won.r.it.next(), 15000); } catch (e) { if ((text.match(/^>.+\n/gm) || []).length < 2) throw e; text = text.slice(0, text.lastIndexOf('\n')); step = { done: true }; }
+    try { step = await within(it.next(), 15000); } catch (e) { if ((text.match(/^>.+\n/gm) || []).length < 2) throw e; text = text.slice(0, text.lastIndexOf('\n')); step = { done: true }; }
   }
   return { text, used: step.value || Math.round((size + text.length) / 2.6) };
 }
@@ -82,16 +74,9 @@ async function groq(env, model, system, user, max, signal, tell) {
 }
 async function cloudflare(env, model, system, user, max, signal, tell) {
   const oss = model.includes('gpt-oss'), input = { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: max < 400 ? 0 : .15, max_completion_tokens: oss ? max + 600 : max, ...(oss ? { reasoning_effort: 'low' } : { chat_template_kwargs: { enable_thinking: false } }) };
-  if (tell) return pour(() => env.AI.run(model, { ...input, stream: true, stream_options: { include_usage: true } }), tell, system.length + user.length, 4500);
-  const go = async (m, i) => { const d = await env.AI.run(m, i), text = d.choices?.[0]?.message?.content ?? d.response ?? ''; if (!text.trim()) throw new Error('empty'); return { text, used: d.usage?.total_tokens || 0 }; };
-  // a short errand that has not come back in four seconds is sent a second time, and the first to return wins
-  if (max > 500) return go(model, input);
-  return new Promise((ok, no) => {
-    let out = 1, t; const lose = e => { out--; if (t) again(); else if (!out) no(e); };
-    const again = () => { if (!t) return; clearTimeout(t); t = null; out++; go(model, input).then(ok, lose); };
-    t = setTimeout(again, 4000);
-    go(model, input).then(v => { clearTimeout(t); t = null; ok(v); }, lose);
-  });
+  if (tell) return pour(() => env.AI.run(model, { ...input, stream: true, stream_options: { include_usage: true } }), tell, system.length + user.length);
+  const d = await env.AI.run(model, input);
+  return { text: d.choices?.[0]?.message?.content ?? d.response ?? '', used: d.usage?.total_tokens || 0 };
 }
 export async function probe(key) {
   const r = await fetch(GOOGLE.slice(0, -1) + '?pageSize=1000', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(9000) });
@@ -109,13 +94,14 @@ export async function think(env, kind, system, user, max = 900, tell = null) {
   // a reader's own key has its own allowance, so its rests are its own
   const rest = env.naps || naps, awake = ladder.filter(([, m]) => (rest.get(m) || 0) <= Date.now());
   let why = 'none';
-  // the last one is asked twice before giving up; resting models are better than no answer
-  const line = awake.length ? awake : [...ladder].sort((a, b) => (rest.get(a[1]) || 0) - (rest.get(b[1]) || 0)).slice(0, 2);
-  for (const [house, model] of [...line, ...line.slice(-1)]) {
+  // Respect rate-limit cooldowns. Try each available model once.
+  for (const [house, model] of awake) {
     const stop = new AbortController(), t = Date.now();
     try {
       const out = await late(ROAD[house](env, model, system, user, max, stop.signal, tell), ms, stop.signal), text = clean(out.text);
-      if (text) return { text, used: out.used, model, ms: Date.now() - t };
+      const used = out.used || Math.ceil((system.length + user.length + out.text.length) / 2);
+      env.meter?.(house, model, used, Date.now() - t);
+      if (text) return { text, used, model, ms: Date.now() - t };
       why = 'empty';
     } catch (e) {
       if (e.code === 'key') throw e;
@@ -248,7 +234,7 @@ ${RULES}
 ٦. ابدأ كل نقطة بأول الحديث كما في الصفحة ثم نقطتين رأسيتين. ولا تحكم على حديث من عندك أبدًا: انقل الحكم منسوبًا إلى قائله، وإن لم تجد حكمًا فاذكر موضع إخراجه فقط.
 ٧. إن لم تجد في النصوص تخريجًا لما في الصفحة فاكتب سطرًا واحدًا فقط: لا جواب
 ${SHAPE}`,
-  quiz: `أنت معلّم يختبر فهم القارئ لـ«الصفحة المفتوحة». اكتب خمسة أسئلة عن المعنى لا عن الحفظ، لا عن عنوان الكتاب ولا مؤلفه، لكل سؤال أربعة خيارات قصيرة متقاربة الطول، واحد منها صحيح تدل عليه الصفحة دلالة صريحة.
+  quiz: `أنت معلّم يختبر فهم القارئ لـ«الصفحة المفتوحة». اكتب ثلاثة أسئلة عن المعنى لا عن الحفظ، لا عن عنوان الكتاب ولا مؤلفه، لكل سؤال أربعة خيارات قصيرة متقاربة الطول، واحد منها صحيح تدل عليه الصفحة دلالة صريحة.
 اكتب كل سؤال بهذه الصورة تمامًا:
 # السؤال
 + الخيار الصحيح

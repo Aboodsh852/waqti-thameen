@@ -139,12 +139,12 @@ class WalkTest {
         repeat(4) { tick(16000); touch(.1f, .5f); rest(26) }
         shot("leaf-page"); gpu("gpu-page"); if (seen("هذه آخر صفحة")) failures += "turning stopped early"
         touch(.5f, .5f); rest(); shot("reader-tools")
-        tap("المظهر"); rest(); shot("reader-look"); tap("ليل"); tap("شهرزاد"); rest(); back(); rest(30); shot("leaf-night")
+        tap("المظهر"); rest(); shot("reader-look"); tap("ليل"); tap("الخط"); tap("شهرزاد"); rest(); back(); rest(30); shot("leaf-night")
         ui { it.set("paper", 1); it.set("type", 0) }; rest(40)
         if (!seen("أغلق الكتاب")) touch(.5f, .5f)
         tap("الفهرس"); rest(); shot("reader-contents"); back()
         if (!seen("أغلق الكتاب")) touch(.5f, .5f)
-        tap("بحث"); rest(); runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("الوقت") }.onFailure { failures += "no search field" }; rest(6); tap("ابحث", last = true); wait("ص ", 30); rest(); shot("reader-search"); back()
+        tap("بحث"); rest(); tap("كامل الكتاب عبر الإنترنت"); rest(); runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("الوقت") }.onFailure { failures += "no search field" }; rest(6); tap("ابحث", last = true); wait("ص ", 30); rest(); shot("reader-search"); back()
         if (seen("أغلق الكتاب")) touch(.5f, .5f)
         root().performTouchInput { longClick(Offset(width * .6f, height * .34f), 900) }; rest(30); shot("word")
         if (seen("المعاجم")) { tap("المعاجم"); rest(); settle(); shot("word-lexicon"); tap("الجملة"); rest(); shot("sentence"); tap("لون ٢") } else failures += "no passage sheet"
@@ -153,7 +153,7 @@ class WalkTest {
         // السؤال من داخل الصفحة: الجواب المحفوظ من الخادم نفسه
         val book = Shamela.book(96882)!!
         val at = store().int("pos-" + book.id)
-        ui { s -> for ((m, f) in listOf("compare" to "compare.json", "quiz" to "quiz.json")) { val q = question("", m, b = book, page = at); s.keepAsk(q.toString(), q, saved(f)) } }
+        ui { s -> s.set("askCorner", 1); for ((m, f) in listOf("compare" to "compare.json", "quiz" to "quiz.json")) { val q = question("", m, b = book, page = at); s.keepAsk(q.toString(), q, saved(f)) } }
         rest(); tap("اسأل عن هذه الصفحة"); rest(); shot("ask-sheet"); tap("قارن بكتب أخرى"); rest(40); shot("ask-compare"); tap("أدوات أخرى"); rest(); tap("اختبر فهمي"); rest(40); shot("ask-quiz")
         runCatching { c.onAllNodes(hasText("ترتيب الأعمال من الأفضل إلى الأفضل"), true)[0].performTouchInput { click() } }; rest(30); shot("ask-quiz-right"); back(); rest(30)
         tick(30000)

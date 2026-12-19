@@ -6,11 +6,11 @@ A small Worker that answers a question only from passages found in the Shamela l
 2. Shamela's public research service is searched: the whole library, then the field's own shelves. In law, each of the four schools has its own seat, so one school never speaks for all.
 3. The nearest passages are given to the model, which must quote them word for word.
 4. Every quotation is looked up in its page. What is not there is removed; a slipped word is mended from the page.
-5. A second call judges whether each quotation really carries its claim. If too little is left, the sentence is written again from the quotation alone and judged again (`MEND`). The short answer is rewritten from what survives.
+5. A second call judges whether each quotation really carries its claim. If too little is left, the sentence is written again from the quotation alone and judged again (`MEND`). The same check judges the short answer. We only ask for a new lead when the evidence changes or the original lead fails.
    An editor's introduction is never given to the author: `kindOf` in `shamela.mjs` reads the page's chapter name and looks for words no old author used.
 6. Nothing found: a second search with other words, then an honest "no answer".
 
-Inside a book: `page` (a free question), `explain`, `compare`, `words`, `people`, `hadith`, `summary`, `quiz`. `explain`, `summary` and `quiz` use the open page only and are judged against the whole page. `compare` searches the other books, then weighs each point against the page: agrees, adds, differs.
+Inside a book: `page` (a free question), `explain`, `compare`, `words`, `people`, `hadith`, `summary`, `quiz`. `explain`, `summary` and `quiz` use the open page only and are judged against the same window of text the writer saw. `compare` searches the other books, then weighs each point against the page: agrees, adds, differs.
 
 While an answer is being written, each quotation is looked up at once and sent to the reader (`quote` events), so something true is on the screen within seconds.
 
@@ -20,7 +20,11 @@ A reader may send a personal Gemini key (`x-key`): it is used for that request o
 Google's terms: the owner must be 18 or older, and the app must not be aimed at or likely to be used by people under 18 (https://ai.google.dev/gemini-api/terms). Without Google the server still works on Cloudflare's models; past the free share they cost $0.011 per 1,000 neurons, under one dollar for a thousand answers at about 70 neurons each.
 
 ## Memory
-The same question in other little words is answered from D1. Each night the most asked answers are rewritten by the strongest model, and kept only if they prove at least as much.
+Public requests can reuse answers for 120 days. The key distinguishes numbers, context, scope and search depth. Private pages skip this shared answer cache. Android can reopen a matching answer from its local history without using a daily question.
+
+Set POLISH=1 alongside GEMINI_KEY to enable scheduled improvements for up to two popular answers per run. They are disabled by default. The normal path uses up to six short sources for a general question, with extra room for comparisons and different legal schools. Only explicit deep searches get the largest context. Slow responses do not trigger speculative duplicate model calls.
+
+Run `node cloud/ask/measure.mjs` for a deterministic local comparison using mock retrieval and model replies. Optionally pass a different worker directory as the first argument. The script checks two sourced points per case and counts calls and prompt characters. This measures input volume, not billing or real model quality.
 
 ## Run and deploy
 Live since 2026-12-16 at https://waqti-thameen-ask.abdallahshaqoor8.workers.dev/v1/ask . Opening that address shows `strong`: `false` until the shared key is set, then the Google models that answer to it.

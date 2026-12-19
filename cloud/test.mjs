@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import worker, {identity} from './worker.mjs'
+import { sampleWard } from './question.mjs'
 
 crypto.subtle.timingSafeEqual ??= timingSafeEqual
 function setup(manager=null) {
@@ -38,6 +39,13 @@ function setup(manager=null) {
     return r.headers.get('content-type').includes('json')?r.json():r.text()
   }
 }
+test('the public selection returns a build marker without authentication', async () => {
+  const r = await worker.fetch(new Request('https://example.invalid/v1/selection'), {
+    DB: { prepare: () => ({ bind: () => ({ first: () => null, all: () => ({results: []}) }) }) }
+  }, {})
+  assert.equal(r.status, 200)
+  assert.equal(r.headers.get('X-Waqti-Version'), '2.3.0')
+})
 test('identifier normalization',()=>{
   assert.equal(identity(' +٩٦٢ ٧٩-١٢٣٤٥٦٧ '),'+962791234567')
   assert.equal(identity(' Test@Example.COM '),'test@example.com')
@@ -155,4 +163,11 @@ test('a circle: join, read in order, answer once, share, and every point has one
   await call('majlis/done',{id:p.id,part:1},a.token,409) // tomorrow's pages wait for tomorrow
   const q=await call('admin/majlis/compose',{id:p.id,part:2},owner.token); assert.equal(q.options[q.correct],'وقته')
   await call('majlis/leave',{id:p.id},a.token); assert.equal((await me(a)).joined,false); assert.equal((await me(b)).members,1)
+})
+test('the ward sample represents the end of a long reading, and skips identical pages',()=>{
+  const pages = Array.from({length:7}, (_,i)=>`الباب ${i}. `+'كلمات من هذا الباب. '.repeat(90))
+  const sample=sampleWard(pages)
+  assert.ok(sample.length<4650)
+  for(let i=0;i<7;i++) assert.ok(sample.includes('الباب '+i))
+  assert.equal(sampleWard([pages[0],pages[0]]),pages[0].trim())
 })

@@ -91,7 +91,11 @@ export function passages(sources, question, phrases, { max = 12, size = 760, per
   };
   // every aisle that was searched on purpose gets a seat, so one school never speaks for all
   const aisles = [...new Set(sources.map(s => s.aisle).filter(Boolean))], floor = (wins[0]?.score || 0) * .3;
-  for (const a of aisles) { let n = 0; for (const w of wins) if (w.src.aisle === a && w.score >= floor && n < 2 && take(w)) n++; }
+  // First give each shelf a place, then spend any remaining space on depth.
+  for (let round = 0; round < 2; round++) for (const a of aisles) {
+    if (out.size >= max) break;
+    for (const w of wins) if (w.src.aisle === a && w.score >= floor && take(w)) break;
+  }
   for (const w of wins) { if (out.size >= max) break; take(w); }
   return [...out].sort((a, b) => b.score - a.score);
 }

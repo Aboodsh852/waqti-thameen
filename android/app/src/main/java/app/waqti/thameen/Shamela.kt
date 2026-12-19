@@ -3,6 +3,8 @@ package app.waqti.thameen
 import android.app.Application
 import android.util.LruCache
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.json.*
@@ -165,6 +167,20 @@ object Shamela {
     }
 
     private fun dir(book: Int) = File(root, book.toString()).apply { mkdirs() }
+    // Searches must never start a download, even if a file is removed while walking the directory.
+    suspend fun available(book: Int): List<Int> = withContext(Dispatchers.IO) {
+        File(root, book.toString()).list().orEmpty().mapNotNull {
+            if (it.endsWith(".json")) it.removeSuffix(".json").toIntOrNull()?.takeIf { n -> n > 0 } else null
+        }.sorted()
+    }
+    suspend fun offlineText(book: Int, page: Int, marks: Boolean): List<String> = withContext(Dispatchers.IO) {
+        val f = File(File(root, book.toString()), "$page.json")
+        if (!f.isFile) return@withContext emptyList()
+        memory.get("$book/$page/$marks")?.let { return@withContext it.paras.map { p -> p.text } }
+        try { paragraphs(JSONObject(f.readText()).getString("nass"), marks).map { it.text } }
+        catch (_: IOException) { emptyList() }
+        catch (_: JSONException) { emptyList() }
+    }
     fun has(book: Int, page: Int) = File(File(root, book.toString()), "$page.json").isFile
     fun stored(book: Int) = File(root, book.toString()).list()?.count { it.endsWith(".json") && it != "card.json" } ?: 0
     fun forget(book: Int) { File(root, book.toString()).deleteRecursively() }
@@ -181,9 +197,17 @@ object Shamela {
         if (!t.renameTo(f)) t.delete()
     }
 
+    // The reading surface and its tools often ask for exactly the same uncached page.
+    private val pageLocks = Array(48) { Mutex() }
     suspend fun page(book: Int, id: Int, marks: Boolean = true): ShPage {
         val key = "$book/$id/$marks"
         memory.get(key)?.let { return it }
+        return pageLocks[Math.floorMod(book * 31 + id, pageLocks.size)].withLock {
+            memory.get(key) ?: loadPage(book, id, marks).also { memory.put(key, it) }
+        }
+    }
+
+    private suspend fun loadPage(book: Int, id: Int, marks: Boolean): ShPage {
         val f = File(File(root, book.toString()), "$id.json")
         val raw = withContext(Dispatchers.IO) { if (f.isFile) f.readText() else null } ?: get("ajax/pageContent/$book/$id").also { text ->
             if (!JSONObject(text).has("nass")) throw ServiceError("missing")
@@ -192,22 +216,23 @@ object Shamela {
         return withContext(Dispatchers.Default) {
             val j = JSONObject(raw)
             ShPage(id, j.optString("part"), j.optInt("pageNum"), plain(j.optString("title").takeIf { it != "null" }.orEmpty()), paragraphs(j.getString("nass"), marks))
-        }.also { memory.put(key, it) }
+        }
     }
 
     suspend fun card(book: Int): ShCard {
         cards[book]?.let { return it }
         val f = File(File(root, book.toString()), "card.json")
-        val old = withContext(Dispatchers.IO) {
-            if (f.isFile && System.currentTimeMillis() - f.lastModified() < 30L * 86400000) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+        val cached = withContext(Dispatchers.IO) {
+            if (f.isFile) runCatching { JSONObject(f.readText()) }.getOrNull() else null
         }
-        val j = old ?: coroutineScope {
+        val old = cached?.takeIf { System.currentTimeMillis() - f.lastModified() < 30L * 86400000 }
+        val j = old ?: try { coroutineScope {
             val a = async { get("book/$book") }
             val b = async { get("book/$book/1") }
             val made = buildCard(a.await(), b.await())
             withContext(Dispatchers.IO) { dir(book); save(f, made.toString()) }
             made
-        }
+        } } catch (e: CancellationException) { throw e } catch (e: Exception) { cached ?: throw e }
         return ShCard(
             j.getInt("pages"), j.getString("about"),
             arr(j.getJSONArray("toc")).map { Chapter(it.getInt("p"), it.getString("t"), it.getInt("b")) },

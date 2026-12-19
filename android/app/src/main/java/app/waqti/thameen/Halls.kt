@@ -38,6 +38,25 @@ fun Halls(import: () -> Unit) {
             val men = remember(s.ready) { Shamela.rows.asSequence().map { it.author }.toHashSet().size }
             Crown("المكتبة", if (s.ready) "${booksWord(Shamela.rows.size)} لأكثر من ${ar(men / 100 * 100)} مؤلف" else "نجهّز الفهرس", false, { Round(I.Shelf, "كتبي ورفوفي", Color.White, Color.White.copy(.13f)) { n.open("shelf") } }, float = { AskBar("كتاب أو مؤلف أو عبارة", I.Search) { n.open("search") } })
         }
+        item {
+            Row(fill.then(side).padding(top = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).heightIn(min = 62.dp).press(act = import).clip(round)) {
+                    Box(Modifier.matchParentSize().dial(.1f, 12.dp))
+                    Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 13.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+                        Icon(I.FileOpen, null, Modifier.size(20.dp), P.honey)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Txt("افتح ملفًا", 14, Color.White, true, tall = 1.35f)
+                            Txt("PDF  ·  TXT", 11, P.honey, tall = 1.35f)
+                        }
+                    }
+                }
+                Row(Modifier.weight(1.22f).heightIn(min = 62.dp).press { n.open("quotes") }
+                    .background(P.cream, round).padding(horizontal = 8.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                    Icon(I.FormatQuote, null, Modifier.size(20.dp), P.amber)
+                    Txt("مقتطفاتي · ${ar(s.quotes.size)}", 14, P.amber, true, center = true)
+                }
+            }
+        }
         if (shelf.isNotEmpty()) item {
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(13.dp)) {
                 Box(side) { Section("على رفّك", "كتبي") { n.open("shelf") } }
@@ -54,7 +73,6 @@ fun Halls(import: () -> Unit) {
         item {
             val link = LocalUriHandler.current
             Column(side.padding(top = 22.dp)) {
-                Line(I.FileOpen, "افتح ملف PDF أو نصًّا من جهازك", "لا يُرفع", act = import)
                 Txt("نصوص الكتب من موقع المكتبة الشاملة shamela.ws، وهو مشروع مجاني. زُر الموقع أو ادعمه", 12, P.muted, mod = Modifier.press { link.openUri(Shamela.SITE) }.padding(vertical = 14.dp))
             }
         }
@@ -376,7 +394,7 @@ fun BookPage(b: Book) {
         item {
             Row(fill.then(side), Arrangement.spacedBy(8.dp)) {
                 if (b.own) Small("صفحتي", I.Flag, Modifier.weight(1f)) { n.ask("reach", b) } else Small(if (s.plan(b) != null) "خطتك" else "خطة ختم", I.EventAvailable, Modifier.weight(1f)) { n.ask("plan", b, card?.pages ?: s.int("total-" + b.id)) }
-                Small("فوائدي", I.EditNote, Modifier.weight(1f)) { n.ask("note", b) }
+                Small("دفتر الكتاب", I.EditNote, Modifier.weight(1f)) { n.open("notebook", b) }
                 Small("إلى رف", I.Shelf, Modifier.weight(1f)) { n.ask("rack", b) }
                 Small(if (s.done(b)) "لم أختمه" else "ختمته", I.TaskAlt, Modifier.weight(1f)) { if (!s.done(b)) { s.finish(b, true); n.open("finished", b) } else s.finish(b, false) }
             }
