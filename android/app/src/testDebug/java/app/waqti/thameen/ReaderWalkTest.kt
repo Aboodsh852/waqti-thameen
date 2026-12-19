@@ -54,6 +54,33 @@ class ReaderWalkTest {
         b.recycle()
     }
 
+    @Test fun sessionSurvivesReopenAndPause() {
+        c.mainClock.autoAdvance = false
+        c.runOnUiThread {
+            val ctx = c.activity.applicationContext
+            android.provider.Settings.Global.putInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 3)
+            val f = Focus(ctx)
+            f.reset()
+            f.aim(15)
+            f.start()
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(44))
+            val reopened = Focus(ctx)
+            Assert.assertEquals(44, reopened.elapsed())
+            reopened.pause()
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(7))
+            Assert.assertEquals(44, reopened.elapsed())
+            reopened.start()
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(16))
+            Assert.assertEquals(60, reopened.elapsed())
+            reopened.breathe()
+            Assert.assertEquals(300, reopened.resting())
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(300))
+            Assert.assertEquals(0, reopened.resting())
+            reopened.reset()
+            Assert.assertEquals(0, Focus(ctx).elapsed())
+        }
+    }
+
     @Test(timeout = 260000) fun readLocalBook() {
         c.mainClock.autoAdvance = false
         val book = Book("txt-reading-test", "على مهل مع الكتب", "وقتي ثمين")
@@ -73,11 +100,34 @@ class ReaderWalkTest {
                 s.addQuote(book,0,j,"ص ١",para[j],i,0,para[j].length)
             }
         }
-        advance(84)
-        if (nodes("ابدأ").fetchSemanticsNodes(false).isNotEmpty()) tap("ابدأ")
+        repeat(40) { i ->
+            advance(1)
+            shot("film/%03d".format(java.util.Locale.ROOT, i))
+            if (i == 5) shot("opening-turn")
+            if (i == 15) shot("opening-gold")
+            if (i == 26) shot("opening")
+        }
+        advance(44)
+        if (nodes("ابدأ").fetchSemanticsNodes(false).isNotEmpty()) { shot("welcome"); tap("ابدأ") }
         advance(28)
         waitFor("دفتر الكتاب")
         shot("home")
+        tap("ساعة القراءة")
+        waitFor("خيارات الجلسة")
+        shot("focus")
+        tap("ابدأ")
+        advance(20)
+        shot("running")
+        tap("توقّف")
+        shot("paused")
+        tap("أكمل")
+        advance(150)
+        shot("calm")
+        c.onAllNodes(isRoot())[0].performTouchInput { click(center) }
+        advance()
+        tap("توقّف")
+        tap("رجوع")
+        advance()
         tap("دفتر الكتاب")
         waitFor("فواصلي")
         advance()
@@ -129,6 +179,12 @@ class ReaderWalkTest {
         tap("صفحة ${ar(1)}")
         advance()
         shot("jump")
+        tap("النتيجة التالية")
+        shot("second")
+        Assert.assertTrue(c.onAllNodes(hasText("الموضع ٢ من", substring = true), useUnmergedTree = true).fetchSemanticsNodes(false).isNotEmpty())
+        tap("العودة إلى موضع القراءة")
+        advance()
+        shot("returned")
         tools()
         tap("أغلق الكتاب")
         advance(36)

@@ -71,6 +71,10 @@ private fun paginate(m: TextMeasurer, info: ShPage, page: Int, title: String, co
             var to = from
             while (to < l.lineCount && y + l.getLineBottom(to) - t <= height) to++
             if (to == from) { if (now.isEmpty()) to = from + 1 else { turn(); continue } }
+            if (!p.foot && to < l.lineCount) {
+                if (from == 0 && to == 1 && now.isNotEmpty()) { turn(); continue }
+                if (l.lineCount - to == 1 && to - from >= 3) to--
+            }
             now.add(Slice(l, from, to, k, y))
             y += l.getLineBottom(to - 1) - t
             from = to
@@ -140,9 +144,17 @@ fun PaperBook(
             }
         }
         // النص الذي جئت إليه: تُفتح الورقة التي هو فيها ويُظلَّل
-        val lit = remember(mark, spot.page, shape) { java.util.IdentityHashMap<TextLayoutResult, IntRange?>() }
-        fun glow(l: TextLayoutResult): IntRange? = if (mark.isBlank()) null else if (lit.containsKey(l)) lit[l] else (printedMatch(l.layoutInput.text.text, normalize(mark)) ?: locate(mark, l.layoutInput.text.text)).also { lit[l] = it }
-        var sought by remember(mark, target, jump) { mutableStateOf(mark.isBlank()) }
+        val lit = remember(mark, target, spot.page, shape) { java.util.IdentityHashMap<TextLayoutResult, IntRange?>() }
+        fun glow(l: TextLayoutResult, page: Int, para: Int): IntRange? {
+            if (mark.isBlank() || target != null && (page != target.page || target.para >= 0 && target.para != para)) return null
+            if (lit.containsKey(l)) return lit[l]
+            val text = l.layoutInput.text.text
+            val range = if (target != null && text.startsWith(mark, target.at)) target.at until target.at + mark.length
+                else printedMatch(text, normalize(mark)) ?: locate(mark, text)
+            lit[l] = range
+            return range
+        }
+        var sought by remember(mark, target, jump) { mutableStateOf(mark.isBlank() && target == null) }
         LaunchedEffect(mark, target, jump, spot.page, made[spot.page]) {
             if (sought) return@LaunchedEffect
             if (target != null && target.page != spot.page) return@LaunchedEffect
@@ -206,7 +218,7 @@ fun PaperBook(
                         mine.filter { it.optInt("q") == c.para }.forEach { q ->
                             rangeOf(q, c.layout.layoutInput.text.text)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), inks[q.optInt("c").coerceIn(0, 3)].copy(if (paper.dark) .28f else .42f)) }
                         }
-                        glow(c.layout)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), P.gold.copy(if (paper.dark) .30f else .34f)) }
+                        glow(c.layout, l.page, c.para)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), P.gold.copy(if (paper.dark) .30f else .34f)) }
                         drawText(c.layout, shadow = ink)
                     }
                 }
@@ -235,7 +247,7 @@ fun PaperBook(
             { o -> o.x > w * .10f && o.x < w * .90f && hit(o)?.let { touch(it.first, it.second, it.third) } == true }, { o -> hit(o)?.let { hold(it.first, it.second, it.third) } }
         ) { step, show ->
             val l = around[step]
-            if (l != null || show) with(plates) { plate(listOf(l ?: "blank", paper, keptKey, l != null && l.page in flags, mark), show) { sheet(l) } }
+            if (l != null || show) with(plates) { plate(listOf(l ?: "blank", paper, keptKey, l != null && l.page in flags, mark, target), show) { sheet(l) } }
         }
         if (problem.isNotEmpty() && leaf == null) Box(Modifier.fillMaxSize().padding(40.dp), androidx.compose.ui.Alignment.Center) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) { Txt(problem, 16, paper.fg, center = true); Big("أعد المحاولة", I.Refresh, Modifier) { again++ } }

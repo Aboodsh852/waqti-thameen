@@ -20,6 +20,11 @@ class ReaderToolsTest {
         assertNull(printedMatch(text, "١٤١٠"))
         assertNull(printedMatch(text, ""))
     }
+    @Test fun twoHitsInOneParagraph() {
+        val text = "  في   الكِتابِ، في الكتاب"
+        assertEquals(listOf("في   الكِتابِ","في الكتاب"), printedMatches(text,searchKey("في الكتاب")).map { text.substring(it) }.toList())
+        assertTrue(printedMatches(text, " ").none())
+    }
     @Test fun paperPresetValidation() {
         val values = listOf(3, 1, 22, 19, 22, 0)
         assertEquals(values, paperValues(values)!!.values.toList())

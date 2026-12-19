@@ -10,28 +10,79 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
 
 data class BookMatch(val page: Int, val para: Int, val text: String, val range: IntRange)
 
-/** Translate a normalized Arabic substring back into a range in the printed text. */
-fun printedMatch(text: String, needle: String): IntRange? {
-    if (needle.isBlank()) return null
-    val plain = normalize(text)
-    val index = plain.indexOf(needle)
-    if (index < 0) return null
-    if (plain.length == text.length) return index until index + needle.length
-    val offsets = ArrayList<Int>()
-    val letters = StringBuilder()
-    text.forEachIndexed { i, c ->
-        val part = if (c.isWhitespace()) c.toString() else normalize(c.toString())
-        letters.append(part)
-        repeat(part.length) { offsets.add(i) }
+/** Every offset refers to the original text, including combining marks and spaces. */
+private val blankRun = Regex("\\s+")
+fun searchKey(s: String) = normalize(s).replace(blankRun, " ")
+
+fun printedMatches(text: String, needle: String): Sequence<IntRange> = sequence {
+    if (needle.isBlank() || text.isEmpty()) return@sequence
+    val plain = searchKey(text)
+    if (needle !in plain) return@sequence
+    val direct = plain.length == text.length
+    val offsets = if (direct) null else IntArray(plain.length)
+    if (offsets != null) {
+        var n = 0
+        var space = false
+        for ((i, c) in text.withIndex()) {
+            if (c.isWhitespace()) {
+                if (n != 0 && !space && n < offsets.size) offsets[n++] = i
+                space = true
+            } else {
+                val count = normalize(c.toString()).length
+                if (count > 0) space = false
+                repeat(count) { if (n < offsets.size) offsets[n++] = i }
+            }
+        }
+        if (n != offsets.size) return@sequence
     }
-    val at = letters.indexOf(needle)
-    if (at < 0) return null
-    var end = offsets[at + needle.lastIndex]
-    while (end + 1 < text.length && text[end + 1].category == CharCategory.NON_SPACING_MARK) end++
-    return offsets[at]..end
+    var at = 0
+    while (at < plain.length) {
+        val hit = plain.indexOf(needle, at)
+        if (hit < 0) break
+        at = hit + needle.length
+        var end = offsets?.get(at - 1) ?: at - 1
+        while (end + 1 < text.length && text[end + 1].category == CharCategory.NON_SPACING_MARK) end++
+        yield((offsets?.get(hit) ?: hit)..end)
+    }
+}
+
+fun printedMatch(text: String, needle: String) = printedMatches(text, searchKey(needle)).firstOrNull()
+
+data class SearchStop(val spot: Spot, val text: String)
+data class SearchTrail(val stops: List<SearchStop>, val selected: Int, val origin: Spot)
+
+@Composable
+fun ResultStrip(trail: SearchTrail, select: (Int) -> Unit, back: () -> Unit, clear: () -> Unit) {
+    val at = trail.selected
+    val current = trail.stops[at]
+    Row(fill.background(P.night).padding(horizontal = 9.dp, vertical = 5.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Round(I.Close, "إنهاء البحث", Color.White, Color.White.copy(.11f), 42, clear)
+        Round(I.Undo, "العودة إلى موضع القراءة", P.honey, Color.Transparent, 42, back)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Txt(current.text, 14, Color.White, true, lines = 1, tall = 1.4f)
+            Txt("الموضع ${ar(at + 1)} من ${ar(trail.stops.size)}", 12, P.honey, lines = 1, tall = 1.4f)
+        }
+        for (d in listOf(-1, 1)) {
+            val enabled = at + d in trail.stops.indices
+            Box(Modifier.size(44.dp).background(Color.White.copy(.09f), CircleShape)
+                .press(enabled) { select(at + d) }.semantics {
+                    contentDescription = if (d == 1) "النتيجة التالية" else "النتيجة السابقة"
+                    if (!enabled) disabled()
+                }, Alignment.Center) {
+                Icon(I.ChevronLeft,null,Modifier.size(19.dp).rotate(if (d > 0) 180f else 0f),Color.White.copy(if (enabled) 1f else .32f))
+            }
+        }
+    }
 }
 
 @Composable
@@ -57,20 +108,20 @@ private fun MatchRow(hit: BookMatch, open: () -> Unit) {
 }
 
 @Composable
-fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, String, Spot?) -> Unit) {
+fun BookSearch(b: Book, texts: List<String>, initial: String, close: () -> Unit, open: (List<SearchStop>, Int) -> Unit) {
     val s = lib
     val scope = rememberCoroutineScope()
     val keys = LocalSoftwareKeyboardController.current
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initial) }
     var remote by remember { mutableStateOf(false) }
     val available by produceState<List<Int>?>(null, b.id, texts) {
         value = if (b.sh > 0) Shamela.available(b.sh) else texts.indices.map { it + 1 }
     }
     val pages = available
-    val needle = normalize(query.trim())
+    val needle = searchKey(query)
     val local = remember { mutableStateListOf<BookMatch>() }
     var scanned by remember { mutableIntStateOf(0) }
-    var cap by remember { mutableIntStateOf(20) }
+    var cap by remember(needle, remote) { mutableIntStateOf(24) }
     var complete by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf<List<Hit>?>(null) }
     var more by remember { mutableStateOf(false) }
@@ -79,7 +130,7 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
     var error by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     val vowels = s.int("vowels", 1) == 1
-    LaunchedEffect(needle, remote, pages, cap) {
+    LaunchedEffect(needle, remote, pages, vowels) {
         local.clear()
         scanned = 0
         complete = false
@@ -92,17 +143,24 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
                 val lines = if (b.sh > 0) Shamela.offlineText(b.sh, id, vowels)
                     else texts[id - 1].lineSequence().filter(String::isNotBlank).toList()
                 for ((k, t) in lines.withIndex()) {
-                    val range = printedMatch(t, needle) ?: continue
-                    pending.add(BookMatch(id - 1, k, t, range))
-                    break
+                    for (range in printedMatches(t, needle)) {
+                        ensureActive()
+                        if (pending.size >= cap) {
+                            withContext(Dispatchers.Main) {
+                                local.addAll(pending.subList(local.size, pending.size).toList())
+                                scanned = i
+                            }
+                            snapshotFlow { cap }.first { it > pending.size }
+                        }
+                        pending.add(BookMatch(id - 1, k, t, range))
+                    }
                 }
-                if (pending.size == cap || i == pages.lastIndex || i % 25 == 0) {
+                if (i == pages.lastIndex || i % 18 == 0) {
                     withContext(Dispatchers.Main) {
-                        local.addAll(pending.subList(local.size, pending.size))
+                        local.addAll(pending.subList(local.size, pending.size).toList())
                         scanned = i + 1
                     }
                 }
-                if (pending.size == cap) break
             }
         }
         complete = true
@@ -113,7 +171,6 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
         online = null
         error = ""
         more = false
-        cap = 20
     }
     fun web(p: Int) {
         if (busy || !remote || query.trim().length < 2) return
@@ -135,8 +192,7 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
     }
     Sheet("بحث في الكتاب", close) {
         if (b.sh > 0) Chips(listOf("على الجهاز", "كامل الكتاب عبر الإنترنت"), if (remote) 1 else 0) {
-            reset()
-            remote = it == 1
+            if (remote != (it == 1)) { reset(); remote = it == 1 }
         }
         Field(query, "كلمة أو عبارة", 100, icon = I.Search, done = { keys?.hide(); web(1) }) {
             reset()
@@ -146,7 +202,9 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
             if (error.isNotBlank()) Txt(error, 15, P.amber)
             online?.let { list ->
                 if (list.isEmpty() && !busy) Txt("لم نجد العبارة في الكتاب.", 15, P.muted)
-                list.forEach { h -> HitTile(h, false) { open(h.page - 1, query.trim(), null) } }
+                list.forEachIndexed { index, h -> HitTile(h, false) {
+                    open(list.map { SearchStop(Spot(it.page - 1,-1,0),query.trim()) }, index)
+                } }
             }
             if (busy) Wait("نبحث في الكتاب")
             else if (more && online != null) Big("مواضع أخرى", kind = 1) { web(batch + 1) }
@@ -158,14 +216,14 @@ fun BookSearch(b: Book, texts: List<String>, close: () -> Unit, open: (Int, Stri
                 Txt(count + "  ·  " + ar(pages.size) + "  ·  بلا إنترنت", 14, P.link, true)
             }
             if (needle.isNotEmpty()) {
-                if (!complete && pages.isNotEmpty()) Meter(scanned.toFloat() / pages.size)
-                if (local.isNotEmpty()) Head("الصفحات المطابقة  ·  "+ar(local.size), 17)
+                if (!complete && pages.isNotEmpty() && local.size < cap) Meter(scanned.toFloat() / pages.size)
+                if (local.isNotEmpty()) Head("المواضع  ·  "+ar(local.size)+"    /    الصفحات  ·  "+ar(local.distinctBy { it.page }.size), 17)
                 else if (complete) Txt("لم نجد العبارة في هذه الصفحات.", 15, P.muted)
-                local.forEach { h -> MatchRow(h) {
+                local.forEachIndexed { index, h -> MatchRow(h) {
                     keys?.hide()
-                    open(h.page, h.text.substring(h.range), Spot(h.page, h.para, h.range.first))
+                    open(local.map { SearchStop(Spot(it.page,it.para,it.range.first), it.text.substring(it.range)) }, index)
                 } }
-                if (complete && scanned < pages.size) Big("اعرض المزيد", kind = 1) { cap += 20 }
+                if (!complete && local.size >= cap) Big("اعرض المزيد", kind = 1) { cap += 24 }
             }
         }
     }

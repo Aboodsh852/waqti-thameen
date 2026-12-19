@@ -19,11 +19,12 @@ import kotlin.math.*
 /** ذرّات الاسم: أين تستقر كل حبّة ذهب لتكتب «وقتي ثمين». */
 private class Grains(val word: ImageBitmap, val to: FloatArray, val seed: FloatArray) { val count = to.size / 2 }
 
-private suspend fun grains(ctx: android.content.Context, w: Int): Grains = withContext(Dispatchers.Default) {
+private suspend fun grains(ctx: android.content.Context, w: Int, full: Boolean): Grains = withContext(Dispatchers.Default) {
     val d = ResourcesCompat.getDrawable(ctx.resources, R.drawable.wordmark, null)!!
     val h = w * d.intrinsicHeight / d.intrinsicWidth
     val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     d.setBounds(0, 0, w, h); d.draw(android.graphics.Canvas(b))
+    if (!full) return@withContext Grains(b.asImageBitmap(), FloatArray(0), FloatArray(0))
     val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
     val r = java.util.Random(5)
     val on = ArrayList<Float>()
@@ -46,39 +47,41 @@ fun Opening(done: () -> Unit) {
     val ctx = LocalContext.current
     val full = remember { val p = ctx.getSharedPreferences("opening", 0); val d = java.time.LocalDate.now().toString(); (p.getString("day", "") != d).also { p.edit().putString("day", d).apply() } }
     val t = remember { Animatable(0f) }
-    val last = if (full) 2.75f else .95f
+    val last = if (full) 2.75f else .62f
     val doneNow by rememberUpdatedState(done)
     var grains by remember { mutableStateOf<Grains?>(null) }
-    val wide = with(LocalDensity.current) { 224.dp.roundToPx() }
+    val glass = myGlass()
+    val conf = LocalConfiguration.current
+    val wide = with(LocalDensity.current) { minOf(220.dp, conf.screenWidthDp.dp * .55f, conf.screenHeightDp.dp * .29f).roundToPx() }
+    var finished by remember { mutableStateOf(false) }
+    fun finish() { if (!finished) { finished = true; doneNow() } }
     LaunchedEffect(Unit) {
-        grains = grains(ctx, wide)
-        t.animateTo(last, tween((last * 1000).toInt(), easing = LinearEasing)); doneNow()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { finish(); return@LaunchedEffect }
+        grains = grains(ctx, wide, full)
+        t.animateTo(last, tween((last * 1000).toInt(), easing = LinearEasing)); finish()
     }
     val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeCap = android.graphics.Paint.Cap.ROUND } }
     val spots = remember(grains) { FloatArray(grains?.to?.size ?: 0) }
-    BoxWithConstraints(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { done() }.semantics { contentDescription = "وقتي ثمين" }) {
-        val mid = maxHeight * .41f
-        Box(Modifier.fillMaxSize().dial(.5f, mid, 0f, 50.dp, 44) { t.value * 9f })
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "تخطَّ الافتتاحية") { finish() }.semantics { contentDescription = "وقتي ثمين" }) {
+        val mid = maxHeight * .375f
+        val h = minOf(346.dp, maxHeight * .46f, maxWidth * .96f)
+        Box(Modifier.fillMaxSize().skyDial(mid, h,
+            { if (full) .12f + .88f * ease(part(t.value, 0f, 1.24f)) else 1f },
+            { if (full) ease(part(t.value, .1f, 2.36f)) else 1f }))
         Canvas(Modifier.fillMaxSize()) {
             val now = t.value
             val c = Offset(size.width / 2, mid.toPx())
-            val high = minOf(300.dp.toPx(), size.height * .40f)
-            // هالة الشعار: قوسان من كل جانب يتمدّدان مع القلب
-            val grow = if (full) ease(part(now, .35f, 1.45f)) else 1f
-            if (grow > 0f) for ((k, r) in listOf(.485f, .545f).withIndex()) {
-                val q = high * r; val sweep = (74f - k * 12f) * grow
-                for (a in listOf(0f, 180f)) drawArc(Brush.radialGradient(listOf(Color(0xffF3DDA0), Color(0xffD9AE45)), c, q * 1.1f), a - sweep / 2, sweep, false, Offset(c.x - q, c.y - q), Size(q * 2, q * 2), .80f * grow - k * .25f * grow, Stroke((3.2f - k * 1.2f).dp.toPx(), cap = StrokeCap.Round))
-            }
+            val high = h.toPx() * .83f
             val box = Size(high * .62f, high)
             inset((size.width - box.width) / 2, c.y - high / 2, (size.width - box.width) / 2, size.height - c.y - high / 2) {
                 val turn = if (full) ease(part(now, .05f, 1.15f)) else 1f
-                if (turn < 1f) turning(glasses[0], turn * 180f)
-                else { val s = now - if (full) 1.15f else 0f; val f = if (full) (s / .5f).coerceIn(0f, 1f) else 1f; hourglass(glasses[0], 0f, now, true, fall = Fall({ f }, { 0f })) }
+                if (turn < 1f) turning(glass, turn * 180f)
+                else { val s = now - if (full) 1.15f else 0f; val f = if (full) (s / .5f).coerceIn(0f, 1f) else 1f; hourglass(glass, 0f, now, true, fall = Fall({ f }, { 0f })) }
             }
             val g = grains ?: return@Canvas
             val ww = g.word.width.toFloat(); val wh = g.word.height.toFloat()
             val left = (size.width - ww) / 2
-            val top = c.y + high / 2 + 34.dp.toPx()
+            val top = c.y + h.toPx() * .55f + min(24.dp.toPx(), size.height * .023f)
             if (full) {
                 val fade = 1f - ease(part(now, 1.95f, 2.35f))
                 if (fade > 0f && now > .55f) {
@@ -108,7 +111,7 @@ fun Opening(done: () -> Unit) {
             val shown = if (full) ease(part(now, 1.75f, 2.30f)) else ease(part(now, 0f, .30f))
             if (shown > 0f) {
                 translate(left, top) { drawImage(g.word, alpha = shown) }
-                val sweep = if (full) part(now, 2.12f, 2.70f) else part(now, .25f, .85f)
+                val sweep = if (full) part(now, 2.12f, 2.70f) else part(now, .1f, .57f)
                 if (sweep > 0f && sweep < 1f) drawIntoCanvas { v -> // لمعة ذهبية تمرّ على الحروف وحدها
                     v.saveLayer(Rect(left, top, left + ww, top + wh), Paint())
                     translate(left, top) { drawImage(g.word) }

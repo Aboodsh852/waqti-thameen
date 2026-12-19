@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
@@ -315,25 +316,36 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, night: Boolean =
 @Composable
 fun Welcome(done: () -> Unit) {
     val s = lib
-    var goal by remember { mutableIntStateOf(20) }
+    var goal by rememberSaveable { mutableIntStateOf(20) }
     val t by seconds(true)
-    val light by tiltLight()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val high = (maxHeight * .46f).coerceAtMost(400.dp)
-        Box(Modifier.fillMaxSize().dial(.5f, maxHeight * .42f, 0f, 60.dp, 44) { light })
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 26.dp, vertical = 18.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(180.dp).padding(bottom = 8.dp))
-                Txt("كل دقيقة تقرؤها حبّة رمل تبقى لك", 16, P.honey, center = true)
+    val glass = myGlass()
+    val f by animateFloatAsState(goal / 120f, spring(dampingRatio = 1f, stiffness = 78f), label = "goal")
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff06162a))) {
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val usable = maxHeight - top - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val high = minOf(maxWidth, 402.dp, (usable - 376.dp).coerceAtLeast(130.dp))
+        val gap = ((usable - high - 376.dp) / 2).coerceAtLeast(0.dp)
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.toFloat() }
+            .skyDial(top + 120.dp + gap + high / 2, high, progress = { f }))
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(scroll).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(120.dp + gap), Alignment.Center) {
+                Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(144.dp))
             }
-            val f by animateFloatAsState(goal / 125f, spring(stiffness = 60f), label = "goal")
-            Canvas(Modifier.size(high * .62f, high)) { hourglass(glasses[0], f, t, true, light * .0035f, 1.1f) }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt("كم تقرأ كل يوم؟", 16, Color.White.copy(.9f), center = true)
-                Head(minutesSaid(goal), 34, Color.White, center = true, tall = 1.35f)
-                Slide(goal.toFloat(), 5f..120f, night = true) { goal = (it / 5).roundToInt() * 5 }
-                Big("ابدأ", kind = 2) { s.set("goal", goal); s.set("hello", true); done() }
+            Box(Modifier.height(high).fillMaxWidth(), Alignment.Center) {
+                Canvas(Modifier.size(high * .51f, high * .82f)) { hourglass(glass, f, t, true, glow = 1.1f) }
             }
+            Spacer(Modifier.height(15.dp + gap))
+            Txt("كم من الوقت تريد أن تقرأ كل يوم؟", 16, Color.White, center = true)
+            Head(minutesSaid(goal), 32, P.honey, center = true, tall = 1.4f)
+            Slide(goal.toFloat(), 5f..120f, night = true) { goal = (it / 5).roundToInt() * 5 }
+            Row(fill, Arrangement.SpaceBetween) {
+                Txt("٥ دقائق", 13, Color.White.copy(.8f))
+                Txt("ساعتان", 13, Color.White.copy(.8f))
+            }
+            Spacer(Modifier.height(18.dp))
+            Big("ابدأ", kind = 2) { s.set("goal", goal); s.set("hello", true); done() }
+            Txt("يمكنك تغيير هدفك في أي وقت", 13, Color.White.copy(.78f), mod = Modifier.padding(vertical = 8.dp))
         }
     }
 }

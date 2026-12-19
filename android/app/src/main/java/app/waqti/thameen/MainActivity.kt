@@ -187,10 +187,16 @@ private fun Dock(focus: Focus) {
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 7.dp).press { n.open("focus") }.semantics(true) { contentDescription = "ساعة القراءة" }, Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp).shadow(12.dp, CircleShape, ambientColor = P.night, spotColor = P.night).clip(CircleShape).dial(.5f, 32.dp, 0f, 5.dp, 20).border(1.5.dp, goldLeaf, CircleShape), Alignment.Center) {
-                if (focus.running) TurningGlass(Modifier.size(31.dp, 50.dp), g) else Canvas(Modifier.size(31.dp, 50.dp)) { hourglass(g, f, 0f, false, glow = .7f) }
+            var sec by remember { mutableIntStateOf(focus.elapsed()) }
+            LaunchedEffect(focus.running, focus.begun, focus.breakEnd) {
+                do { sec = focus.elapsed(); if (!focus.running) break; delay(1000) } while (true)
             }
-            Txt(if (focus.running) "تعمل" else "الساعة", 11, P.link, true, lines = 1, tall = 1.3f)
+            val goal = focus.target * 60
+            val portion = if (goal == 0) sec % 3600 / 3600f else (sec.toFloat()/goal).coerceIn(0f,1f)
+            Box(Modifier.size(64.dp).shadow(12.dp, CircleShape, ambientColor = P.night, spotColor = P.night).clip(CircleShape).dial(.5f, 32.dp, 0f, 5.dp, 20).border(1.5.dp, goldLeaf, CircleShape), Alignment.Center) {
+                Canvas(Modifier.size(31.dp, 50.dp)) { hourglass(g, if (focus.begun) portion else f, 0f, false, glow = .7f) }
+            }
+            Txt(if (focus.running) clock(if (goal == 0) sec else kotlin.math.abs(goal - sec)) else if (focus.begun) "متوقفة" else "الساعة", 11, P.link, true, lines = 1, tall = 1.3f)
         }
     }
 }

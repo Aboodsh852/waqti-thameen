@@ -125,6 +125,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
     val leafy = mode == 0
     var leafPage by remember { mutableIntStateOf(first) }
     var spot by remember { mutableStateOf(if (start < 0 || arrived) s.readerSpot(b, first, s.int("vowels", 1)) else Spot(first, 0, 0)) }
+    var trail by remember { mutableStateOf<SearchTrail?>(null) }
     var searchTarget by remember { mutableStateOf<Spot?>(null) }
     var leap by remember { mutableIntStateOf(-1) }
     var wayBack by remember { mutableIntStateOf(-1) }
@@ -147,13 +148,19 @@ fun Reader(b: Book, start: Int, find: String = "") {
     var lastTouch by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val marks = s.int("vowels", 1) == 1
     var info by remember { mutableStateOf<ShPage?>(null) }
-    fun jump(p: Int, back: Boolean = true, highlight: String = "", target: Spot? = null) {
+    fun jump(p: Int, back: Boolean = true, highlight: String = "", target: Spot? = null, keepResults: Boolean = false) {
+        if (!keepResults) trail = null
         val t = p.coerceIn(0, count - 1)
         mark = highlight
-        searchTarget = if (highlight.isBlank()) null else target ?: Spot(t, -1, 0)
+        searchTarget = target ?: if (highlight.isBlank()) null else Spot(t, -1, 0)
         wayBack = if (back && kotlin.math.abs(t - page) > 2) page else -1
         if (leafy) leap = t + (leap / 1_000_000 + 1) * 1_000_000 else scope.launch { if (flow) list.scrollToItem(t) else pager.scrollToPage(t) }
         panel = ""
+    }
+    fun selectResult(t: SearchTrail) {
+        val hit = t.stops[t.selected]
+        trail = t; chrome = false; auto = false
+        jump(hit.spot.page, false, hit.text, hit.spot, true)
     }
     /** اللمس على علامة حاشية أو اسم راوٍ يفتح خبره. */
     fun pick(p: ShPage, para: Int, at: Int): Boolean {
@@ -261,6 +268,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
     Box(Modifier.fillMaxSize().background(paper.bg).pointerInput(Unit) {
         awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); lastTouch = SystemClock.elapsedRealtime(); if (s.sitting.asleep) s.sitting.asleep = false } }
     }) {
+        Box(Modifier.fillMaxSize().padding(bottom = if (trail != null) 56.dp else 0.dp)) {
         if (leafy && b.pdf) pdf?.let { f ->
             PdfBook(b, f, count, leafPage, leap, paper, top, { leafPage = it }, { lastTouch = SystemClock.elapsedRealtime() }, { chrome = true }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }) { s.set("pdfmode", 1); s.notice = "كبّر بإصبعين. ولتقليب الورق ارجع إليه من «المظهر»" }
         }
@@ -327,6 +335,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
             }
         }
 
+        }
         val warm = s.int("warm")
         if (warm > 0) Canvas(Modifier.fillMaxSize()) { drawRect(Color(0xffFF8A1E).copy(warm / 100f * .26f), blendMode = if (paper.dark) BlendMode.SrcOver else BlendMode.Multiply) }
         if (s.int("ruler") == 1) FocusRuler(paper, size, tall)
@@ -337,15 +346,21 @@ fun Reader(b: Book, start: Int, find: String = "") {
             }
         }
         OpeningCover(b, paper)
-        AnimatedVisibility(!chrome && !auto && s.ward != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) { WardPill(page, Modifier) }
+        AnimatedVisibility(trail == null && !chrome && !auto && s.ward != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) { WardPill(page, Modifier) }
 
         // اختصار اختياري، والسؤال متاح دائمًا من الأدوات
-        AnimatedVisibility(!chrome && !auto && !b.pdf && s.int("askCorner", 0) == 1, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) {
+        AnimatedVisibility(trail == null && !chrome && !auto && !b.pdf && s.int("askCorner", 0) == 1, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) {
             Row(Modifier.press { asking = "" to "" }.shadow(if (paper.dark) 0.dp else 6.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(P.teal, CircleShape).padding(start = 11.dp, end = 14.dp, top = 6.dp, bottom = 6.dp).semantics(true) { contentDescription = "اسأل عن هذه الصفحة" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(I.Ask, null, Modifier.size(17.dp), P.honey); Txt("اسأل", 13, Color.White, true, tall = 1.35f)
             }
         }
 
+        trail?.takeIf { !chrome }?.let { t ->
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                ResultStrip(t, { selectResult(t.copy(selected = it)) },
+                    { jump(t.origin.page, false, target = t.origin) }, { trail = null; mark = ""; searchTarget = null })
+            }
+        }
         // ---------------- أدوات القارئ
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut()) {
             Row(fill.dial(-.05f, (-14).dp).statusBarsPadding().padding(horizontal = 14.dp, vertical = 9.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
@@ -433,9 +448,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 Contents(b, k, page + 1) { jump(it - 1) }
             } ?: Wait("نجلب الفهرس")
         }
-        "find" -> BookSearch(b, texts, { panel = "" }) { p, word, at ->
-            chrome = false
-            jump(p, highlight = word, target = at)
+        "find" -> BookSearch(b, texts, trail?.let { it.stops[it.selected].text }.orEmpty(), { panel = "" }) { list, i ->
+            selectResult(SearchTrail(list, i, trail?.origin ?: if (leafy) spot else Spot(page, 0, 0)))
         }
         "jump" -> Sheet("انتقل إلى صفحة", { panel = "" }) {
             var t by remember { mutableStateOf("") }

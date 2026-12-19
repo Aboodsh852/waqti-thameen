@@ -116,10 +116,22 @@ private object Sand {
     fun pit(u: Float) = at(pit, u)
     fun wide(u: Float) = at(wide, u)
     /** أي لحظة تقابل ما نزل من الرمل: اللحظات متقاربة في البداية والنهاية حيث يتغيّر الرمل أسرع. */
+    // Invert the renderer's easing once, then interpolate adjacent samples per frame.
+    private val moments by lazy {
+        val w = 2 * PI.toFloat()
+        FloatArray(1025) { i ->
+            var lo = 0f; var hi = 1f
+            repeat(22) {
+                val u = (lo + hi) / 2
+                if (u - sin(w * u) / w * .86f < i / 1024f) lo = u else hi = u
+            }
+            if (i == 0) 0f else if (i == 1024) LAST.toFloat() else (lo + hi) * .5f * LAST
+        }
+    }
     fun moment(f: Float): Float {
-        val w = 2 * PI.toFloat(); var u = f.coerceIn(0f, 1f)
-        repeat(14) { u = (u - (u - sin(w * u) / w * .86f - f) / (1 - .86f * cos(w * u))).coerceIn(0f, 1f) }
-        return if (f <= 0f) 0f else if (f >= 1f) LAST.toFloat() else u * LAST
+        val pos = f.coerceIn(0f,1f) * 1024
+        val i = pos.toInt().coerceAtMost(1023)
+        return moments[i] + (moments[i+1] - moments[i]) * (pos-i)
     }
 }
 

@@ -1,6 +1,9 @@
 package app.waqti.thameen
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.ui.graphics.drawscope.inset
 import android.hardware.*
 import android.media.*
 import androidx.compose.animation.*
@@ -43,18 +46,30 @@ class Focus(private val ctx: Context) {
     var rounds by mutableIntStateOf(p.getInt("rounds", 1)); private set
     var done by mutableIntStateOf(p.getInt("done", 0)); private set
     private var rest by mutableLongStateOf(p.getLong("rest", 0))
-    /** ثواني الجلسة. ساعة الحائط هي المرجع، ولا تُقبل أكثر من ست ساعات متصلة. */
-    fun elapsed() = ((held + if (running) (System.currentTimeMillis() - from).coerceAtLeast(0) else 0) / 1000).coerceAtMost(21600).toInt()
-    fun resting() = ((rest - System.currentTimeMillis()) / 1000).coerceAtLeast(0).toInt()
-    private fun keep() = p.edit().putBoolean("run", running).putBoolean("begun", begun).putLong("from", from).putLong("held", held).putInt("target", target).putString("book", book).putInt("rounds", rounds).putInt("done", done).putLong("rest", rest).apply()
+    // On devices without BOOT_COUNT, reuse elapsedRealtime only within this process.
+    private companion object { val process = java.util.UUID.randomUUID().toString() }
+    private val boot = Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    private val sameBoot = if (boot >= 0) p.getInt("boot", -1) == boot else p.getString("process", null) == process
+    private var tick = if (sameBoot) p.getLong("tick", -1) else -1
+    private var breakTick = if (sameBoot) p.getLong("breakTick", -1) else -1
+    private fun span() = if (tick >= 0) (SystemClock.elapsedRealtime() - tick).coerceAtLeast(0)
+        else (System.currentTimeMillis() - from).coerceAtLeast(0)
+    val breakEnd get() = rest
+    fun elapsed() = ((held + if (running) span() else 0) / 1000).coerceAtMost(21600).toInt()
+    fun resting(): Int {
+        if (rest == 0L) return 0
+        val remaining = if (breakTick >= 0) breakTick - SystemClock.elapsedRealtime() else rest - System.currentTimeMillis()
+        return ((remaining + 999) / 1000).coerceIn(0, 300).toInt()
+    }
+    private fun keep() = p.edit().putString("process",process).putLong("breakTick", breakTick).putInt("boot",boot).putLong("tick",tick).putBoolean("run", running).putBoolean("begun", begun).putLong("from", from).putLong("held", held).putInt("target", target).putString("book", book).putInt("rounds", rounds).putInt("done", done).putLong("rest", rest).apply()
     fun aim(m: Int) { target = m; keep(); if (running) Bell.focus(ctx, this) }
     fun read(b: Book?) { book = b?.id.orEmpty(); keep() }
     fun plan(n: Int) { rounds = n; done = 0; keep() }
-    fun start() { if (running) return; rest = 0; from = System.currentTimeMillis(); running = true; begun = true; keep(); Bell.focus(ctx, this) }
-    fun pause() { if (!running) return; held += (System.currentTimeMillis() - from).coerceAtLeast(0); running = false; keep(); Bell.quiet(ctx) }
+    fun start() { if (running) return; rest = 0; tick = SystemClock.elapsedRealtime(); from = System.currentTimeMillis(); running = true; begun = true; keep(); Bell.focus(ctx, this) }
+    fun pause() { if (!running) return; held += span(); running = false; keep(); Bell.quiet(ctx) }
     fun reset() { running = false; begun = false; held = 0; done = 0; rest = 0; keep(); Bell.quiet(ctx) }
     /** أنهى جولة: تُحفظ دقائقها وتبدأ استراحة خمس دقائق. */
-    fun breathe() { running = false; held = 0; done++; rest = System.currentTimeMillis() + 300_000; keep(); Bell.quiet(ctx) }
+    fun breathe() { running = false; held = 0; done++; breakTick = SystemClock.elapsedRealtime() + 300_000; rest = System.currentTimeMillis() + 300_000; keep(); Bell.quiet(ctx) }
 }
 
 @Composable
@@ -67,7 +82,9 @@ fun FocusScreen(f: Focus) {
     val touch = LocalHapticFeedback.current
     var now by remember { mutableIntStateOf(f.elapsed()) }
     var rest by remember { mutableIntStateOf(f.resting()) }
-    LaunchedEffect(f.running) { while (true) { now = f.elapsed(); rest = f.resting(); delay(200) } }
+    LaunchedEffect(f.running, f.breakEnd, f.begun) {
+        do { now = f.elapsed(); rest = f.resting(); if (!f.running && rest == 0) break; delay(250) } while (true)
+    }
     var sound by remember { mutableIntStateOf(0) }
     var faceDown by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf("") }
@@ -94,12 +111,12 @@ fun FocusScreen(f: Focus) {
     LaunchedEffect(down, faceDown) {
         if (!faceDown) return@LaunchedEffect
         delay(700)
-        if (down && !f.running) { f.start(); touch.performHapticFeedback(HapticFeedbackType.LongPress) }
+        if (down && !f.running && f.resting() == 0) { f.start(); touch.performHapticFeedback(HapticFeedbackType.LongPress) }
         else if (!down && f.running) { f.pause(); touch.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
 
     val goal = f.target * 60
-    val part = if (goal == 0) (now % 3600) / 3600f else (now.toFloat() / goal).coerceAtMost(1f)
+    val part = if (rest > 0) 1 - rest/300f else if (goal == 0) (now % 3600) / 3600f else (now.toFloat() / goal).coerceAtMost(1f)
     val hit = goal > 0 && now >= goal
     LaunchedEffect(hit) { if (hit && f.running) { touch.performHapticFeedback(HapticFeedbackType.LongPress); Chime.ring() } }
     var rested by remember { mutableStateOf(false) }
@@ -107,22 +124,27 @@ fun FocusScreen(f: Focus) {
 
     // تُدار الساعة بالإصبع: إن جاوزت نصف الدورة انقلبت وبدأ الوقت
     val turn = remember { Animatable(0f) }
+    var flipping by remember { mutableStateOf(false) }
     fun flip() {
+        if (flipping) return
+        flipping = true
         scope.launch {
-            turn.animateTo(if (turn.value < 0) -180f else 180f, spring(dampingRatio = .86f, stiffness = 46f, visibilityThreshold = .2f))
-            f.start(); now = 0
-            turn.snapTo(0f)
+            try {
+                turn.animateTo(if (turn.value < 0) -180f else 180f, spring(dampingRatio = .86f, stiffness = 46f, visibilityThreshold = .2f))
+                f.start(); now = 0
+                turn.snapTo(0f)
+            } finally { flipping = false }
             touch.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
     var idle by remember { mutableIntStateOf(0) }
     LaunchedEffect(f.running) { idle = 0; while (f.running) { delay(1000); idle++ } }
-    val calm = f.running && idle > 12 && panel.isEmpty()
+    val calm = f.running && idle > 12 && panel.isEmpty() && !(hit && f.done + 1 < f.rounds)
     val veil by animateFloatAsState(if (calm) 0f else 1f, tween(900), label = "calm")
-    val t by seconds(true)
+    val t by seconds(f.running && !hit)
     val g = myGlass()
     // قبل القلب: الرمل كله ساكن في الأسفل، كأي ساعة رملية لم تُقلب بعد
-    val resting = !f.begun || !f.running && now == 0
+    val resting = !f.begun || !f.running && now == 0 && f.done > 0
     val fall = rememberFall(f.running && !hit)
     val book = s.find(f.book)
     fun finish() {
@@ -131,20 +153,38 @@ fun FocusScreen(f: Focus) {
         f.reset(); player.stop(); n.back()
         if (m > 0) s.log(m, book)
     }
-    val light by tiltLight()
+    val display = clock(if (rest > 0) rest else if (goal == 0) now else abs(goal - now))
     val faint = Color.White.copy(.13f)
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); idle = 0 } } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff06162a)).pointerInput(Unit) {
+        awaitPointerEventScope {
+            var waking = false
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (idle > 12 && panel.isEmpty() && !(f.target > 0 && f.elapsed() >= f.target * 60 && f.done + 1 < f.rounds)) waking = true
+                if (waking) e.changes.forEach { it.consume() }
+                if (e.changes.none { it.pressed }) waking = false
+                idle = 0
+            }
+        }
+    }) {
         val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val area = (maxHeight * .50f).coerceAtMost(460.dp)
-        Box(Modifier.fillMaxSize().dial(.5f, bar + 58.dp + area / 2, 0f, 60.dp, 46) { light })
-        Canvas(Modifier.fillMaxSize()) { dust(t, count = 30) }
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val usable = maxHeight - bar - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val area = minOf(usable * .51f, (usable - 415.dp).coerceAtLeast(150.dp), maxWidth, 468.dp)
+        val digitWidth = maxWidth.value - 44f
+        val scroll = rememberScrollState()
+        val drift = (usable - area - 225.dp).coerceIn(0.dp, 86.dp) * (1f - veil)
+        val mid = bar + 58.dp + area / 2 + drift
+        val arc by animateFloatAsState(part, tween(if (part == 0f) 0 else 400), label="dial")
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.toFloat() }
+            .skyDial(mid, area, progress = { arc }))
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(scroll).heightIn(min = usable).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(fill.padding(top = 8.dp).height(50.dp).alpha(veil), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Round(I.ArrowForward, "رجوع", Color.White, faint) { n.back() }
-                Head(if (f.rounds > 1 && f.begun) "الجولة ${ar((f.done + 1).coerceAtMost(f.rounds))} من ${ar(f.rounds)}" else "الساعة", 18, Color.White)
+                Head(if (f.rounds > 1 && f.begun) "الجولة ${ar((f.done + 1).coerceAtMost(f.rounds))} من ${ar(f.rounds)}" else "ساعة القراءة", 18, Color.White)
                 Round(I.Filter, "خيارات الجلسة", Color.White, faint) { panel = "more" }
             }
-            Canvas(Modifier.height(area).fillMaxWidth().semantics { contentDescription = "ساعة رملية. أدرها بإصبعك لتبدأ" }.pointerInput(resting) {
+            Canvas(Modifier.offset(y = drift).height(area).fillMaxWidth().semantics { contentDescription = if (resting) "ساعة رملية. أدرها بإصبعك لتبدأ" else "ساعة رملية" }.pointerInput(resting, flipping) {
+                if (flipping) return@pointerInput
                 var last = 0f
                 fun angle(o: Offset) = Math.toDegrees(atan2((o.y - size.height / 2).toDouble(), (o.x - size.width / 2).toDouble())).toFloat()
                 detectDragGestures(onDragStart = { last = angle(it) }, onDragEnd = {
@@ -159,35 +199,44 @@ fun FocusScreen(f: Focus) {
                 }
             }) {
                 val a = turn.value
+                inset(0f, size.height * (.103f - .045f * (1f - veil))) {
                 if (resting) turning(g, a, 1.1f, size.width + 40.dp.toPx())
                 else rotate(a) { hourglass(g, part, t, f.running && !hit, lean - Math.toRadians(a.toDouble()).toFloat(), if (abs(a) < 2) 1.1f else -1f, fall) }
             }
-            Head(if (rest > 0) clock(rest) else clock(if (goal > 0 && !hit) goal - now else now), 54, Color.White, lines = 1, tall = 1.25f)
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.offset(y = drift).clearAndSetSemantics { contentDescription = display }, verticalAlignment = Alignment.CenterVertically) {
+                    val font = minOf(if (display.length > 5) 43 else 59, (digitWidth / (display.length * .76f * LocalDensity.current.fontScale)).toInt())
+                    for (digit in display) Head(digit.toString(), font, Color(0xfffff7df),
+                        Modifier.width(with(LocalDensity.current) { (font * (if (digit == ':') .34f else .69f)).sp.toDp() }), lines=1, center=true, tall=1.22f)
+                }
+            }
             Txt(
                 when {
                     rest > 0 -> "استراحة. أرِح عينيك وانظر إلى البعيد"
-                    hit -> "أتممت ${minutesWord(f.target)}، وما زلت تقرأ"
-                    f.running && goal > 0 -> "مضى ${if (now < 60) "أقل من دقيقة" else minutesWord(now / 60)}"
+                    hit -> if (now == goal) "اكتمل وقت القراءة" else "وقت إضافي بعد ${minutesWord(f.target)}"
+                    f.running && goal > 0 -> "المتبقّي من ${minutesWord(f.target)}"
                     f.running -> "وقت مفتوح"
                     f.begun && f.done > 0 && now == 0 -> "جولة جديدة حين تشاء"
-                    f.begun -> "متوقفة"
+                    f.begun -> "توقّف مؤقت"
                     faceDown -> "ضع الهاتف على وجهه لتبدأ"
-                    else -> "أدر الساعة بإصبعك لتبدأ"
-                }, 14, P.honey, center = true
+                    else -> "أدر الساعة أو اضغط على زرّ البدء"
+                }, 14, P.honey, mod = Modifier.offset(y = drift), center = true
             )
+            Spacer(Modifier.height(12.dp))
             Spacer(Modifier.weight(1f))
             Column(Modifier.alpha(veil), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
                 if (!f.begun) Segments(listOf("١٥", "٢٥", "٤٥", "٦٠", "مفتوح"), listOf(15, 25, 45, 60, 0).indexOf(f.target)) { f.aim(listOf(15, 25, 45, 60, 0)[it]) }
-                Row(fill.press { panel = "book" }.background(P.night.copy(.42f), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 10.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+                Row(fill.press { panel = "book" }.border(1.dp, faint, RoundedCornerShape(20.dp)).background(P.night.copy(.42f), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 10.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
                     if (book != null) Binding(book, Modifier.width(34.dp)) else Icon(I.MenuBook, null, Modifier.padding(6.dp).size(22.dp), P.honey)
                     Column(Modifier.weight(1f)) { Head(book?.title ?: "أي كتاب تقرأ؟", 15, Color.White, lines = 1); Txt(book?.author ?: "اختره ليُحسب له وقتك", 12, Color.White.copy(.75f), lines = 1) }
-                    if (book?.readable == true) Box(Modifier.press { f.reset(); n.back(); n.read(book) }.background(Color.White, CircleShape).padding(horizontal = 16.dp, vertical = 7.dp)) { Txt("اقرأ", 13, P.teal, true) }
+                    if (book?.readable == true) Box(Modifier.press { val minutes = (f.elapsed()+30)/60; f.reset(); if (minutes > 0) s.log(minutes, book, false); n.back(); n.read(book) }.background(Color.White, CircleShape).padding(horizontal = 16.dp, vertical = 7.dp)) { Txt("اقرأ", 13, P.teal, true) }
                     else Icon(I.ChevronLeft, null, Modifier.size(18.dp), Color.White.copy(.6f))
                 }
                 Row(fill.padding(bottom = 16.dp), Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                    val ending = f.begun && (now > 0 || f.done > 0)
+                    val ending = f.begun
                     Round(if (!ending) I.EditCalendar else if (now >= 30) I.Check else I.Close, if (!ending) "سجّل وقتًا مضى" else if (now >= 30) "أنهِ الجلسة" else "ألغِ", Color.White, faint, 52) {
-                        if (!ending) panel = "manual" else if (now >= 30) finish() else { f.reset(); if (f.done > 0) n.back() }
+                        if (!ending) panel = "manual" else if (now >= 30) finish() else { val hadRounds = f.done > 0; f.reset(); if (hadRounds) n.back() }
                     }
                     val coffee = hit && f.done + 1 < f.rounds
                     Box(Modifier.size(76.dp).press {
@@ -239,9 +288,9 @@ fun FocusScreen(f: Focus) {
 
 @Composable
 private fun Segments(labels: List<String>, on: Int, pick: (Int) -> Unit) {
-    Row(fill.background(P.night.copy(.42f), CircleShape).padding(4.dp)) {
+    Row(fill.border(1.dp,Color.White.copy(.16f),CircleShape).background(P.night.copy(.42f), CircleShape).padding(4.dp)) {
         labels.forEachIndexed { i, l ->
-            Box(Modifier.weight(1f).press { pick(i) }.then(if (i == on) Modifier.background(goldLeaf, CircleShape) else Modifier).padding(vertical = 9.dp), Alignment.Center) { Txt(l, 14, if (i == on) Color(0xff3A2903) else Color.White, i == on, lines = 1, tall = 1.35f) }
+            Box(Modifier.weight(1f).semantics { selected = i == on; contentDescription = if (i == labels.lastIndex) "وقت مفتوح" else "$l دقيقة" }.press { pick(i) }.then(if (i == on) Modifier.background(goldLeaf, CircleShape) else Modifier).padding(vertical = 9.dp), Alignment.Center) { Txt(l, 14, if (i == on) Color(0xff3A2903) else Color.White, i == on, lines = 1, tall = 1.35f) }
         }
     }
 }

@@ -324,6 +324,7 @@ fun WardPage(part: Int) {
 private fun Question(q: JSONObject, free: Boolean, pick: (Int) -> Unit) {
     val options = q.getJSONArray("options")
     val told = q.has("correct")
+    var chosen by remember(q) { mutableIntStateOf(-1) }
     val choice = q.optInt("choice", -1)
     Column(fill.background(P.card, RoundedCornerShape(26.dp)).padding(18.dp), Arrangement.spacedBy(10.dp)) {
         Row(fill, Arrangement.SpaceBetween) { Txt("سؤال الورد", 13, P.amber, true); if (!told) Txt("محاولة واحدة", 12, P.muted) }
@@ -331,12 +332,13 @@ private fun Question(q: JSONObject, free: Boolean, pick: (Int) -> Unit) {
         for (i in 0 until options.length()) {
             val right = told && i == q.getInt("correct")
             val wrong = told && i == choice && !right
-            val back by animateColorAsState2(if (right) P.teal else if (wrong) P.cream else P.bg)
-            Row(fill.press(!told && free) { pick(i) }.background(back, RoundedCornerShape(17.dp)).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            val back by animateColorAsState2(if (right) P.teal else if (wrong || !told && i == chosen) P.cream else P.bg)
+            Row(fill.press(!told && free) { chosen = i }.semantics { selected = !told && chosen == i || told && choice == i }.border(1.dp, if (!told && chosen == i) P.gold else Color.Transparent, RoundedCornerShape(17.dp)).background(back, RoundedCornerShape(17.dp)).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Txt(options.getString(i), 15, if (right) Color.White else P.ink, right, Modifier.weight(1f))
-                if (right) Icon(I.Check, null, Modifier.size(19.dp), P.honey) else if (wrong) Icon(I.Close, null, Modifier.size(18.dp), P.amber)
+                if (!told && i == chosen) Icon(I.Check, null, Modifier.size(19.dp), P.amber) else if (right) Icon(I.Check, null, Modifier.size(19.dp), P.honey) else if (wrong) Icon(I.Close, null, Modifier.size(18.dp), P.amber)
             }
         }
+        if (!told) Big("تأكيد الإجابة", I.Check, enabled = free && chosen >= 0) { pick(chosen) }
         AnimatedVisibility(told) {
             Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(6.dp)) {
                 Txt(if (choice == q.optInt("correct")) "أصبت." else "الجواب كما في الكتاب:", 14, P.link, true)
