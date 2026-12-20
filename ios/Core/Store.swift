@@ -1,0 +1,384 @@
+import SwiftUI
+
+@MainActor
+final class Store: ObservableObject {
+    @Published var tab: AppTab = .today
+    @Published var path: [Route] = []
+    @Published var focusVisible = false
+    @Published var importing = false
+    @Published var harvest: Harvest?
+    @Published var notice = ""
+    @Published var gain = 0
+    @Published private(set) var catalog = Catalog.empty
+    @Published private(set) var catalogFailed = false
+    @Published private(set) var account: JSON
+    @Published private(set) var data: JSON = [:]
+    @Published private(set) var day = Day.key()
+    @Published private(set) var totals = ReadingTotals([:], today: Day.key())
+    @Published private(set) var dirty = false
+    @Published private(set) var conflict = false
+    @Published private(set) var syncing = false
+    @Published private(set) var status = ""
+    @Published private(set) var admin = false
+    @Published private(set) var circle: Council?
+    @Published private(set) var circleKnown = false
+    @Published private(set) var circleError = ""
+    @Published private(set) var authBusy = false
+    @Published private(set) var needsLogin = false
+
+    let clock: FocusClock
+    let study: StudyDesk
+    var sitting: Sitting?
+    private let defaults: UserDefaults
+    private var version = 0
+    private var generation = 0
+    private var scheduled: Task<Void, Never>?
+    private var pendingWrite: Task<Void, Never>?
+    private var fading: Task<Void, Never>?
+    private var lastRefresh = Date.distantPast
+    private var syncTurn = UUID()
+    private var councilTurn = UUID()
+    private var gainTurn = UUID()
+    private var loadingBooks = false
+    let isPreview: Bool
+    private let inMemory: Bool
+    let samplePages: [String]
+
+    init(defaults: UserDefaults = .standard, offline: Bool = false, sample: [String]? = nil) {
+        self.defaults = defaults
+        inMemory = sample != nil
+        samplePages = sample ?? []
+        isPreview = offline || sample != nil
+        clock = FocusClock(defaults: defaults, notify: !isPreview, inMemory: inMemory)
+        study = StudyDesk(offline: isPreview)
+        account = isPreview ? [:] : Credentials.read()
+        if !inMemory { load() }
+    }
+
+    var owner: String { account.str("id", "guest") }
+    var token: String { account.str("token") }
+    var name: String { account.str("name").or("قارئ") }
+    var logged: Bool { !token.isEmpty }
+    var ready: Bool { !catalog.books.isEmpty }
+    var goal: Int { data.int("goal", 20).bounded(5...180) }
+    var minutes: Int { minutes(on: day) }
+    var grains: Int { max(0, totals.minutes + data.int("bonus")) }
+    var week: Int { (0..<7).reduce(0) { $0 + minutes(on: Day.shift(day, -$1)) } }
+    var speed: Int { data.int("wsec") >= 180 ? data.int("words") * 60 / data.int("wsec") : 0 }
+
+    func minutes(on date: String) -> Int { data.int("min-" + date).bounded(0...1440) }
+    func pages(on date: String) -> Int { max(0, data.int("pg-" + date)) }
+
+    func show(_ message: String) {
+        guard !message.isEmpty else { return }
+        fading?.cancel()
+        notice = message
+        fading = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { self?.notice = "" }
+        }
+    }
+
+    func report(_ error: Error) { show(problem(error)) }
+
+    func push(_ route: Route) {
+        if path.last != route { path.append(route) }
+    }
+
+    func open(_ book: Book, at spot: Spot? = nil, ward: Ward? = nil, mark: String = "") {
+        guard book.readable else { push(.book(book)); return }
+        if clock.isRunning { clock.pause() }
+        push(.read(ReadingRequest(book: book, spot: spot, ward: ward, mark: mark)))
+    }
+
+    func pop() { if !path.isEmpty { path.removeLast() } }
+
+    func select(_ tab: AppTab) {
+        if tab == .focus { focusVisible = true; return }
+        path.removeAll()
+        self.tab = tab
+    }
+
+    func loadCatalog() async {
+        guard !loadingBooks, !ready else { return }
+        loadingBooks = true
+        defer { loadingBooks = false }
+        do {
+            catalog = try await Task.detached(priority: .userInitiated) { try Catalog.load() }.value
+            catalogFailed = false
+        } catch {
+            catalogFailed = true
+            show("تعذّر فتح فهرس المكتبة المحفوظ على الجهاز.")
+        }
+    }
+
+    private func load() {
+        let cache = defaults.data(forKey: "library-" + owner).flatMap { try? JSON.decode($0) } ?? [:]
+        day = Day.key()
+        data = cache.obj("data")
+        version = max(0, cache.int("version"))
+        dirty = cache.flag("dirty")
+        totals = ReadingTotals(data, today: day)
+        conflict = false
+        syncing = false
+        status = ""
+        needsLogin = false
+        admin = false
+        generation &+= 1
+        syncTurn = UUID()
+        councilTurn = UUID()
+        circle = defaults.data(forKey: "circle-" + owner).flatMap { try? JSON.decode($0) }.flatMap(Council.init)
+        circleKnown = false
+        circleError = ""
+        lastRefresh = .distantPast
+        if !isPreview {
+            clock.restore(owner: owner)
+            study.restore(owner: owner)
+        }
+    }
+
+    func flush() {
+        pendingWrite?.cancel()
+        pendingWrite = nil
+        guard !inMemory else { return }
+        let snapshot: JSON = ["data": data, "version": version, "dirty": dirty]
+        do {
+            defaults.set(try snapshot.encoded(), forKey: "library-" + owner)
+            if !isPreview {
+                WidgetSnapshot.publish(self)
+                Reminders.updateDaily(self)
+            }
+        } catch {
+            show("تعذّر حفظ تغييرات المكتبة على الجهاز.")
+        }
+    }
+
+    func edit(totalsChanged: Bool = false, _ change: (inout JSON) -> Void) {
+        // A separate value avoids exclusivity collisions if a caller reads the current shelf.
+        var copy = data
+        change(&copy)
+        data = copy
+        generation &+= 1
+        dirty = true
+        if totalsChanged { totals = ReadingTotals(data, today: day) }
+        pendingWrite?.cancel()
+        pendingWrite = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(280))
+            if !Task.isCancelled { self?.flush() }
+        }
+        if logged {
+            if !conflict { status = "بانتظار المزامنة" }
+            scheduleSync()
+        }
+    }
+
+    func set(_ key: String, _ value: Any) { edit { $0[key] = value } }
+
+    func refreshDay() {
+        let today = Day.key()
+        if today != day {
+            day = today
+            totals = ReadingTotals(data, today: day)
+            study.newDay()
+            if !isPreview {
+                WidgetSnapshot.publish(self)
+                Reminders.updateDaily(self)
+            }
+        }
+    }
+
+    func refresh(force: Bool = false) async {
+        refreshDay()
+        guard !isPreview, force || Date().timeIntervalSince(lastRefresh) > 60 else { return }
+        lastRefresh = Date()
+        let who = token
+        if logged { scheduleSync() }
+        await loadCouncil()
+        if !who.isEmpty, who == token, let role = try? await Web.call("role", token: who), who == token {
+            admin = role.flag("admin")
+        }
+    }
+
+    private func scheduleSync() {
+        guard !isPreview, logged, !conflict, !needsLogin else { return }
+        scheduled?.cancel()
+        scheduled = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(2500)) } catch { return }
+            guard let self else { return }
+            // Detach the debounce timer before a write starts. A subsequent edit must not cancel a POST.
+            self.scheduled = nil
+            await self.sync()
+        }
+    }
+
+    enum Resolution { case normal, cloud, device }
+
+    func sync(_ decision: Resolution = .normal) async {
+        guard logged, !syncing, !isPreview, !conflict || decision != .normal else { return }
+        let turn = UUID()
+        syncTurn = turn
+        let who = token
+        let before = generation
+        syncing = true
+        status = "جارٍ المزامنة…"
+        defer { if syncTurn == turn { syncing = false } }
+        do {
+            if decision != .normal || !dirty {
+                let remote = try await Web.call("shelf", token: who)
+                guard turn == syncTurn, token == who else { return }
+                guard let shelf = remote["data"] as? JSON, remote.int("version", -1) >= 0 else { throw Fault("network") }
+                guard before == generation else { throw Fault("updated") }
+                if decision == .device {
+                    // A device win must post our shelf against the latest server version.
+                    dirty = true
+                } else {
+                    guard ShelfSnapshot.valid(shelf) else { throw Fault("shelfFormat") }
+                    data = shelf
+                    generation &+= 1
+                    totals = ReadingTotals(data, today: day)
+                    dirty = false
+                }
+                version = remote.int("version")
+            }
+            if dirty {
+                let written = generation
+                let payload: JSON = ["version": version, "data": data]
+                // Once committed to the network the write outlives the presenting view.
+                let result = try await Task { try await Web.call("shelf", payload, token: who) }.value
+                guard turn == syncTurn, token == who else { return }
+                guard result.int("version") == version + 1 else { throw Fault("network") }
+                version = result.int("version")
+                dirty = written != generation
+            }
+            conflict = false
+            needsLogin = false
+            status = dirty ? "بانتظار المزامنة" : "مكتبتك متزامنة"
+            flush()
+            if dirty { scheduleSync() }
+        } catch {
+            guard turn == syncTurn, token == who else { return }
+            let code = (error as? Fault)?.code
+            if code == "conflict" { conflict = true }
+            if code == "session" { needsLogin = true }
+            status = problem(error)
+            if code == "updated" { scheduleSync() }
+        }
+    }
+
+    private func changeAccount(_ session: JSON) throws {
+        try Credentials.save(session)
+        if !isPreview { flush() }
+        scheduled?.cancel()
+        pendingWrite?.cancel()
+        clock.suspend()
+        study.suspend()
+        account = session
+        sitting = nil
+        harvest = nil
+        gain = 0
+        load()
+        path.removeAll()
+        tab = .account
+        WidgetSnapshot.publish(self)
+        Reminders.updateDaily(self)
+    }
+
+    func auth(register: Bool, name: String, identifier: String, password: String) async throws {
+        guard !isPreview else { throw Fault("offline") }
+        guard !authBusy else { return }
+        authBusy = true
+        defer { authBusy = false }
+        var body: JSON = ["identifier": identifier.trimmed.latinDigits, "password": password]
+        if register { body["name"] = name.trimmed }
+        let session = try await Web.call(register ? "register" : "login", body)
+        try changeAccount(session)
+        await sync()
+        await refresh(force: true)
+    }
+
+    func leave(password: String? = nil) async throws {
+        guard logged, !authBusy else { return }
+        authBusy = true
+        defer { authBusy = false }
+        let id = owner
+        let secret = token
+        if let password {
+            _ = try await Web.call("delete", ["password": password], token: secret)
+            guard secret == token else { return }
+            try changeAccount([:])
+            defaults.removeObject(forKey: "library-" + id)
+            defaults.removeObject(forKey: "circle-" + id)
+            FocusClock.clear(owner: id)
+            StudyDesk.clear(owner: id)
+            try LibraryFiles.removeAccount(id)
+        } else {
+            flush()
+            if dirty && !conflict { await sync() }
+            guard secret == token else { return }
+            try changeAccount([:])
+            _ = try? await Web.call("logout", [:], token: secret, timeout: 8)
+        }
+        await refresh(force: true)
+    }
+
+    func loadCouncil() async {
+        guard !isPreview else { circleKnown = true; return }
+        let turn = UUID()
+        councilTurn = turn
+        let who = token
+        do {
+            let result = try await Web.call(who.isEmpty ? "selection" : "majlis", token: who)
+            guard turn == councilTurn, who == token else { return }
+            circle = Council(result)
+            circleKnown = true
+            circleError = ""
+            if circle == nil { defaults.removeObject(forKey: "circle-" + owner) }
+            else if let encoded = try? result.encoded() { defaults.set(encoded, forKey: "circle-" + owner) }
+        } catch {
+            guard turn == councilTurn, who == token else { return }
+            circleError = problem(error)
+            if (error as? Fault)?.code == "session" { needsLogin = true }
+        }
+    }
+
+    func authorized(_ path: String, _ body: JSON? = nil, timeout: TimeInterval = 25) async throws -> JSON {
+        guard logged else { throw Fault("session") }
+        let captured = token
+        let reply = try await Web.call(path, body, token: captured, timeout: timeout)
+        guard captured == token else { throw CancellationError() }
+        return reply
+    }
+
+    func earn(_ n: Int) {
+        guard n > 0 else { return }
+        edit { $0.increment("bonus", by: n) }
+        celebrate(n)
+    }
+
+    func celebrate(_ n: Int) {
+        let turn = UUID()
+        gainTurn = turn
+        gain = n
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1800))
+            if self?.gainTurn == turn { self?.gain = 0 }
+        }
+    }
+
+    func export() throws -> Data {
+        guard !data.isEmpty, ShelfSnapshot.valid(data) else { throw Fault("shelfFormat") }
+        let document: JSON = ["app": "waqti", "at": day, "data": data]
+        let bytes = try document.encoded()
+        guard bytes.count <= ShelfSnapshot.maxBackupSize else { throw Fault("size") }
+        return bytes
+    }
+
+    static func backup(from bytes: Data) throws -> JSON {
+        try ShelfSnapshot.read(bytes)
+    }
+
+    func restore(_ snapshot: JSON) {
+        edit(totalsChanged: true) { $0 = snapshot }
+        flush()
+    }
+}

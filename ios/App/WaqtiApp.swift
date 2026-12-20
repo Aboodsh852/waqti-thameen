@@ -1,0 +1,251 @@
+import SwiftUI
+import UserNotifications
+import UniformTypeIdentifiers
+
+@main
+@MainActor
+struct WaqtiApp: App {
+    @UIApplicationDelegateAdaptor(WaqtiDelegate.self) private var delegate
+    @StateObject private var store = WaqtiApp.makeStore()
+
+    @MainActor private static func makeStore() -> Store {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["WAQTI_OFFLINE_TESTS"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
+            return AppSamples.makeStore(reader: environment["WAQTI_READER_SAMPLE"] == "1")
+        }
+        #endif
+        return Store()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            Root()
+                .environmentObject(store)
+                .environmentObject(store.clock)
+                .environmentObject(store.study)
+                .environmentObject(delegate)
+                .rtl()
+        }
+    }
+}
+
+final class WaqtiDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
+    @Published var destination = ""
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                           withCompletionHandler completionHandler: @escaping () -> Void) {
+        let destination = response.notification.request.content.userInfo["open"] as? String ?? ""
+        DispatchQueue.main.async {
+            self.destination = destination
+            completionHandler()
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                           withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let timer = notification.request.content.userInfo["open"] as? String == "focus"
+        completionHandler(timer ? [.banner] : [.banner, .sound])
+    }
+}
+
+struct Root: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var delegate: WaqtiDelegate
+    @Environment(\.scenePhase) private var phase
+    @State private var opening = true
+    @State private var welcomed = false
+    @State private var importError = ""
+    @State private var importing = false
+    @State private var initialized = false
+
+    private var welcome: Bool {
+        !welcomed && !store.data.flag("hello") && store.totals.minutes == 0 && !store.logged
+    }
+
+    private var theme: ColorScheme? {
+        switch store.data.int("theme", 1) {
+        case 2: return .dark
+        case 1: return .light
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            NavigationStack(path: $store.path) {
+                tabs
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Dock() }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { route in
+                        Destination(route: route)
+                            .navigationBarBackButtonHidden()
+                            .toolbar(.hidden, for: .navigationBar)
+                    }
+            }
+            .accessibilityHidden(opening || welcome || store.harvest != nil)
+            if welcome {
+                Welcome {
+                    withAnimation(.easeOut(duration: 0.3)) { welcomed = true }
+                    deliver()
+                }.transition(.opacity)
+            }
+            if opening && !store.isPreview {
+                Opening { opening = false; deliver() }.transition(.opacity).zIndex(4)
+            }
+            if let harvest = store.harvest, !store.focusVisible {
+                HarvestView(harvest: harvest) { store.harvest = nil }
+                    .transition(.opacity).zIndex(5)
+            }
+            if !store.notice.isEmpty {
+                Text(store.notice).font(.waqti(15, bold: true)).multilineTextAlignment(.center)
+                    .foregroundColor(.white).padding(.vertical, 13).padding(.horizontal, 20)
+                    .background(Ink.deep.opacity(0.96), in: RoundedRectangle(cornerRadius: 22))
+                    .shadow(color: .black.opacity(0.16), radius: 12)
+                    .padding(.horizontal, 24).padding(.bottom, 90)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .onTapGesture { store.notice = "" }.zIndex(6)
+            }
+            if store.gain > 0 {
+                GainView(amount: store.gain).id(store.gain).allowsHitTesting(false).zIndex(7)
+            }
+            if importing {
+                Color.black.opacity(0.25).ignoresSafeArea()
+                Loading("نجهّز كتابك…").frame(maxWidth: 245).background(Ink.canvas, in: Capsule())
+            }
+        }
+        .background(Ink.canvas.ignoresSafeArea())
+        .preferredColorScheme(theme)
+        .fullScreenCover(isPresented: $store.focusVisible) { FocusView().rtl() }
+        .fileImporter(isPresented: $store.importing, allowedContentTypes: [.pdf, .plainText, .utf8PlainText]) { result in
+            if let url = try? result.get() { importBook(url) }
+        }
+        .alert("تعذّر فتح الكتاب", isPresented: Binding(get: { !importError.isEmpty }, set: { if !$0 { importError = "" } })) {
+            Button("حسنًا") { importError = "" }
+        } message: { Text(importError) }
+        .onOpenURL { url in
+            if url.isFileURL {
+                if ["pdf", "txt"].contains(url.pathExtension.lowercased()) { importBook(url) }
+            } else if url.scheme == "waqti", let host = url.host {
+                delegate.destination = host
+            }
+        }
+        .onChange(of: delegate.destination) { _ in deliver() }
+        .onChange(of: phase) { state in
+            if state == .active {
+                if initialized && !store.isPreview {
+                    store.refreshDay()
+                    Reminders.updateDaily(store)
+                    if store.clock.hasSession { store.clock.persist() }
+                    Task { await store.refresh() }
+                }
+            } else if state == .background {
+                store.flush()
+                store.clock.persist()
+                Sensory.shared.play(.quiet)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            store.refreshDay()
+            if !store.isPreview { Reminders.updateDaily(store) }
+            store.clock.persist()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            GlassImages.shared.purge()
+            Task { await Shamela.shared.releaseMemory() }
+        }
+        .task {
+            guard !initialized else { return }
+            initialized = true
+            if store.isPreview { opening = false }
+            await store.loadCatalog()
+            #if DEBUG
+            if store.isPreview && !store.samplePages.isEmpty && store.path.isEmpty {
+                store.open(AppSamples.book)
+            }
+            #endif
+            deliver()
+            guard !store.isPreview else { return }
+            Reminders.updateDaily(store)
+            await store.refresh(force: true)
+        }
+    }
+
+    @ViewBuilder private var tabs: some View {
+        switch store.tab {
+        case .today: TodayView()
+        case .library: LibraryView()
+        case .focus: TodayView()
+        case .ask: AskView()
+        case .account: AccountView()
+        }
+    }
+
+    private func deliver() {
+        guard !opening, !welcome, store.ready, !delegate.destination.isEmpty else { return }
+        switch delegate.destination {
+        case "focus": store.focusVisible = true
+        case "read":
+            store.select(.today)
+            if let book = store.current { store.open(book) } else { store.select(.library) }
+        case "library": store.select(.library)
+        case "ask": store.select(.ask)
+        case "council": store.push(.council)
+        default: break
+        }
+        delegate.destination = ""
+    }
+
+    private func importBook(_ url: URL) {
+        guard !importing else { return }
+        importing = true
+        Task {
+            defer { importing = false }
+            do { try await store.importBook(url) }
+            catch { importError = (error as? Fault)?.localizedDescription ?? Fault("file").localizedDescription }
+        }
+    }
+}
+
+struct Destination: View {
+    let route: Route
+
+    @ViewBuilder var body: some View {
+        switch route {
+        case .book(let b): BookView(book: b)
+        case .read(let request): ReaderView(request: request).id(request)
+        case .notebook(let b): NotebookView(book: b)
+        case .review: ReviewView()
+        case .journey: JourneyView()
+        case .hall(let i): HallView(index: i)
+        case .trail(let i): TrailView(index: i)
+        case .centuries: CenturiesView()
+        case .browse(let label, let cats, let century): BrowseView(title: label, categories: cats, century: century)
+        case .shelf: ShelfView()
+        case .ask(let q): AnswerView(prompt: q).id(q)
+        case .askBook(let b): AskView(only: b, inner: true)
+        case .history: HistoryView()
+        case .savedAnswer(let id): SavedAnswerView(id: id)
+        case .fullText(let text, let cats): FullTextView(term: text, categories: cats)
+        case .author(let name): AuthorView(name: name)
+        case .posts(let b): PostsView(book: b)
+        case .dailyQuiz: DailyQuizView()
+        case .council: CouncilView()
+        case .ward(let id, let part): WardView(id: id, part: part)
+        case .admin: AdminView()
+        case .adminPlan(let book): AdminPlanView(initialBook: book)
+        case .finished(let book): FinishedView(book: book)
+        case .manageCouncil(let id): ManageCouncilView(id: id)
+        case .about: AboutView()
+        case .account: AccountView(back: true)
+        case .reminders: ReminderView()
+        case .downloads: DownloadsView()
+        }
+    }
+}

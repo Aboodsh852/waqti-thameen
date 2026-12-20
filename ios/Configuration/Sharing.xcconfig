@@ -1,0 +1,9 @@
+// Optional for sharing the daily goal and last book with the widget.
+// Keep both values empty until a matching App Group belongs to the signing team.
+// Example values are group.app.waqti.thameen and Configuration/Sharing.entitlements.
+WAQTI_APP_GROUP =
+WAQTI_ENTITLEMENTS =
+CODE_SIGN_ENTITLEMENTS = $(WAQTI_ENTITLEMENTS)
+
+// Both targets use the same registered base identifier when configured later.
+WAQTI_BUNDLE_ID = app.waqti.thameen

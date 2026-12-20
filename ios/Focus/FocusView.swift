@@ -1,0 +1,399 @@
+import SwiftUI
+
+private enum FocusPane: String, Identifiable {
+    case options, sounds, books, manual, paper, page, goal
+    var id: String { rawValue }
+}
+
+struct FocusView: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var clock: FocusClock
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @StateObject private var motion = MotionReader()
+    @State private var snapshot: ClockFace?
+    @State private var pane: FocusPane?
+    @State private var sound: Ambience = .quiet
+    @State private var faceControl = false
+    @State private var lastTouch = Date()
+    @State private var calm = false
+    @State private var angle = 0.0
+    @State private var turning = false
+    @State private var rotation: Task<Void, Never>?
+    @State private var screenOwner = UUID()
+    @State private var visible = false
+    @State private var clockDenied = false
+    @State private var confirmReset = false
+    @State private var customTime = 25
+    @AppStorage("show.focus.activity") private var showActivity = false
+
+    private var state: ClockFace { snapshot ?? clock.face() }
+    private var book: Book? { store.find(clock.record.bookID) }
+
+    var body: some View {
+        GeometryReader { box in
+            let wide = box.size.width > 650 && box.size.width > box.size.height && !typeSize.isAccessibilitySize
+            ZStack {
+                NightSky(glowX: wide ? 0.72 : 0.5, glowY: wide ? 0.5 : 0.34).ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        header.opacity(calm ? 0 : 1)
+                        if wide {
+                            HStack(spacing: 18) {
+                                centerpiece(diameter: min(370, box.size.width * 0.45, max(152, box.size.height - 185)))
+                                controls.opacity(calm ? 0 : 1)
+                            }
+                        } else {
+                            Spacer(minLength: 0)
+                            centerpiece(diameter: min(405, box.size.width * 0.94, max(164, box.size.height * (calm ? 0.53 : 0.42))))
+                            Spacer(minLength: 0)
+                            controls.opacity(calm ? 0 : 1)
+                        }
+                    }
+                    .frame(minHeight: max(0, box.size.height - 26))
+                    .readingWidth(wide ? 1000 : 530)
+                    .padding(.vertical, 12)
+                }
+                if calm {
+                    Color.black.opacity(0.001).ignoresSafeArea().contentShape(Rectangle())
+                        .onTapGesture { wake() }
+                        .accessibilityLabel("إظهار أزرار الساعة")
+                }
+            }
+            .animation(reduce ? nil : .easeInOut(duration: 0.65), value: calm)
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                if !calm { lastTouch = Date() }
+            })
+        }
+        .preferredColorScheme(.dark)
+        .onAppear {
+            visible = true
+            snapshot = clock.face()
+            customTime = max(1, clock.record.target)
+            setActivity()
+        }
+        .onDisappear {
+            visible = false
+            rotation?.cancel()
+            setActivity()
+        }
+        .onChange(of: phase) { _ in setActivity() }
+        .onChange(of: sound) { _ in setActivity() }
+        .onChange(of: clock.record) { _ in
+            snapshot = clock.face()
+            wake()
+            setActivity()
+        }
+        .task(id: clock.record) { await poll() }
+        .task(id: "\(motion.faceDown)-\(faceControl)-\(phase == .active)-\(pane == nil)") {
+            guard faceControl, phase == .active, pane == nil else { return }
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+            guard visible, !turning else { return }
+            if motion.faceDown && !clock.isRunning && clock.face().rest == 0 {
+                start()
+            } else if !motion.faceDown && clock.isRunning {
+                clock.pause()
+                Sensory.shared.tap()
+            }
+        }
+        .sheet(item: $pane, onDismiss: wake) { item in
+            sheet(item).presentationDetents([.medium, .large])
+                .preferredColorScheme(nil)
+        }
+        .confirmationDialog("إلغاء الجلسة؟", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("إلغاء من دون تسجيل", role: .destructive) { clock.reset(); close() }
+            Button("متابعة", role: .cancel) {}
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            RoundButton("arrow.backward", "رجوع", tint: .white, fill: .white.opacity(0.13)) { close() }
+                .accessibilityIdentifier("focus.close")
+            Spacer()
+            Text("ساعة القراءة").font(.titleInk(20)).foregroundColor(.white)
+            Spacer()
+            RoundButton("slider.horizontal.3", "خيارات الجلسة", tint: .white, fill: .white.opacity(0.13)) { pane = .options }
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private func centerpiece(diameter: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            GlassDial(kind: store.glass, progress: state.fraction, sand: displaySand,
+                      flowing: (state.running && !state.finished) || state.rest > 0,
+                      angle: turning || angle != 0 ? angle : nil, lean: reduce ? 0 : motion.lean,
+                      start: clock.record.started)
+                .frame(width: diameter, height: diameter)
+                .contentShape(Circle())
+                .gesture(rotationGesture(diameter))
+                .onTapGesture { if state.canFlip && !turning { flip() } else { wake() } }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(store.glass == 0 ? "ساعة الفيروز" : "الساعة الرملية")
+                .accessibilityValue(state.display)
+                .accessibilityAction { toggle() }
+            Text(state.display).font(.custom("KFGQPCKSAExtra-Extra", size: min(59, diameter * 0.185), relativeTo: .largeTitle))
+                .foregroundColor(Color(rgb: 0xFFFADE)).lineLimit(1).minimumScaleFactor(0.55)
+                .monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                .accessibilityLabel("الوقت \(state.display)")
+            Text(!state.begun && faceControl ? "ضع الهاتف على وجهه لتبدأ" : state.description)
+                .font(.waqti(15)).foregroundColor(Ink.honey).multilineTextAlignment(.center)
+                .padding(.horizontal, 9)
+            if state.rounds > 1 {
+                Text("الجولة \(ar(state.completed + 1)) من \(ar(state.rounds))")
+                    .font(.waqti(13, bold: true)).foregroundColor(.white.opacity(0.8))
+            }
+        }.frame(maxWidth: .infinity)
+    }
+
+    private var displaySand: Double {
+        if turning || angle != 0 { return abs(angle) < 90 ? 1 : 0 }
+        return state.canFlip ? 1 : state.fraction
+    }
+
+    private var controls: some View {
+        VStack(spacing: 15) {
+            if !state.begun {
+                HStack(spacing: 0) {
+                    ForEach([15, 25, 45, 60, 0], id: \.self) { m in
+                        let on = state.target == m
+                        Button {
+                            clock.configure(minutes: m, rounds: clock.record.rounds)
+                            customTime = max(1, m)
+                        } label: {
+                            Text(m == 0 ? "مفتوح" : ar(m))
+                                .font(.waqti(14, bold: on)).lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundColor(on ? Ink.darkGold : .white)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background { if on { Capsule().fill(Ink.leaf) } }
+                        }
+                        .accessibilityLabel(m == 0 ? "وقت مفتوح" : "\(ar(m)) دقيقة")
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(3).background(Ink.deep.opacity(0.45), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.15)))
+            }
+            HStack(spacing: 8) {
+                Button { pane = .books } label: {
+                    HStack(spacing: 12) {
+                        if let book {
+                            Cover(book: book, width: 36)
+                        } else {
+                            Image(systemName: "book.closed").font(.title2).frame(width: 36).foregroundColor(Ink.honey)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(book?.shortTitle ?? "أي كتاب تقرأ؟").font(.titleInk(17)).foregroundColor(.white).lineLimit(2)
+                            Text(book?.author.or("كتابك") ?? "اختره ليُحسب له وقتك")
+                                .font(.waqti(13)).foregroundColor(.white.opacity(0.8)).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(Pressed())
+                if let book, book.readable {
+                    Button("اقرأ") {
+                        clock.finish(in: store, show: false)
+                        close()
+                        store.open(book)
+                    }.font(.waqti(14, bold: true)).foregroundColor(Ink.sea)
+                        .padding(.horizontal, 16).padding(.vertical, 8).background(.white, in: Capsule())
+                } else {
+                    Image(systemName: "chevron.forward").foregroundColor(.white.opacity(0.7)).font(.footnote)
+                }
+            }
+            .padding(12).background(Ink.deep.opacity(0.39), in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.17)))
+            HStack(spacing: 26) {
+                RoundButton(!state.begun ? "calendar.badge.plus" : state.seconds >= 30 ? "checkmark" : "xmark",
+                            !state.begun ? "سجّل وقتًا مضى" : "أنه الجلسة",
+                            tint: .white, fill: .white.opacity(0.13), size: 52) {
+                    if !state.begun { pane = .manual }
+                    else if state.seconds < 30 && state.rest == 0 { confirmReset = true }
+                    else if book?.paper == true && state.seconds >= 30 { clock.pause(); pane = .page }
+                    else { finish() }
+                }
+                Button { toggle() } label: {
+                    Image(systemName: state.canBreak ? "cup.and.saucer" : state.running ? "pause" : "play")
+                        .font(.system(size: 26, weight: .medium)).foregroundColor(Ink.darkGold)
+                        .frame(width: 76, height: 76).background(Ink.leaf, in: Circle())
+                        .shadow(color: .black.opacity(0.28), radius: 13, y: 5)
+                }
+                .accessibilityLabel(state.canBreak ? "استراحة خمس دقائق" : state.running ? "توقّف مؤقّتًا" : state.rest > 0 ? "تجاوز الاستراحة" : "ابدأ")
+                .buttonStyle(Pressed()).disabled(turning)
+                RoundButton(sound.icon, "صوت الجلسة، " + sound.rawValue,
+                            tint: sound == .quiet ? .white : Ink.honey, fill: .white.opacity(0.13), size: 52) { pane = .sounds }
+            }
+            if state.canBreak {
+                Text("احفظ الجولة وخذ استراحة خمس دقائق").font(.waqti(14)).foregroundColor(Ink.honey)
+            }
+        }.padding(.horizontal, 20)
+    }
+
+    private func rotationGesture(_ diameter: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard state.canFlip, !turning, !calm else { return }
+                let r = diameter / 2
+                let a = atan2(value.startLocation.y - r, value.startLocation.x - r)
+                let b = atan2(value.location.y - r, value.location.x - r)
+                let delta = Double(atan2(sin(b - a), cos(b - a))) * 180 / .pi
+                if abs(angle) > 145 && abs(delta) > 140 && angle.sign != delta.sign { return }
+                angle = delta
+            }
+            .onEnded { _ in
+                if abs(angle) >= 85 && state.canFlip { flip() }
+                else if !turning { animate(to: 0, launch: false) }
+            }
+    }
+
+    private func toggle() {
+        guard !turning else { return }
+        wake()
+        if state.canBreak { clock.finish(in: store, takeBreak: true) }
+        else if state.running { clock.pause() }
+        else if state.canFlip || state.rest > 0 { flip() }
+        else { start() }
+    }
+
+    private func flip() {
+        if !turning { animate(to: angle < 0 ? -180 : 180, launch: true) }
+    }
+
+    private func animate(to destination: Double, launch: Bool) {
+        rotation?.cancel()
+        turning = true
+        let from = angle
+        rotation = Task {
+            if !reduce {
+                let duration = max(0.18, abs(destination - from) / 240)
+                let start = ContinuousClock.now
+                while !Task.isCancelled {
+                    let delta = start.duration(to: .now).components
+                    let time = Double(delta.seconds) + Double(delta.attoseconds) / 1e18
+                    let t = min(1, time / duration)
+                    angle = from + (destination - from) * t * t * (3 - 2 * t)
+                    if t >= 1 { break }
+                    do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+                }
+            }
+            guard !Task.isCancelled, visible else { return }
+            if launch { start() }
+            angle = 0
+            turning = false
+        }
+    }
+
+    private func start() {
+        clock.start()
+        Sensory.shared.tap()
+    }
+
+    private func finish() {
+        clock.finish(in: store)
+        close()
+    }
+
+    private func close() {
+        pane = nil
+        store.focusVisible = false
+    }
+
+    private func setActivity() {
+        let active = visible && phase == .active
+        ScreenLease.set(screenOwner, active: active)
+        if active { motion.start() } else { motion.stop() }
+        Sensory.shared.play(active && clock.isRunning ? sound : .quiet)
+    }
+
+    private func wake() {
+        lastTouch = Date()
+        calm = false
+    }
+
+    private func poll() async {
+        while !Task.isCancelled {
+            let value = clock.face()
+            if snapshot != value { snapshot = value }
+            if phase == .active && visible {
+                let shouldHide = value.running && !voiceOver && !value.canBreak && pane == nil &&
+                    Date().timeIntervalSince(lastTouch) > 12
+                if calm != shouldHide { calm = shouldHide }
+            }
+            do { try await Task.sleep(for: .milliseconds(value.running || value.rest > 0 ? 250 : 1000)) } catch { return }
+        }
+    }
+
+    @ViewBuilder private func sheet(_ item: FocusPane) -> some View {
+        switch item {
+        case .options: options
+        case .sounds:
+            Panel("صوت يرافقك") {
+                ForEach(Ambience.allCases) { choice in
+                    RowAction(icon: choice.icon, title: choice.rawValue, detail: sound == choice ? "الصوت المختار" : "") {
+                        sound = choice
+                        pane = nil
+                    }
+                }
+                Hint("يعمل الصوت عند تشغيل الساعة وفتح شاشتها.")
+            }
+        case .books:
+            Panel("أي كتاب تقرأ؟") {
+                RowAction(icon: "hourglass", title: "بلا كتاب محدد") { clock.choose(nil); pane = nil }
+                ForEach((store.books.filter(\.paper) + store.recent + store.books).unique().prefix(32)) { b in
+                    RowAction(icon: b.id == book?.id ? "checkmark.circle.fill" : "book.closed",
+                              title: b.shortTitle, detail: b.author) { clock.choose(b); pane = nil }
+                }
+                ActionButton("أضف كتابًا ورقيًا", "plus", tint: .secondary) { pane = .paper }
+            }
+        case .paper:
+            PaperBookForm { selected in clock.choose(selected); pane = nil }
+        case .page:
+            if let book {
+                PaperProgressForm(book: book, allowSkip: true) { pane = nil; finish() }
+            }
+        case .manual:
+            ManualTime(book: book) { pane = nil; close() }
+        case .goal:
+            GoalForm { pane = nil }
+        }
+    }
+
+    private var options: some View {
+        Panel("خيارات الجلسة") {
+            if !state.begun {
+                NumberSetting(title: "مدة مخصّصة بالدقائق", value: customTime, bounds: 1...180) { n in
+                    customTime = n
+                    clock.configure(minutes: n, rounds: clock.record.rounds)
+                }
+                if state.target != 0 {
+                    Heading("جولات بينها استراحة خمس دقائق")
+                    Choices(["واحدة", "جولتان", "٣ جولات", "٤ جولات"], state.rounds - 1) { n in
+                        clock.configure(minutes: state.target, rounds: n + 1)
+                    }
+                }
+            } else { Hint("يمكنك تغيير المدّة وعدد الجولات قبل بدء جلسة جديدة.") }
+            if motion.available {
+                Toggle("ابدأ بقلب الهاتف على وجهه", isOn: $faceControl)
+                if faceControl { Hint("تعمل هذه الخاصية في شاشة الساعة وتتوقف الجلسة مؤقتًا عند رفع الهاتف.") }
+            }
+            RowAction(icon: "bell", title: "تنبيه عند انتهاء الوقت", detail: "السماح بتذكيرك إذا غادرت التطبيق") {
+                Task {
+                    clockDenied = !(await Reminders.authorize())
+                    if !clockDenied { clock.persist(); pane = nil }
+                }
+            }
+            if clockDenied { Hint("الإشعارات مغلقة في إعدادات الجهاز.") }
+            if #available(iOS 16.2, *) {
+                Toggle("اعرض المؤقّت على شاشة القفل", isOn: $showActivity)
+                    .onChange(of: showActivity) { _ in clock.persist() }
+                if showActivity && !LiveSession.available {
+                    Hint("الأنشطة المباشرة غير متاحة على هذا الجهاز أو مغلقة في الإعدادات.")
+                }
+            }
+            RowAction(icon: "target", title: "وِردي اليومي", detail: "\(ar(store.goal)) دقيقة") { pane = .goal }
+            RowAction(icon: "chart.bar", title: "رحلتي") { close(); store.push(.journey) }
+        }
+    }
+}
