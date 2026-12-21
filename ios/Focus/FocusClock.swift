@@ -57,7 +57,7 @@ struct ClockFace: Equatable {
         if finished { return seconds == target * 60 ? "اكتمل وقت القراءة" : "وقت إضافي بعد \(ar(target)) دقيقة" }
         if running { return target == 0 ? "وقت مفتوح" : "المتبقّي من \(ar(target)) دقيقة" }
         if begun { return completed > 0 && seconds == 0 ? "جولة جديدة حين تشاء" : "توقّف مؤقّت" }
-        return "أدر الساعة أو اضغط على زرّ البدء"
+        return "اقلب الساعة بإصبعك أو المسها لتبدأ"
     }
 }
 

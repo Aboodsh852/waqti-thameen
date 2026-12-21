@@ -13,6 +13,18 @@ struct AskView: View {
     var only: Book? = nil
     var inner = false
     @State private var suggested: [Book] = []
+    @State private var matches: [RecallHit] = []
+    private struct Lookup: Equatable {
+        let owner: String
+        let prompt: StudyPrompt
+        let ready: Bool
+        let entries: [UUID]
+        let marks: [ReadingQuote]
+    }
+    private var lookup: Lookup {
+        Lookup(owner: store.owner, prompt: question, ready: store.ready,
+               entries: desk.entries.map { $0.id }, marks: store.quotes)
+    }
 
     private var halls: [DirectoryGroup] { store.catalog.directory.halls }
     private var categories: [Int] { halls[safe: draft.scope - 1]?.numbers ?? [] }
@@ -36,11 +48,12 @@ struct AskView: View {
             if let only { BookRow(book: only, note: "البحث محصور في هذا الكتاب") }
             QueryAllowance()
             QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
-            if draft.text.trimmed.count > 1, desk.cached(question) != nil {
+            if draft.text.trimmed.count > 1, !matches.contains(where: { $0.exact }), desk.cached(question) != nil {
                 Label("ستفتح إجابتك المحفوظة دون خصم سؤال.", systemImage: "checkmark.circle.fill")
                     .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
             }
             filters
+            if !matches.isEmpty { RecallResults(items: matches) }
             if draft.text.trimmed.count > 1, only == nil {
                 ActionButton("ابحث في النصوص دون استخدام سؤال", "magnifyingglass", tint: .secondary) {
                     store.push(.fullText(draft.text.trimmed, categories))
@@ -50,14 +63,14 @@ struct AskView: View {
                     ForEach(suggested) { book in BookRow(book: book) }
                 }
             }
-            if !recent.isEmpty {
+            if draft.text.trimmed.isEmpty && !recent.isEmpty {
                 Heading("من أسئلتك", more: "كل الأسئلة") { store.push(.history) }
                 ForEach(recent) { entry in AskedRow(entry: entry) }
             }
             if draft.text.trimmed.isEmpty { prompts }
         }
         .task { await desk.count() }
-        .task(id: "\(draft.text)|\(draft.scope)|\(store.ready)") { await suggest() }
+        .task(id: lookup) { await suggest() }
     }
 
     private var filters: some View {
@@ -108,15 +121,78 @@ struct AskView: View {
 
     private func suggest() async {
         suggested = []
-        guard only == nil, draft.text.trimmed.count > 1, store.ready else { return }
-        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        matches = []
+        let term = question
+        guard term.text.count > 1 else { return }
+        do { try await Task.sleep(for: .milliseconds(165)) } catch { return }
         let catalog = store.catalog
-        let term = draft.text
-        let cats = categories
-        let results = await Task.detached(priority: .userInitiated) {
-            catalog.find(term, categories: cats, limit: 5)
-        }.value
-        if !Task.isCancelled { suggested = results }
+        let ready = store.ready
+        let profile = store.owner
+        let history = desk.entries
+        let marks = store.quotes
+        let search = Task.detached(priority: .userInitiated) { () -> ([RecallHit], [Book]) in
+            let local = ReadingRecall.find(term, history: history, marks: marks)
+            guard term.only == nil, ready, !Task.isCancelled else { return (local, []) }
+            return (local, catalog.find(term.text, categories: term.categories, limit: 5))
+        }
+        let results = await withTaskCancellationHandler(operation: { await search.value }, onCancel: { search.cancel() })
+        if !Task.isCancelled && store.owner == profile && term == question {
+            matches = results.0
+            suggested = results.1
+        }
+    }
+}
+
+private struct RecallResults: View {
+    @EnvironmentObject private var store: Store
+    let items: [RecallHit]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "bookmark.fill").foregroundColor(Ink.honey)
+                Text("من قراءاتك").font(.titleInk(18)).foregroundColor(.white)
+                Spacer()
+                Text("على جهازك  ·  بلا خصم").font(.waqti(12, bold: true)).foregroundColor(.white)
+            }
+            .padding(.horizontal, 15).padding(.vertical, 12)
+            .background(NightSky(horizon: 0.84, glowX: 0.36, style: store.sky).clipped())
+            ForEach(items) { hit in
+                if items.first?.id != hit.id { Divider().padding(.horizontal, 14) }
+                Button { open(hit) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 7) {
+                            Text(hit.exact ? "الجواب نفسه محفوظ" : hit.mark == nil ? "جواب محفوظ" : "من تظليلاتك")
+                                .font(.waqti(13, bold: true)).foregroundColor(Ink.teal)
+                            if let mark = hit.mark {
+                                Text(mark.place).font(.waqti(12)).foregroundColor(Ink.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").font(.caption).foregroundColor(Ink.brass)
+                        }
+                        Text(hit.title).font(.titleInk(17)).foregroundColor(Ink.text).lineLimit(2)
+                        if !hit.excerpt.isEmpty {
+                            Text(hit.excerpt).font(.waqti(15)).foregroundColor(Ink.muted).lineLimit(2)
+                        }
+                    }
+                    .multilineTextAlignment(.leading).padding(.horizontal, 14).padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }.buttonStyle(Pressed()).accessibilityIdentifier(hit.exact ? "recall.exact" : "recall.related")
+            }
+        }
+        .background(Ink.card).clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Ink.faint))
+    }
+
+    private func open(_ hit: RecallHit) {
+        if let id = hit.entry { store.push(.savedAnswer(id)); return }
+        guard let mark = hit.mark, let book = store.find(mark.book) else {
+            store.notice = "لم يعد الكتاب متاحًا على الجهاز"
+            return
+        }
+        if book.readable {
+            let place = Spot(page: mark.page, paragraph: mark.paragraph, offset: max(0, mark.start))
+            store.open(book, at: place, mark: mark.text)
+        } else { store.push(.book(book)) }
     }
 }
 

@@ -134,9 +134,18 @@ struct StudyResponse: View {
             Hint(response.spent ? "انتهت حصة الصياغة اليوم. هذه مواضع من المكتبة تتصل بسؤالك." :
                     "تعذّرت الصياغة الذكية. وجدنا هذه المواضع في المكتبة الشاملة.")
         }
-        if response.pages > 0 {
-            Text("شمل البحث \(ar(response.pages)) صفحة من \(ar(response.books)) كتاب")
-                .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
+        if response.pages > 0 && !response.points.isEmpty {
+            let count = Set(response.points.flatMap { $0.sources }).count
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.seal").font(.title2).foregroundColor(Ink.teal)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(count == 1 ? "شاهد من النص" : count == 2 ? "شاهدان من النص" : count < 11 ? "\(ar(count)) شواهد من النصوص" : "\(ar(count)) شاهدًا")
+                        .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
+                    Text("شمل البحث \(ar(response.pages)) صفحة من \(ar(response.books)) كتاب")
+                        .font(.waqti(13)).foregroundColor(Ink.muted)
+                }
+                Spacer()
+            }.tile(Ink.mist, radius: 18, padding: 12)
         }
         if !response.lead.isEmpty {
             Text(response.lead).font(.manuscript(23)).foregroundColor(Ink.text).lineSpacing(7).textSelection(.enabled)

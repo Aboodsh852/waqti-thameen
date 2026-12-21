@@ -52,7 +52,7 @@ struct TodayView: View {
         VStack(spacing: -26) {
             TodayHero { editGoal = true }
                 .padding(.bottom, 44)
-                .background { NightSky(horizon: 0.76, glowX: 0.25, glowY: 0.48).ignoresSafeArea(edges: .top) }
+                .background { NightSky(horizon: 0.76, glowX: 0.25, glowY: 0.48, style: store.sky).ignoresSafeArea(edges: .top) }
             HStack(spacing: 6) {
                 Button { store.select(.ask) } label: {
                     Text("اسأل الكتب، أو ابحث عن كتاب")
@@ -157,6 +157,7 @@ struct TodayView: View {
 }
 
 private struct TodayHero: View {
+    @EnvironmentObject private var clock: FocusClock
     @EnvironmentObject private var store: Store
     @Environment(\.displayScale) private var scale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -165,7 +166,7 @@ private struct TodayHero: View {
     private var remaining: Int { max(0, store.goal - store.minutes) }
     private var headline: String {
         if remaining == 0 { return "اكتمل وِردك" }
-        if store.minutes == 0 { return "وِردك " + minutesName(remaining) }
+        if store.minutes == 0 { return minutesName(remaining) }
         if remaining == 1 { return "بقيت دقيقة" }
         if remaining == 2 { return "بقيت دقيقتان" }
         return (remaining <= 10 ? "بقيت " : "بقي ") + minutesName(remaining)
@@ -174,38 +175,64 @@ private struct TodayHero: View {
     var body: some View {
         let stacked = typeSize.isAccessibilitySize || size < 305
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 1))
-        layout {
-            VStack(alignment: .leading, spacing: 8) {
-                Wordmark().frame(width: 96).padding(.bottom, 10)
-                Button(action: editGoal) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("وِرد اليوم").font(.waqti(14)).foregroundColor(Ink.honey)
-                        Text(headline).font(.titleInk(size < 370 ? 24 : 29)).foregroundColor(.white)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(store.minutes == 0 ? "المس الساعة لتبدأ" : "قرأت \(ar(store.minutes)) من \(ar(store.goal)) دقيقة")
-                            .font(.waqti(14)).foregroundColor(.white.opacity(0.84))
-                    }.multilineTextAlignment(.leading)
-                }.buttonStyle(Pressed()).accessibilityHint("تغيير هدف القراءة")
-                if store.totals.streak > 0 {
-                    Button { store.push(.journey) } label: {
-                        Label(streakLabel(store.totals.streak), systemImage: "flame")
-                            .font(.waqti(13, bold: true)).foregroundColor(Ink.honey)
-                    }.buttonStyle(Pressed())
+        let orbit = store.todayOrbit
+        VStack(spacing: 9) {
+            HStack {
+                Wordmark().frame(width: 86)
+                Spacer()
+                Button { store.push(.journey) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: store.totals.streak > 0 ? "flame.fill" : "chart.line.uptrend.xyaxis")
+                            .foregroundColor(Ink.honey)
+                        Text(store.totals.streak > 0 ? streakLabel(store.totals.streak) : "رحلتي")
+                            .lineLimit(1).minimumScaleFactor(0.72)
+                        Image(systemName: "chevron.forward").font(.caption)
+                    }
+                    .font(.waqti(13, bold: true)).foregroundColor(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Ink.deep.opacity(0.45), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.2)))
+                }.buttonStyle(Pressed()).accessibilityLabel("رحلتي، " + streakLabel(store.totals.streak))
+            }.padding(.horizontal, 20)
+            layout {
+                VStack(alignment: .leading, spacing: 10) {
+                    Button(action: editGoal) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("وِرد اليوم", systemImage: "square.and.pencil").font(.waqti(15, bold: true)).foregroundColor(Ink.honey)
+                            Text(headline).font(.titleInk(size < 370 ? 24 : 29)).foregroundColor(.white)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(store.minutes == 0 ? "أضئ نجمتك الأولى" : "قرأت \(ar(store.minutes)) من \(minutesName(store.goal))")
+                                .font(.waqti(13)).foregroundColor(.white.opacity(0.88))
+                        }.multilineTextAlignment(.leading)
+                    }.buttonStyle(Pressed()).accessibilityHint("تغيير هدف القراءة")
+                    Button {
+                        if !clock.hasSession { clock.configure(minutes: orbit.session, rounds: 1) }
+                        store.focusVisible = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                            Text(clock.hasSession ? "تابع الجلسة" : remaining == 0 ? "زد ٥ دقائق" : "جلسة \(ar(orbit.session)) د")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.waqti(14, bold: true)).foregroundColor(Ink.darkGold)
+                        .padding(.horizontal, size < 365 ? 12 : 16).padding(.vertical, 8)
+                        .frame(minHeight: 46).background(Capsule().fill(Ink.leaf))
+                    }.buttonStyle(Pressed()).accessibilityIdentifier("today.session")
                 }
+                .frame(maxWidth: .infinity, alignment: stacked ? .center : .leading)
+                .padding(.leading, stacked ? 0 : 20)
+                let diameter = min(266, max(140, size * (size < 370 ? 0.46 : 0.51)))
+                Button { store.focusVisible = true } label: {
+                    GlassDial(kind: store.glass, progress: orbit.fraction, sand: orbit.fraction,
+                              flowing: store.minutes < store.goal, compact: true, daily: orbit.fraction)
+                        .frame(width: diameter, height: diameter)
+                        .padding(.trailing, stacked ? 0 : 8)
+                }
+                .buttonStyle(Pressed()).accessibilityLabel("ساعة القراءة")
+                    .accessibilityValue("قرأت \(ar(store.minutes)) من \(ar(store.goal)) دقيقة")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 20)
-            let diameter = min(300, max(144, size * 0.53))
-            Button { store.focusVisible = true } label: {
-                GlassDial(kind: store.glass, progress: store.dailyFraction, sand: store.dailyFraction,
-                          flowing: store.minutes < store.goal, compact: true)
-                    .frame(width: diameter, height: diameter)
-                    .padding(.trailing, stacked ? 0 : 8)
-            }
-            .buttonStyle(Pressed()).accessibilityLabel("ساعة القراءة")
-                .accessibilityValue("قرأت \(ar(store.minutes)) من \(ar(store.goal)) دقيقة")
         }
-        .frame(minHeight: 249)
+        .frame(minHeight: 228)
         .padding(.vertical, 8)
         .background {
             GeometryReader { box in
@@ -300,67 +327,107 @@ private struct ContinueReading: View {
 
 struct ReadingWeek: View {
     @EnvironmentObject private var store: Store
+    @State private var selection = 0
+    var inJourney = false
+
+    private func day(_ offset: Int) -> String { Day.shift(store.day, -offset) }
+    private func label(_ i: Int, format: String) -> String {
+        i == 0 ? "اليوم" : Day.label(day(i), format: format)
+    }
+
     var body: some View {
-        VStack(spacing: 15) {
-            Heading("أسبوعك", more: durationText(store.week)) { store.push(.journey) }
-            HStack(spacing: 1) {
-                ForEach((0..<7).reversed(), id: \.self) { index in
-                    let day = Day.shift(store.day, -index)
-                    let minutes = store.minutes(on: day)
-                    VStack(spacing: 6) {
-                        MiniGlass(fraction: min(1, Double(minutes) / Double(store.goal)), today: index == 0)
-                            .frame(width: 24, height: 40)
-                        Text(Day.label(day, format: "EEE")).font(.waqti(11, bold: index == 0))
-                            .lineLimit(1).minimumScaleFactor(0.65).foregroundColor(index == 0 ? Ink.teal : Ink.muted)
+        let values = (0..<7).map { store.minutes(on: day($0)) }
+        let pages = store.pages(on: day(selection))
+        let goal = store.goal
+        VStack(spacing: 9) {
+            Button { store.push(.journey) } label: {
+                HStack {
+                    Text("نجوم أسبوعك").font(.titleInk(21)).foregroundColor(.white)
+                    Spacer()
+                    Text(durationText(store.week)).font(.waqti(14, bold: true)).foregroundColor(Ink.honey)
+                    if !inJourney { Image(systemName: "chevron.forward").foregroundColor(Ink.honey) }
+                }.padding(.horizontal, 3)
+            }.buttonStyle(Pressed()).disabled(inJourney)
+            ZStack(alignment: .top) {
+                StarLine(values: values, goal: goal, selection: selection)
+                    .frame(height: 56).accessibilityHidden(true).allowsHitTesting(false)
+                HStack(spacing: 0) {
+                    ForEach((0..<7).reversed(), id: \.self) { i in
+                        Button { selection = i } label: {
+                            VStack(spacing: 1) {
+                                Color.clear.frame(height: 58)
+                                Text(label(i, format: "EEE")).font(.waqti(11, bold: selection == i))
+                                    .lineLimit(1).minimumScaleFactor(0.65)
+                                    .foregroundColor(selection == i ? Ink.honey : .white)
+                            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                        }.buttonStyle(Pressed())
+                        .accessibilityLabel(label(i, format: "EEEE") + "، " + minutesName(values[i]))
+                        .accessibilityAddTraits(selection == i ? .isSelected : [])
                     }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(Day.label(day, format: "EEEE"))، \(minutesName(minutes))")
                 }
             }
-        }.onTapGesture { store.push(.journey) }
+            HStack {
+                Text(label(selection, format: "EEEE d") + "  ·  " + (values[selection] == 0 ? "لا قراءة مسجّلة" : minutesName(values[selection])))
+                    .foregroundColor(.white)
+                Spacer()
+                if pages > 0 {
+                    Text("\(ar(pages)) ص").foregroundColor(Ink.honey)
+                } else if values[selection] >= goal {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(Ink.honey)
+                }
+            }
+            .font(.waqti(14, bold: true)).padding(.horizontal, 11).padding(.vertical, 9)
+            .background(Ink.deep.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .padding(14)
+        .background(NightSky(horizon: 0.83, glowX: 0.64, style: store.sky))
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .onChange(of: store.day) { _ in selection = 0 }
     }
 }
 
-private struct MiniGlass: View {
-    let fraction: Double
-    let today: Bool
+private struct StarLine: View {
+    let values: [Int]
+    let goal: Int
+    let selection: Int
+    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        Canvas { ctx, size in
-            let w = size.width
-            let h = size.height
-            let x = w * 0.5
-            let ink = fraction > 0 || today ? Ink.teal : Ink.muted.opacity(0.45)
-            var path = Path()
-            path.move(to: CGPoint(x: 2, y: 2))
-            path.addCurve(to: CGPoint(x: w - 2, y: h - 2),
-                          control1: CGPoint(x: 2, y: h * 0.6), control2: CGPoint(x: w - 2, y: h * 0.4))
-            path.addLine(to: CGPoint(x: 2, y: h - 2))
-            path.addCurve(to: CGPoint(x: w - 2, y: 2),
-                          control1: CGPoint(x: 2, y: h * 0.4), control2: CGPoint(x: w - 2, y: h * 0.6))
-            path.closeSubpath()
-            ctx.fill(path, with: .color(Ink.mist), style: FillStyle(eoFill: true))
-            ctx.drawLayer { layer in
-                layer.clip(to: path, style: FillStyle(eoFill: true))
-                let y = h * 0.42 * CGFloat(1 - fraction)
-                let top = CGRect(x: 0, y: h * 0.5 - y, width: w, height: y)
-                if fraction > 0 && fraction < 1 { layer.fill(Path(top), with: .color(Ink.honey)) }
-                let amount = h * CGFloat(fraction) * 0.40
-                var pile = Path()
-                pile.move(to: CGPoint(x: 0, y: h))
-                pile.addLine(to: CGPoint(x: x, y: h - amount - 2))
-                pile.addLine(to: CGPoint(x: w, y: h))
-                pile.closeSubpath()
-                layer.fill(pile, with: .color(Ink.gold))
+        let rtl = direction == .rightToLeft
+        return Canvas { ctx, size in
+            guard values.count == 7, goal > 0 else { return }
+            let cell = size.width / 7
+            func point(_ i: Int) -> CGPoint {
+                let q = min(1, CGFloat(values[i]) / CGFloat(goal))
+                let x = (CGFloat(rtl ? i : 6 - i) + 0.5) * cell
+                return CGPoint(x: x, y: size.height * (0.76 - 0.49 * q))
             }
-            ctx.stroke(path, with: .color(ink), lineWidth: 1.25)
-            for y in [CGFloat(1.4), h - 1.4] {
-                var bar = Path()
-                bar.move(to: CGPoint(x: 0, y: y))
-                bar.addLine(to: CGPoint(x: w, y: y))
-                ctx.stroke(bar, with: .color(ink), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            func dot(_ p: CGPoint, _ r: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
             }
-        }
+            var line = Path()
+            line.move(to: point(0))
+            for i in 1...6 {
+                let a = point(i - 1)
+                let b = point(i)
+                let mid = (a.x + b.x) / 2
+                line.addCurve(to: b, control1: CGPoint(x: mid, y: a.y), control2: CGPoint(x: mid, y: b.y))
+            }
+            ctx.stroke(line, with: .color(Ink.honey.opacity(0.68)), lineWidth: 1.25)
+            for i in 0...6 {
+                let p = point(i)
+                let r: CGFloat = values[i] >= goal ? 8 : 5
+                ctx.fill(dot(p, r * 1.15), with: .color(Ink.deep))
+                if values[i] > 0 {
+                    let tint: Color = values[i] >= goal ? Ink.honey : .white
+                    let g = Gradient(colors: [tint.opacity(0.68), .clear])
+                    ctx.fill(dot(p, 2.5 * r), with: .radialGradient(g, center: p, startRadius: 0, endRadius: r * 2.5))
+                    ctx.fill(skyStar(p, r), with: .color(tint))
+                } else {
+                    ctx.stroke(dot(p, r * 0.65), with: .color(.white.opacity(0.76)), lineWidth: 1)
+                }
+                if i == selection { ctx.stroke(dot(p, 12), with: .color(Ink.honey), lineWidth: 1) }
+            }
+        }.environment(\.layoutDirection, .leftToRight)
     }
 }

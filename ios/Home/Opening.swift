@@ -45,7 +45,7 @@ struct Opening: View {
             let width = min(220, size.width * 0.55, size.height * 0.29)
             let top = mid + diameter * 0.55 + min(24, size.height * 0.023)
             ZStack {
-                NightSky()
+                NightSky(style: store.sky)
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduce)) { tick in
                     let t = tick.date.timeIntervalSince(start).bounded(0...length)
                     let long = full && !reduce
@@ -143,7 +143,7 @@ struct Welcome: View {
         GeometryReader { geo in
             let diameter = max(132, min(320, geo.size.width * 0.85, geo.size.height * 0.39))
             ZStack {
-                NightSky(glowY: 0.37).ignoresSafeArea()
+                NightSky(glowY: 0.37, style: store.sky).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 20) {
                         Wordmark().frame(height: min(88, geo.size.height * 0.096))

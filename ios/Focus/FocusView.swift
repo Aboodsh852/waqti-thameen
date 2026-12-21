@@ -16,7 +16,7 @@ private extension View {
 }
 
 private enum FocusPane: String, Identifiable {
-    case options, sounds, books, manual, paper, page, goal
+    case options, sounds, books, manual, paper, page, goal, sky, duration
     var id: String { rawValue }
 }
 
@@ -42,12 +42,31 @@ struct FocusView: View {
     @State private var clockDenied = false
     @State private var confirmReset = false
     @State private var customTime = 25
+    @State private var timeEntry = ""
+    @State private var previousStars: Int?
+    @State private var flare: Double = 1
     @State private var headerHeight: CGFloat = 44
     @State private var captionHeight: CGFloat = 119
     @State private var controlsHeight: CGFloat = 222
     @AppStorage("show.focus.activity") private var showActivity = false
 
     private var state: ClockFace { snapshot ?? clock.face() }
+    private var orbit: ReadingOrbit {
+        ReadingOrbit(target: store.goal, saved: store.minutes, seconds: state.rest == 0 && state.begun ? state.seconds : 0)
+    }
+
+    private func chooseTime(_ n: Int, rounds: Int) {
+        guard !state.begun, !turning else { return }
+        clock.configure(minutes: n, rounds: rounds)
+        customTime = n > 0 ? n : orbit.session
+    }
+
+    private func editTime() {
+        guard !state.begun, !turning else { return }
+        timeEntry = ar(customTime)
+        pane = .duration
+    }
+
     private var book: Book? { store.find(clock.record.bookID) }
 
     var body: some View {
@@ -55,7 +74,7 @@ struct FocusView: View {
             let layout = ClockLayout(size: box.size, accessible: typeSize.isAccessibilitySize, calm: calm,
                                      header: headerHeight, caption: captionHeight, controls: controlsHeight)
             ZStack {
-                NightSky(glowX: layout.wide ? 0.72 : 0.5, glowY: layout.wide ? 0.5 : 0.34).ignoresSafeArea()
+                NightSky(horizon: 0.67, glowX: layout.wide ? 0.72 : 0.5, glowY: layout.wide ? 0.5 : 0.34, style: store.sky).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: layout.gap) {
                         if !calm { header.measureClockHeight($headerHeight) }
@@ -89,7 +108,7 @@ struct FocusView: View {
         .onAppear {
             visible = true
             snapshot = clock.face()
-            customTime = max(1, clock.record.target)
+            customTime = clock.record.target > 0 ? clock.record.target : orbit.session
             setActivity()
         }
         .onDisappear {
@@ -105,6 +124,7 @@ struct FocusView: View {
             setActivity()
         }
         .task(id: clock.record) { await poll() }
+        .task(id: orbit.stars) { await lightStar() }
         .task(id: "\(motion.faceDown)-\(faceControl)-\(phase == .active)-\(pane == nil)") {
             guard faceControl, phase == .active, pane == nil else { return }
             do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
@@ -132,8 +152,11 @@ struct FocusView: View {
                 .keyboardShortcut(.escape, modifiers: [])
                 .accessibilityIdentifier("focus.close")
             Spacer()
-            Text("ساعة القراءة").font(.titleInk(20)).foregroundColor(.white)
+            Text("ساعة القراءة").font(.titleInk(19)).foregroundColor(.white)
+                .lineLimit(2).minimumScaleFactor(0.8)
             Spacer()
+            RoundButton("paintpalette", "سماء القراءة", tint: .white, fill: .white.opacity(0.13)) { pane = .sky }
+                .accessibilityIdentifier("focus.sky")
             RoundButton("slider.horizontal.3", "خيارات الجلسة", tint: .white, fill: .white.opacity(0.13)) { pane = .options }
         }
         .padding(.horizontal, 18)
@@ -145,21 +168,22 @@ struct FocusView: View {
             GlassDial(kind: store.glass, progress: state.fraction, sand: displaySand,
                       flowing: (state.running && !state.finished) || state.rest > 0,
                       angle: turning || angle != 0 ? angle : nil, lean: reduce ? 0 : motion.lean,
-                      start: clock.record.started)
+                      start: clock.record.started, daily: orbit.fraction, flare: flare)
                 .frame(width: diameter, height: diameter)
                 .contentShape(Circle())
                 .gesture(rotationGesture(diameter))
                 .onTapGesture { if state.canFlip && !turning { flip() } else { wake() } }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(GlassFinish.all[store.glass].name)
-                .accessibilityValue(state.display)
+                .accessibilityValue(state.display + "، " + ar(orbit.stars) + " من أربع نجمات")
                 .accessibilityAction { toggle() }
             VStack(spacing: layout.compact ? 1 : 4) {
                 Text(state.display).font(.custom("KFGQPCKSAExtra-Extra", size: layout.numeralSize, relativeTo: .largeTitle))
                     .foregroundColor(Color(rgb: 0xFFFADE)).lineLimit(1).minimumScaleFactor(0.55)
                     .monospacedDigit().environment(\.layoutDirection, .leftToRight)
                     .accessibilityLabel("الوقت \(state.display)")
-                Text(!state.begun && faceControl ? "ضع الهاتف على وجهه لتبدأ" : state.description)
+                    .onTapGesture { editTime() }
+                Text(!state.begun && faceControl ? "ضع الهاتف على وجهه لتبدأ" : calm ? orbit.dayLabel : state.description)
                     .font(.waqti(15)).foregroundColor(Ink.honey).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 9)
@@ -176,30 +200,38 @@ struct FocusView: View {
         return state.canFlip ? 1 : state.fraction
     }
 
+    private var presets: some View {
+        HStack(spacing: 0) {
+            ForEach([15, 25, 45, 60, 0], id: \.self) { m in
+                let on = state.target == m
+                Button { chooseTime(m, rounds: clock.record.rounds) } label: {
+                    Text(m == 0 ? "مفتوح" : ar(m))
+                        .font(.waqti(14, bold: on)).lineLimit(1).minimumScaleFactor(0.65)
+                        .foregroundColor(on ? Ink.darkGold : .white)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background { if on { Capsule().fill(Ink.leaf) } }
+                }
+                .accessibilityLabel(m == 0 ? "وقت مفتوح" : "\(ar(m)) دقيقة")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3).background(Ink.deep.opacity(0.45), in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.15)))
+    }
+
     private func controls(compact: Bool) -> some View {
         let primary: CGFloat = compact ? 64 : 76
         let secondary: CGFloat = compact ? 46 : 52
         return VStack(spacing: compact ? 9 : 15) {
             if !state.begun {
-                HStack(spacing: 0) {
-                    ForEach([15, 25, 45, 60, 0], id: \.self) { m in
-                        let on = state.target == m
-                        Button {
-                            clock.configure(minutes: m, rounds: clock.record.rounds)
-                            customTime = max(1, m)
-                        } label: {
-                            Text(m == 0 ? "مفتوح" : ar(m))
-                                .font(.waqti(14, bold: on)).lineLimit(1).minimumScaleFactor(0.7)
-                                .foregroundColor(on ? Ink.darkGold : .white)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background { if on { Capsule().fill(Ink.leaf) } }
-                        }
-                        .accessibilityLabel(m == 0 ? "وقت مفتوح" : "\(ar(m)) دقيقة")
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
+                HStack(spacing: 7) {
+                    presets
+                    RoundButton("timer", "تحديد مدة الجلسة", tint: .white, fill: .white.opacity(0.13), size: 44) { editTime() }
+                        .accessibilityIdentifier("focus.duration")
                 }
-                .padding(3).background(Ink.deep.opacity(0.45), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.15)))
+            }
+            OrbitStrip(orbit: orbit, before: !state.begun, selected: state.target == orbit.session && state.rounds == 1) {
+                chooseTime(orbit.session, rounds: 1)
             }
             HStack(spacing: 8) {
                 Button { pane = .books } label: {
@@ -339,12 +371,25 @@ struct FocusView: View {
         calm = false
     }
 
+    private func lightStar() async {
+        let current = orbit.stars
+        let gained = current > (previousStars ?? current)
+        previousStars = current
+        flare = 1
+        guard gained, !reduce, state.running, phase == .active else { return }
+        for step in 0...28 {
+            guard !Task.isCancelled, phase == .active else { return }
+            flare = Double(step) / 28
+            do { try await Task.sleep(for: .milliseconds(38)) } catch { return }
+        }
+    }
+
     private func poll() async {
         while !Task.isCancelled {
             let value = clock.face()
             if snapshot != value { snapshot = value }
             if phase == .active && visible {
-                let shouldHide = value.running && !voiceOver && !value.canBreak && pane == nil &&
+                let shouldHide = value.running && !voiceOver && !value.finished && pane == nil &&
                     Date().timeIntervalSince(lastTouch) > 12
                 if calm != shouldHide { calm = shouldHide }
             }
@@ -355,6 +400,37 @@ struct FocusView: View {
     @ViewBuilder private func sheet(_ item: FocusPane) -> some View {
         switch item {
         case .options: options
+        case .sky:
+            Panel("سماء القراءة") {
+                SkyCollection(compact: true)
+                ActionButton("العودة للساعة", "hourglass") { pane = nil }
+            }
+        case .duration:
+            Panel("مدة الجلسة") {
+                Hint("اختر من دقيقة إلى ١٨٠ دقيقة. يمكنك تغييرها قبل البدء.")
+                HStack {
+                    RoundButton("minus", "أنقص دقيقة") {
+                        timeEntry = ar(((timeEntry.number ?? 1).bounded(1...181) - 1).bounded(1...180))
+                    }
+                    TextField("عدد الدقائق", text: $timeEntry).keyboardType(.numberPad).field()
+                        .onChange(of: timeEntry) { raw in
+                            let text = String(raw.filter { $0.wholeNumberValue != nil }.prefix(3))
+                            if text != raw { timeEntry = text }
+                        }
+                    RoundButton("plus", "أضف دقيقة") {
+                        timeEntry = ar((timeEntry.number ?? 0).bounded(0...179) + 1)
+                    }
+                }
+                ActionButton("ضبط المدة", "timer") {
+                    guard let n = timeEntry.number, (1...180).contains(n) else { return }
+                    chooseTime(n, rounds: clock.record.rounds)
+                    pane = nil
+                }.disabled(!(1...180).contains(timeEntry.number ?? 0))
+                ActionButton(orbit.shortLabel, "target", tint: .secondary) {
+                    chooseTime(orbit.session, rounds: 1)
+                    pane = nil
+                }
+            }
         case .sounds:
             Panel("صوت يرافقك") {
                 ForEach(Ambience.allCases) { choice in

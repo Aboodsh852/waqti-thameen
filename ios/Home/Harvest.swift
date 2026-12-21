@@ -8,6 +8,12 @@ struct HarvestView: View {
     @State private var share: ShareItem?
     @State private var start = Date()
     @State private var finished = false
+    private var skyWon: ReadingSky? { ReadingSky.newSky(total: store.totals.minutes, earned: harvest.earned) }
+    private var glassWon: GlassFinish? {
+        guard store.unlocked > 0, harvest.earned > 0 else { return nil }
+        let item = GlassFinish.all[store.unlocked]
+        return item.threshold > store.grains - harvest.earned ? item : nil
+    }
 
     var body: some View {
         GeometryReader { area in
@@ -19,7 +25,7 @@ struct HarvestView: View {
                         let p = t * t * (3 - 2 * t)
                         VStack(spacing: 10) {
                             GlassDial(kind: store.glass, progress: store.dailyFraction * p,
-                                      sand: store.dailyFraction * p, flowing: t < 1)
+                                      sand: store.dailyFraction * p, flowing: t < 1, daily: store.dailyFraction * p, flare: p)
                                 .frame(width: size, height: size)
                             Text(harvest.goalHit ? "اكتمل وِردك اليوم" : "جلسة مباركة")
                                 .font(.titleInk(32)).foregroundColor(.white)
@@ -29,7 +35,17 @@ struct HarvestView: View {
                             Facts(facts(p), tint: .white).padding(.vertical, 10)
                         }
                     }
-                    if store.unlocked + 1 < GlassFinish.all.count {
+                    if let sky = skyWon {
+                        RewardAction(title: "فتحت سماء «\(sky.name)»", applied: store.sky == sky.id) {
+                            store.set("readingSky", sky.id)
+                        }
+                    }
+                    if let item = glassWon {
+                        RewardAction(title: "فتحت «\(item.name)»", applied: store.glass == item.id) {
+                            store.set("glass", item.id)
+                        }
+                    }
+                    if store.unlocked + 1 < GlassFinish.all.count || ReadingSky.unlocked(store.totals.minutes) < 3 {
                         NextGlass(dark: true).tile(Ink.deep.opacity(0.5))
                     }
                     ActionButton("تمّ", "checkmark", tint: .gilded, action: close)
@@ -46,7 +62,7 @@ struct HarvestView: View {
                 .readingWidth(510).frame(minHeight: area.size.height)
             }
         }
-        .background(NightSky().ignoresSafeArea())
+        .background(NightSky(horizon: 0.67, style: skyWon?.id ?? store.sky).ignoresSafeArea())
         .accessibilityAction(.escape) { close() }
         .sheet(item: $share) { ActivitySheet(item: $0) }
         .task {
@@ -62,6 +78,24 @@ struct HarvestView: View {
         if harvest.words > 0 { values.append((value(harvest.words), "كلمة")) }
         values.append(("+" + value(harvest.earned), "حبّة"))
         return values
+    }
+}
+
+private struct RewardAction: View {
+    let title: String
+    let applied: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: applied ? "checkmark.circle.fill" : "sparkles").foregroundColor(Ink.honey)
+                Text(title).font(.titleInk(18)).foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(applied ? "مُفعّلة" : "استخدمها").font(.waqti(14, bold: true)).foregroundColor(Ink.honey)
+            }
+            .tile(Ink.deep.opacity(0.65), radius: 22, padding: 14)
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Ink.honey.opacity(0.42)))
+        }.buttonStyle(Pressed()).disabled(applied)
     }
 }
 

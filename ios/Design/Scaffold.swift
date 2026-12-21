@@ -38,7 +38,8 @@ struct SkyHeader<Actions: View>: View {
         .readingWidth()
         .background {
             ZStack {
-                Ink.heading
+                NightSky(horizon: 0.84, glowX: 0.26, style: store.sky).clipped()
+                Ink.deep.opacity(0.23)
                 GeometryReader { geo in
                     CompassRose(progress: 0.36, reveal: 1, compact: true)
                         .frame(width: 300, height: 300)

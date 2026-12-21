@@ -80,24 +80,28 @@ struct SessionPanel: View {
     @EnvironmentObject private var store: Store
     @ObservedObject var reader: ReaderModel
     var body: some View {
+        let orbit = ReadingOrbit(target: store.goal, saved: store.minutes, seconds: reader.elapsed % 60)
         Panel("جلستك الآن") {
-            HStack {
-                GlassDial(kind: store.glass, progress: store.dailyFraction, sand: store.dailyFraction, flowing: true, compact: true)
-                    .frame(width: 120, height: 120).background(Ink.heading, in: Circle())
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(clockText(reader.elapsed)).font(.titleInk(32)).foregroundColor(Ink.teal)
-                        .environment(\.layoutDirection, .leftToRight)
-                    Text(reader.book.shortTitle).font(.waqti(15, bold: true)).lineLimit(3)
-                }
+            VStack(spacing: 9) {
+                GlassDial(kind: store.glass, progress: orbit.fraction, sand: orbit.fraction,
+                          flowing: false, daily: orbit.fraction)
+                    .frame(width: 178, height: 178).accessibilityHidden(true)
+                Text(clockText(reader.elapsed)).font(.titleInk(35)).foregroundColor(.white)
+                    .environment(\.layoutDirection, .leftToRight)
+                Text(reader.book.shortTitle).font(.waqti(15, bold: true)).foregroundColor(.white)
+                    .multilineTextAlignment(.center).lineLimit(2)
+                OrbitStrip(orbit: orbit, before: false, selected: false) {}
+                NextGlass(dark: true)
             }
+            .padding(15).frame(maxWidth: .infinity)
+            .background(NightSky(horizon: 0.72, style: store.sky))
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             Facts([(ar(store.sitting?.seen.count ?? 0), "صفحات"), (ar(store.sitting?.words ?? 0), "كلمة"),
                    (ar(store.minutes), "دقيقة اليوم")]).tile()
-            Meter(fraction: store.dailyFraction)
-            Text("قرأت \(ar(store.minutes)) من \(minutesName(store.goal))").font(.waqti(14)).foregroundColor(Ink.muted)
             if let target = store.target(reader.book) {
                 Hint("هدف خطتك اليوم بلوغ الصفحة \(ar(target + 1)) من \(ar(reader.count)).", icon: "calendar")
             }
-            Hint("يُحسب وقت القراءة والتطبيق مفتوح. يتوقّف العدّ بعد ثلاث دقائق من السكون.")
+            Hint("يتوقّف العدّ عند فتح القوائم أو مغادرة الكتاب وبعد ثلاث دقائق من السكون.")
             ActionButton("تابع القراءة", "book") { reader.panel = nil; reader.chrome = false }
         }
     }

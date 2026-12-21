@@ -72,6 +72,8 @@ struct JourneyView: View {
             Facts([(durationText(totals.minutes), "قرأت"), (ar(totals.streak), "يومًا متتابعًا"),
                    (ar(totals.pages), "صفحة"), (ar(store.finished), "ختمة")]).tile(Ink.parchment)
             GlassCabinet()
+            SkyCollection()
+            ReadingWeek(inJourney: true)
             details
             ReadingCalendar()
             fields
@@ -205,7 +207,18 @@ struct NextGlass: View {
     var dark = false
 
     var body: some View {
-        if let next = GlassFinish.all[safe: store.unlocked + 1] {
+        let total = store.totals.minutes
+        let index = ReadingSky.unlocked(total)
+        let nextGlass = GlassFinish.all[safe: store.unlocked + 1]
+        if dark, let sky = ReadingSky.all[safe: index + 1],
+           sky.minutes - total <= (nextGlass.map { $0.threshold - store.grains } ?? Int.max) {
+            let start = ReadingSky.all[index].minutes
+            VStack(alignment: .leading, spacing: 9) {
+                Text("بقي \(minutesName(sky.minutes - total)) لفتح «\(sky.name)»")
+                    .font(.waqti(14)).foregroundColor(.white)
+                Meter(fraction: Double(total - start) / Double(sky.minutes - start), color: Color(rgb: 0x88E5CF))
+            }
+        } else if let next = nextGlass {
             let previous = GlassFinish.all[store.unlocked].threshold
             VStack(alignment: .leading, spacing: 9) {
                 Meter(fraction: Double(store.grains - previous) / Double(next.threshold - previous))
