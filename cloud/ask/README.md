@@ -24,7 +24,9 @@ Public requests can reuse answers for 120 days. The key distinguishes numbers, c
 
 Set POLISH=1 alongside GEMINI_KEY to enable scheduled improvements for up to two popular answers per run. They are disabled by default. The normal path uses up to six short sources for a general question, with extra room for comparisons and different legal schools. Only explicit deep searches get the largest context. Slow responses do not trigger speculative duplicate model calls.
 
-Run `node cloud/ask/measure.mjs` for a deterministic local comparison using mock retrieval and model replies. Optionally pass a different worker directory as the first argument. The script checks two sourced points per case and counts calls and prompt characters. This measures input volume, not billing or real model quality.
+Run `node cloud/ask/measure.mjs` for a deterministic local comparison using mock retrieval and model replies. Optionally pass a different worker directory as the first argument. The script checks two sourced points per case and counts calls and prompt characters. The second fixture runs with `node cloud/ask/measure-varied.mjs` and checks questions, explanations, summaries and a quiz on separate passages. Both scripts measure input volume. Neither measures billing or real model quality.
+
+In 2.5 the worker limits explanations to a window around the selection, preserves significant numbers and negations, reduces repeated sentences and checks each quotation against the actual supplied evidence. The response header `X-Waqti-Version` identifies the release. The answer schema version remains 11 so valid cached responses can be reused. A request with personal text bypasses the shared answer cache.
 
 ## Run and deploy
 Live since 2026-12-16 at https://waqti-thameen-ask.abdallahshaqoor8.workers.dev/v1/ask . Opening that address shows `strong`: `false` until the shared key is set, then the Google models that answer to it.

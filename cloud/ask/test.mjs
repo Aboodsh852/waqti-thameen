@@ -1,11 +1,24 @@
 // node --test cloud/ask/test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { core, fold, gist, locate, merge, passages, tidy } from './text.mjs';
+import { compactSource, core, fold, gist, locate, merge, passages, tidy } from './text.mjs';
 import { readAnswer, readCite, readMended, readPlan, readVerdicts, readWeights } from './think.mjs';
-import { answer, handle, polish, school } from './worker.mjs';
+import { answer, handle, pageWindow, polish, school } from './worker.mjs';
 import { kindOf } from './shamela.mjs';
 
+test('release headers identify deployment without invalidating existing answers', async () => {
+  const r = await handle(new Request('https://x/v1/ask'), {}, { waitUntil() {} });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('X-Waqti-Version'), '2.5.0');
+  assert.equal((await r.json()).version, 11);
+});
+test('a near-identical passage can support more than one point', () => {
+  const quote = 'كان الإمام يكتب في الصباح ويعلم تلاميذه في المساء';
+  assert.equal(merge([
+    { text: 'كان يصنّف الكتب صباحًا', cites: [{ b: 1, quote }] },
+    { text: 'درّس طلّابه مساءً', cites: [{ b: 2, quote: quote + '.' }] }
+  ]).length, 2);
+});
 const page = text => ({ text });
 test('a quotation is found whatever its vowels, and comes back in the page\'s own words', () => {
   const p = page('قال: يَنْبَغِي لِلْإِنْسَانِ أَنْ يَعْرِفَ شَرَفَ زَمَانِهِ (١)، وَقَدْرَ وَقْتِهِ.');
@@ -257,4 +270,79 @@ test('a comparison drops the irrelevant point without comparing the same evidenc
   assert.equal(a.lead,'');
   assert.equal(a.points.length, 1);
   assert.match(a.points[0].text, /^يوافق:/);
+});
+
+test('preserve numbers, negation and exceptions when recovering a quotation', () => {
+  const p = page('لا يجوز تبديل العدد المكتوب في هذه الصفحة، وقد حفظ الطالب ٢٧ بيتًا في ذلك اليوم قبل الغروب.');
+  assert.equal(locate(p, 'يجوز تبديل العدد المكتوب في هذه الصفحة'), null);
+  assert.equal(locate(p, 'وقد حفظ الطالب ٣٧ بيتا في ذلك اليوم قبل الغروب'), null);
+  assert.equal(locate(p, 'وقد حفظ الطالب بيتا في ذلك اليوم قبل الغروب'), null);
+  assert.match(locate(p, 'وقد حفظ الطالب 27 بيتا في ذلك اليوم').text, /٢٧/);
+  assert.equal(locate(page('قرأ الطلاب إلا ثلاثة منهم أول الكتاب في الفجر'), 'قرأ الطلاب ثلاثة منهم أول الكتاب في الفجر'), null);
+  assert.ok(locate(page('حفظ القارئ كلام المؤلف (١) ثم أعاده لأصحابه'), 'حفظ القارئ كلام المؤلف ثم أعاده لأصحابه'));
+});
+
+test('merge keeps opposite claims, different quantities and independent legal schools', () => {
+  const point = (text, cat, quote = 'هذا القول يذكره أهل العلم في هذه المسألة بعينها.') => ({text, cites:[{b:cat,cat,quote}]});
+  assert.equal(merge([point('يصح العمل بهذا القول عندهم',1),point('لا يصح العمل بهذا القول عندهم',2)]).length,2);
+  assert.equal(merge([point('يستمر العمل مدة ٣ أيام.',1),point('يستمر العمل مدة ٤ أيام.',2)]).length,2);
+  assert.equal(merge([point('رأي العلماء في المسألة معروف',14),point('رأي العلماء في المسألة معروف',16)]).length,2);
+});
+
+test('windows are contiguous original text, unique within a voice and retain each aisle', () => {
+  const intro = 'قال أهل العلم إن أول ما ينبغي لطالب العلم أن يحفظ وقته من الضياع وأن يصون لسانه عن السوء. ';
+  const text = intro + 'تعلّم الطالب القراءة في المدرسة وكتب ملاحظاته عن كل باب واستخرج من تلك الملاحظات الفوائد الكثيرة. '.repeat(7);
+  const source = (b,aisle) => ({b,p:1,aisle,author:'الكاتب',text});
+  const rows = passages([source(1,1),source(2,1),source(3,2)], 'حفظ الوقت', ['يحفظ وقته'], {size:190});
+  assert.deepEqual(rows.map(x=>x.src.aisle), [1,2]);
+  for (const w of rows) assert.equal(w.src.text.slice(w.at,w.at+w.text.length), w.text);
+  assert.ok(rows.every(x=>x.text.includes('يحفظ وقته')));
+});
+
+test('repeat compression preserves nearby changed repetitions and final condition', () => {
+  const a = 'طلب المعلم من كل طالب أن يقرأ خمس صفحات من الكتاب في الصباح ثم يلخص ما فهمه في ثلاث جمل يوميًا. ';
+  const change = a.replace('خمس','ست');
+  const end = 'إلا يوم الجمعة.';
+  const text = compactSource(a.repeat(4) + change + end);
+  assert.match(text,/تكرّر حرفيًا ×4/);
+  assert.ok(text.includes(change.trim()) && text.endsWith(end));
+  assert.equal(compactSource(a+change).includes('تكرّر'),false);
+});
+
+test('selected words stay in the focused window even at the end of a long page', () => {
+  const before = 'بداية الجملة التي تسبق النص من الكتاب. '.repeat(150);
+  const pick='ذهب القارئ بصحبة أخيه إلى المكتبة فاختار ثلاثة كتب';
+  const full=before+pick+' ثم رجع.';
+  const w=pageWindow(page(full),pick,false,true);
+  assert.ok(w.includes(pick) && w.endsWith('ثم رجع.') && w.length <= 940);
+  assert.equal(pageWindow(page(full),pick,true,true),full);
+});
+
+test('repeated claims are checked once, a wrong citation number is never reassigned', async () => {
+  const claim = '# حفظ وقته.\n> 1 | فلا يضيع منه لحظة في غير قربة\n';
+  const {env,asked,sheets}=pretend(claim + claim + '# بادر السلف بالأوقات.\n> 1 | جماعة من السلف يبادرون اللحظات ويحفظون الأوقات');
+  const a=(await post(env,{q:'كيف يحفظ الإنسان وقته؟'})).events.at(-1);
+  assert.equal(a.points.length,2);
+  assert.equal(asked.length,3);
+  assert.equal(sheets.at(-1).split('حفظ وقته.').length-1,1);
+  const bad=pretend('# حفظ وقته.\n> 7 | فلا يضيع منه لحظة في غير قربة');
+  const wrong=(await post(bad.env,{mode:'explain',text:TEXT})).events.at(-1);
+  assert.ok(wrong.none);
+  assert.equal(bad.asked.length,1);
+});
+
+test('a quote outside the text shown to the writer cannot be invented or streamed', async () => {
+  const {env,asked}=pretend('# بادر السلف بالأوقات.\n> 1 | جماعة من السلف يبادرون اللحظات ويحفظون الأوقات\n');
+  const pick='كلما أقبل على الكتاب وجد متعة جديدة في القراءة';
+  const response=await post(env,{mode:'explain',text:pick+' ثم جلس يقرأ الكتاب من أوله إلى آخره.'.repeat(80)+TEXT,pick});
+  assert.equal(response.events.some(e=>e.t==='quote'),false);
+  assert.ok(response.events.at(-1).none);
+  assert.equal(asked.length,1);
+});
+
+test('invalid and repeated quiz options are removed before spending a checking call',async()=>{
+  const {env,asked}=pretend('# ماذا يعرف الإنسان؟\n+ شرف زمانه\n- شَرَفُ زَمَانِهِ!\n- نسب أهله\n- صنعة قومه\n> 1 | ينبغي للإنسان أن يعرف شرف زمانه');
+  const a=(await post(env,{mode:'quiz',text:TEXT})).events.at(-1);
+  assert.equal(asked.length,1);
+  assert.ok(a.none);
 });

@@ -44,7 +44,7 @@ test('the public selection returns a build marker without authentication', async
     DB: { prepare: () => ({ bind: () => ({ first: () => null, all: () => ({results: []}) }) }) }
   }, {})
   assert.equal(r.status, 200)
-  assert.equal(r.headers.get('X-Waqti-Version'), '2.3.0')
+  assert.equal(r.headers.get('X-Waqti-Version'), '2.5.0')
 })
 test('identifier normalization',()=>{
   assert.equal(identity(' +٩٦٢ ٧٩-١٢٣٤٥٦٧ '),'+962791234567')
