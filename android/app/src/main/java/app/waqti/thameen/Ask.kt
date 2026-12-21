@@ -131,7 +131,7 @@ object Asker {
         val job = currentCoroutineContext()[Job]?.invokeOnCompletion { runCatching { c.disconnect() } }
         try {
             c.connectTimeout = 12000; c.readTimeout = 80000; c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.5"); c.setRequestProperty("x-device", s.device)
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.6"); c.setRequestProperty("x-device", s.device)
             val wire = if (!q.has("_book")) q else JSONObject(q.toString()).apply { remove("_book"); remove("_page") }
             val bytes = wire.toString().toByteArray()
             c.setFixedLengthStreamingMode(bytes.size); c.outputStream.use { it.write(bytes) }
@@ -159,7 +159,7 @@ object Asker {
             val c = URL("https://mcp.shamela.ws").openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 12000; c.readTimeout = 25000; c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.5")
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.6")
                 c.outputStream.use { it.write(obj("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to obj("name" to name, "arguments" to args)).toString().toByteArray()) }
                 var t = c.inputStream.bufferedReader().use { it.readText() }
                 if (t.startsWith("event:") || t.contains("\ndata:") || t.startsWith("data:")) t = t.lines().last { it.startsWith("data:") }.drop(5)

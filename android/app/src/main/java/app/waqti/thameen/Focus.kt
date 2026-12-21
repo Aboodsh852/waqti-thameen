@@ -60,18 +60,24 @@ class Focus(private val ctx: Context, owner: String = "guest") {
     private fun span() = if (tick >= 0) (SystemClock.elapsedRealtime() - tick).coerceAtLeast(0)
         else (System.currentTimeMillis() - from).coerceAtLeast(0)
     val breakEnd get() = rest
-    fun elapsed() = ((held + if (running) span() else 0) / 1000).coerceAtMost(21600).toInt()
-    fun resting(): Int {
-        if (rest == 0L) return 0
-        val remaining = if (breakTick >= 0) breakTick - SystemClock.elapsedRealtime() else rest - System.currentTimeMillis()
-        return ((remaining + 999) / 1000).coerceIn(0, 300).toInt()
+    fun elapsedMillis(): Long = (held + if (running) span() else 0L).coerceIn(0L,21_600_000L)
+    fun elapsed() = (elapsedMillis()/1000L).toInt()
+    fun breakMillis(): Long {
+        if (rest == 0L) return 0L
+        return (if (breakTick >= 0) breakTick - SystemClock.elapsedRealtime() else rest - System.currentTimeMillis()).coerceIn(0,300000)
+    }
+    fun resting() = ((breakMillis()+999L)/1000L).toInt()
+    fun sandLevel() = sandPosition(elapsedMillis(),target,breakMillis())
+    fun untilNextSecond(): Long {
+        val remaining = breakMillis()
+        return if(remaining > 0) (remaining-1L)%1000L+1L else 1000L-elapsedMillis()%1000L
     }
     private fun keep() = p.edit().putString("process",process).putLong("breakTick", breakTick).putInt("boot",boot).putLong("tick",tick).putBoolean("run", running).putBoolean("begun", begun).putLong("from", from).putLong("held", held).putInt("target", target).putString("book", book).putInt("rounds", rounds).putInt("done", done).putLong("rest", rest).apply()
     fun aim(m: Int) { if (begun) return; target = m.coerceIn(0, 180); if (target == 0) rounds = 1; keep() }
     fun read(b: Book?) { book = b?.id.orEmpty(); keep() }
     fun plan(n: Int) { if (begun) return; rounds = if (target == 0) 1 else n.coerceIn(1, 4); done = 0; keep() }
     fun start() { if (running) return; rest = 0; breakTick = -1; tick = SystemClock.elapsedRealtime(); from = System.currentTimeMillis(); running = true; begun = true; keep(); Bell.focus(ctx, this) }
-    fun pause() { if (!running) return; held += span(); running = false; keep(); Bell.quiet(ctx) }
+    fun pause() { if (!running) return; held = elapsedMillis(); running = false; keep(); Bell.quiet(ctx) }
     fun reset() { running = false; begun = false; held = 0; done = 0; rest = 0; breakTick = -1; tick = -1; keep(); Bell.quiet(ctx) }
     /** أنهى جولة: تُحفظ دقائقها وتبدأ استراحة خمس دقائق. */
     fun breathe() { running = false; held = 0; done++; breakTick = SystemClock.elapsedRealtime() + 300_000; rest = System.currentTimeMillis() + 300_000; keep(); Bell.quiet(ctx) }
@@ -88,7 +94,7 @@ fun FocusScreen(f: Focus) {
     var now by remember { mutableIntStateOf(f.elapsed()) }
     var rest by remember { mutableIntStateOf(f.resting()) }
     LaunchedEffect(f.running, f.breakEnd, f.begun) {
-        do { now = f.elapsed(); rest = f.resting(); if (!f.running && rest == 0) break; delay(250) } while (true)
+        do { now = f.elapsed(); rest = f.resting(); if (!f.running && rest == 0) break; delay(f.untilNextSecond().coerceIn(1L,1000L)) } while (true)
     }
     var sound by remember { mutableIntStateOf(0) }
     var faceDown by remember { mutableStateOf(false) }
@@ -105,7 +111,15 @@ fun FocusScreen(f: Focus) {
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
                 val flat = abs(e.values[2]) > 8.5f
-                lean += ((if (flat) 0f else atan2(e.values[0], abs(e.values[1]).coerceAtLeast(1f))) - lean) * .09f
+                val x = e.values[0]
+                val y = e.values[1]
+                val target = when (view.display?.rotation) {
+                    android.view.Surface.ROTATION_90 -> atan2(-y, abs(x).coerceAtLeast(1f))
+                    android.view.Surface.ROTATION_180 -> atan2(-x, abs(y).coerceAtLeast(1f))
+                    android.view.Surface.ROTATION_270 -> atan2(y, abs(x).coerceAtLeast(1f))
+                    else -> atan2(x, abs(y).coerceAtLeast(1f))
+                }
+                lean += ((if (flat) 0f else target.coerceIn(-.19f,.19f)) - lean) * .14f
                 down = e.values[2] < -8.2f
             }
             override fun onAccuracyChanged(a: Sensor?, b: Int) {}
@@ -121,7 +135,6 @@ fun FocusScreen(f: Focus) {
     }
 
     val goal = f.target * 60
-    val part = if (rest > 0) 1 - rest/300f else if (goal == 0) (now % 3600) / 3600f else (now.toFloat() / goal).coerceAtMost(1f)
     val hit = goal > 0 && now >= goal
     var wasHit by remember { mutableStateOf(hit) }
     LaunchedEffect(hit) {
@@ -163,7 +176,8 @@ fun FocusScreen(f: Focus) {
             flare.animateTo(1f, tween(1150))
         } else flare.snapTo(1f)
     }
-    val flowing = (f.running && !hit) || rest > 0
+    val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+    val flowing = motion && ((f.running && !hit) || rest > 0) && panel != "studio"
     val t by seconds(flowing)
     val g = myGlass()
     val resting = rest == 0 && (!f.begun || !f.running && now == 0 && f.done > 0)
@@ -208,9 +222,16 @@ fun FocusScreen(f: Focus) {
         val ideal = minOf(dialWidth, available.coerceAtLeast(if (wide) 110.dp else 140.dp), if (calm) 520.dp else 428.dp)
         val diameter by animateDpAsState(ideal, tween(360, easing=FastOutSlowInEasing), label="glass-size")
         val scroll = rememberScrollState()
-        val arc by animateFloatAsState(part, tween(if (part == 0f) 0 else 400), label="dial")
+        // Read the clock in the draw phase. The text sleeps until its next boundary.
+        val drawn = rememberUpdatedState(if (flowing) -1f else f.sandLevel())
+        val level: () -> Float = {
+            if (drawn.value >= 0f) drawn.value else {
+                t // subscribe only the layer to frame pulses
+                f.sandLevel()
+            }
+        }
         val dial: @Composable () -> Unit = {
-            Canvas(Modifier.size(diameter).orbitDial(style, { arc }, { orbit.fraction }, { flare.value })
+            Canvas(Modifier.size(diameter).orbitDial(style, level, { orbit.fraction }, { flare.value })
                 .semantics { contentDescription = when {
                     rest > 0 -> "ساعة الاستراحة"
                     resting -> "اقلب الساعة لبدء القراءة"
@@ -222,8 +243,8 @@ fun FocusScreen(f: Focus) {
                 var last = 0f
                 fun angle(o: Offset) = Math.toDegrees(atan2((o.y - size.height / 2).toDouble(), (o.x - size.width / 2).toDouble())).toFloat()
                 detectDragGestures(onDragStart = { last = angle(it) }, onDragEnd = {
-                    if (resting && abs(turn.value) > 70) flip() else scope.launch { turn.animateTo(0f, spring(dampingRatio = .45f, stiffness = 110f)) }
-                }) { c, _ ->
+                    if (resting && abs(turn.value) > 70) flip() else scope.launch { turn.animateTo(0f, spring(dampingRatio = .62f, stiffness = 110f)) }
+                }, onDragCancel = { scope.launch { turn.animateTo(0f, tween(240)) } }) { c, _ ->
                     c.consume()
                     var d = angle(c.position) - last
                     if (d > 180) d -= 360 else if (d < -180) d += 360
@@ -235,7 +256,7 @@ fun FocusScreen(f: Focus) {
                 val a = turn.value
                 inset(0f, size.height * .115f) {
                     if (resting) turning(g, a, 1.1f, size.width)
-                    else rotate(a) { hourglass(g, part, t, flowing, lean - Math.toRadians(a.toDouble()).toFloat(), if (abs(a) < 2) 1.1f else -1f, fall) }
+                    else rotate(a) { hourglass(g, level(), t, flowing, lean - Math.toRadians(a.toDouble()).toFloat(), if (abs(a) < 2) 1.1f else -1f, fall) }
                 }
             }
             Column(Modifier.onSizeChanged { captionHeight = with(density) { it.height.toDp() } }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -304,6 +325,7 @@ fun FocusScreen(f: Focus) {
             if (!calm) Row(Modifier.widthIn(max=850.dp).fillMaxWidth().heightIn(min=54.dp).onSizeChanged { headHeight = with(density) { it.height.toDp() } }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                 Round(I.ArrowForward, "رجوع", Color.White, faint, 44) { n.back() }
                 Head(if (f.rounds > 1 && f.begun) "الجولة " + ar((f.done + 1).coerceAtMost(f.rounds)) + " من " + ar(f.rounds) else "ساعة القراءة", 18, Color.White, Modifier.weight(1f), lines=2)
+                Round(I.HourglassTop, "الساعات والرمل", Color.White, faint, 44) { panel = "studio" }
                 Round(I.Palette, "سماء القراءة", Color.White, faint, 44) { panel = "sky" }
                 Round(I.Filter, "خيارات الجلسة", Color.White, faint, 44) { panel = "more" }
             }
@@ -322,6 +344,7 @@ fun FocusScreen(f: Focus) {
         }
     }
     when (panel) {
+        "studio" -> ClockStudio { panel = "" }
         "sky" -> Sheet("سماء القراءة", { panel = "" }) { SkyCollection(true); Big("العودة للساعة") { panel = "" } }
         "duration" -> Sheet("مدة الجلسة", { panel = "" }) {
             var chosen by remember { mutableStateOf(ar(f.target.takeIf { it > 0 } ?: orbit.session)) }
@@ -489,7 +512,8 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
     val g = myGlass()
     val m = h.grains // the minutes actually credited by the reader, including partial minutes
     val skyWon = newSky(s.allMinutes, m)
-    val glassWon = unlocked(s.grains).takeIf { it > unlocked((s.grains - m).coerceAtLeast(0)) }
+    val glassWon = newCases(s.grains, m)
+    val sandWon = newSands(s.allMinutes, m)
     val style = skyWon ?: s.sky
     val orbit = DailyOrbit(s.goal, s.minutes, 0)
     val quiet = Color.White.copy(.83f)
@@ -513,8 +537,11 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
             if (skyWon != null) RewardButton("فتحت سماء «" + skyRewards[skyWon].name + "»", s.sky == skyWon) {
                 s.set("readingSky", skyWon)
             }
-            if (glassWon != null) RewardButton("فتحت «" + glasses[glassWon].name + "»", g == glasses[glassWon]) {
-                s.set("glass", glassWon)
+            glassWon.forEach { model ->
+                RewardButton("فتحت «" + model.name + "»", g.kind == model.kind) { s.set("glass", model.kind) }
+            }
+            sandWon.forEach { material ->
+                RewardButton("فتحت «" + material.name + "»", g.sand == material.id) { s.set("readingSand", material.id) }
             }
             val next = nextReward(s.allMinutes, s.grains)
             if (next != null) Column(fill.background(P.night.copy(.52f), round).padding(16.dp), Arrangement.spacedBy(8.dp)) {

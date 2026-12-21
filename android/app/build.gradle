@@ -9,8 +9,8 @@ android {
         applicationId 'app.waqti.thameen'
         minSdk 26
         targetSdk 36
-        versionCode 25
-        versionName '2.5.0'
+        versionCode 26
+        versionName '2.6.0'
     }
     buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
     androidResources { localeFilters += ['ar', 'en'] }

@@ -61,6 +61,8 @@ class ClockWalkTest {
             s = ViewModelProvider(c.activity)[Library::class.java]
             // Each simulated configuration has the same guest shelf. Seed it explicitly.
             s.set("readingSky",0)
+            s.set("glass",5)
+            s.set("readingSand",0)
             for (i in 1L..6L) s.set("min-" + s.day.minusDays(i), 0)
             s.set("min-" + s.day, minutes)
             s.set("goal",20)
@@ -70,6 +72,51 @@ class ClockWalkTest {
         advance(23)
         waitFor("ساعة القراءة")
         return s
+    }
+
+    @Test(timeout = 230000) fun inspectWithoutSpendingOrResetting() {
+        val s=launch(9)
+        tap("ساعة القراءة")
+        waitFor("الساعات والرمل")
+        shot("quiet26")
+        tap("الساعات والرمل")
+        waitFor("الرمل")
+        advance(12)
+        shot("studio26")
+        tap("الرمل")
+        tap("غبار النجوم")
+        waitFor("العودة إلى اختياري")
+        shot("sand-locked26")
+        Assert.assertEquals(0,s.chosenGlass.sand)
+        c.runOnUiThread { Assert.assertFalse(s.dressClock(4,3)) }
+        tap("الرمل المضيء")
+        advance(12)
+        shot("sand26")
+        tap("اعتمد المظهر")
+        advance()
+        Assert.assertEquals(1,s.chosenGlass.sand)
+        Assert.assertEquals(5,s.chosenGlass.kind)
+        shot("luminous26")
+        tap("اقلب الساعة لبدء القراءة")
+        advance(23)
+        waitFor("توقّف")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(610))
+        advance()
+        shot("thread26")
+        tap("الساعات والرمل")
+        tap("مدار القمر")
+        tap("اعتمد المظهر")
+        advance()
+        Assert.assertEquals(4,s.chosenGlass.kind)
+        Assert.assertEquals(1,s.chosenGlass.sand)
+        waitFor("توقّف")
+        shot("moon26")
+        tap("أنهِ الجلسة")
+        advance(25)
+        waitFor("تمّ")
+        Assert.assertTrue(s.allMinutes in 19..21)
+        Assert.assertTrue(newSands(s.allMinutes,s.allMinutes-9).any { it.id == 2 })
+        shot("reward26")
     }
 
     @Test(timeout = 230000) fun quickSessionAndSky() {

@@ -16,19 +16,17 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.*
 
-/** ساعات الخزانة: مجسّم واحد بأربعة معادن، تُفتح بما جمعته من حبّات الوقت. */
-class Glass(val name: String, val need: Int, val kind: Int)
+/** Stable case IDs. Display order and unlock order never change older saved choices. */
+data class Glass(val name: String, val need: Int, val kind: Int, val sand: Int = 0)
 
-val glasses = listOf(Glass("ساعة الفيروز", 0, 0), Glass("ساعة العاج", 300, 1), Glass("ساعة الفضة", 1500, 2), Glass("ساعة الذهب", 5000, 3))
+val glasses = listOf(Glass("ساعة الفيروز", 0, 0), Glass("ساعة العاج", 300, 1), Glass("ساعة الفضة", 1500, 2),
+    Glass("ساعة الذهب", 5000, 3), Glass("مدار القمر", 0, 4), Glass("سكينة", 0, 5))
+val casesByTime = listOf(5,0,4,1,2,3).map { glasses[it] }
 
-fun unlocked(grains: Int) = glasses.indexOfLast { grains >= it.need }.coerceAtLeast(0)
+fun selectedCase(kind: Int, grains: Int) = glasses.getOrNull(kind)?.takeIf { it.need <= grains } ?: glasses.first()
 
 @Composable
-fun myGlass(): Glass {
-    val s = lib
-    val top = unlocked(s.grains)
-    return glasses[s.int("glass", 0).coerceIn(0, top)]
-}
+fun myGlass(): Glass = lib.chosenGlass
 
 /**
  * صور الساعة، وقد صُوّرت بتتبّع الضوء (tools/glass). تُفتح الصورة بالقياس الذي تُعرض به لا أكبر،
@@ -50,6 +48,7 @@ object Art {
         return files!!.open("glass/$name.webp").use { BitmapFactory.decodeStream(it, null, o)!! }.asImageBitmap().also { it.prepareToDraw(); kept.put("$name/$s", it) }
     }
     /** الصورة الآن، ولو فُتحت في مكانها. */
+    fun loaded(name: String, s: Int): ImageBitmap? = kept.get("$name/$s")
     fun now(name: String, s: Int): ImageBitmap = kept.get("$name/$s") ?: read(name, s)
     /** الصورة إن حضرت. وإلا طُلبت، ويُعاد الرسم حين تصل. */
     fun soon(name: String, s: Int): ImageBitmap? {
@@ -149,21 +148,33 @@ fun rememberFall(on: Boolean): Fall {
     val head = remember { Animatable(if (on) 1f else 0f) }
     val tail = remember { Animatable(if (on) 0f else 1f) }
     LaunchedEffect(on) {
-        if (on) { if (head.value >= 1f && tail.value <= 0f) return@LaunchedEffect; tail.snapTo(0f); head.snapTo(0f); head.animateTo(1f, tween(620, easing = LinearEasing)) }
-        else if (head.value > 0f) { tail.animateTo(1f, tween(620, easing = LinearEasing)); head.snapTo(0f) }
+        if (on) { if (head.value >= 1f && tail.value <= 0f) return@LaunchedEffect; tail.snapTo(0f); head.snapTo(0f); head.animateTo(1f, tween(136, easing = LinearEasing)) }
+        else if (head.value > 0f) { tail.animateTo(1f, tween(136, easing = LinearEasing)); head.snapTo(0f) }
     }
     return remember { Fall({ head.value }, { tail.value }) }
 }
 
-private fun DrawScope.image(b: ImageBitmap, x: Float, y: Float, w: Float, h: Float, alpha: Float = 1f, blend: BlendMode = BlendMode.SrcOver) =
-    withTransform({ translate(x, y); scale(w / b.width, h / b.height, Offset.Zero) }) { drawImage(b, alpha = alpha, filterQuality = FilterQuality.Medium, blendMode = blend) }
+// Transform warm chroma, retaining white specular highlights and the original grain texture.
+private val sandFilters by lazy {
+    sands.map { p ->
+        if (p.id == 0) null else ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+            1f+p.red,0f,-p.red,0f,0f,
+            p.green,1f,-p.green,0f,0f,
+            p.blue,0f,1f-p.blue,0f,0f,
+            0f,0f,0f,1f,0f
+        )))
+    }
+}
+
+private fun DrawScope.image(b: ImageBitmap, x: Float, y: Float, w: Float, h: Float, alpha: Float = 1f, blend: BlendMode = BlendMode.SrcOver, filter: ColorFilter? = null) =
+    withTransform({ translate(x, y); scale(w / b.width, h / b.height, Offset.Zero) }) { drawImage(b, alpha = alpha, filterQuality = FilterQuality.Medium, blendMode = blend, colorFilter = filter) }
 /** قطعة من لوح صور: العمود والصف، وجزء من ارتفاعها. */
-private fun DrawScope.piece(b: ImageBitmap, cols: Int, rows: Int, i: Int, dst: Rect, from: Float = 0f, to: Float = 1f, alpha: Float = 1f) {
+private fun DrawScope.piece(b: ImageBitmap, cols: Int, rows: Int, i: Int, dst: Rect, from: Float = 0f, to: Float = 1f, alpha: Float = 1f, filter: ColorFilter? = null) {
     val w = b.width / cols; val h = b.height / rows
     val y0 = (h * from).roundToInt().coerceIn(0, h - 1); val y1 = (h * to).roundToInt().coerceIn(y0 + 1, h)
     clipRect(dst.left, dst.top, dst.right, dst.bottom) {
         withTransform({ translate(dst.left, dst.top); scale(dst.width / w, dst.height / (y1 - y0), Offset.Zero) }) {
-            drawImage(b, IntOffset(i % cols * w, i / cols * h + y0), IntSize(w, y1 - y0), IntOffset.Zero, IntSize(w, y1 - y0), alpha, filterQuality = FilterQuality.Medium)
+            drawImage(b, IntOffset(i % cols * w, i / cols * h + y0), IntSize(w, y1 - y0), IntOffset.Zero, IntSize(w, y1 - y0), alpha, colorFilter = filter, filterQuality = FilterQuality.Medium)
         }
     }
 }
@@ -192,7 +203,24 @@ fun DrawScope.hourglass(g: Glass, fallen: Float, time: Float, flowing: Boolean, 
     val top = (size.height - high) / 2
     val x = size.width / 2
     val u = Sand.moment(fallen)
-    ground(high, glow)
+    val material = sands[g.sand]
+    val filter = sandFilters[g.sand]
+    ground(high, if (material.glow > 0f && glow > 0f) glow*.34f else glow)
+    if (material.glow > 0f && high >= 70f) {
+        val p = fallen.coerceIn(0f,1f)
+        val level = if (glow < 0f) .55f else 1f
+        fun halo(z: Float, fill: Float) {
+            if (fill <= 0f) return
+            val center = Offset(x, top + Eye.y(z) * high)
+            val radius = high * (.24f + .19f * sqrt(fill))
+            val tint = Color(material.color)
+            val opacity = material.glow * level * sqrt(fill)
+            drawCircle(Brush.radialGradient(0f to tint.copy(.29f * opacity), .54f to tint.copy(.073f * opacity),
+                1f to tint.copy(0f), center = center, radius = radius), radius, center)
+        }
+        halo(Sand.pit(u)*.8f,1-p)
+        halo(Sand.peak(u)-min(.18f, p),p)
+    }
     image(Art.now("m${g.kind}_back", s), left, top, wide, high)
 
     // ---- الزجاج ورمله: اللحظتان المحيطتان ممزوجتان
@@ -201,43 +229,97 @@ fun DrawScope.hourglass(g: Glass, fallen: Float, time: Float, flowing: Boolean, 
     val box = Rect(left + 170f / 769 * wide, top + 156f / 1240 * high, left + 600f / 769 * wide, top + 1030f / 1240 * high)
     fun moment(i: Int) = if (still) Art.now(Sand.name(i), s) else Art.soon(Sand.name(i), s)
     val a = moment(k) ?: Art.near(Sand::name, k, Sand.LAST, s, 2) ?: Art.now(Sand.name(k), s)
-    val b = if (k < Sand.LAST && mix > .03f && high > 150f) moment(k + 1) else null
-    if (b == null || mix < .03f) image(a, box.left, box.top, box.width, box.height)
+    val b = if (k < Sand.LAST && mix > .001f && high > 112f) moment(k + 1) else null
+    if (b == null) image(a, box.left, box.top, box.width, box.height, filter=filter)
     else drawIntoCanvas { c ->
         c.saveLayer(box, Paint())
-        image(a, box.left, box.top, box.width, box.height, 1 - mix); image(b, box.left, box.top, box.width, box.height, mix, BlendMode.Plus)
+        image(a, box.left, box.top, box.width, box.height, 1 - mix, filter=filter); image(b, box.left, box.top, box.width, box.height, mix, BlendMode.Plus, filter)
         c.restore()
     }
 
     // ---- ما يتحرك
     val head = fall?.head?.invoke() ?: if (flowing) 1f else 0f
     val tail = fall?.tail?.invoke() ?: if (flowing) 0f else 1f
-    if (head > 0f && tail < 1f && fallen < .9985f) {
-        val z0 = -.055f
-        val peak = Sand.peak(u)
-        val reach = (z0 - peak)
-        val from = z0 - 1.05f * tail * tail
-        val to = maxOf(peak, z0 - 1.05f * head * head)
-        val landed = z0 - 1.05f * head * head <= peak
+    val z0 = -.055f
+    val peak = Sand.peak(u)
+    val unit = Eye.unit(-.5f) * high
+    fun y(z: Float) = top + Eye.y(z) * high
+    val active = head > 0f && tail < 1f && fallen < 1f && android.animation.ValueAnimator.areAnimatorsEnabled()
+    val bend = lean.coerceIn(-.19f, .19f)
+    val impact = impactDepth(peak, bend)
+    val tip = min(impact, 1.05f * head * head)
+    val base = min(impact, 1.05f * tail * tail)
+    val landed = active && tip >= impact && base < tip
+    val dx = -tan(bend) * (y(z0 - impact) - y(z0))
+    val stop = y(z0 - impact)
+    if (active && tip > base) {
+        val from = z0 - base
+        val to = z0 - tip
         val i = floorMod((time * 30).toInt(), 40)
-        val unit = Eye.unit(-.5f) * high
-        fun y(z: Float) = top + Eye.y(z) * high
-        // الخيط ينزل رأسيًّا مهما مال الهاتف، فيسقط بجانب القمة بقدر الميل
-        val bend = lean.coerceIn(-.16f, .16f)
-        if (from > to) rotate(Math.toDegrees(bend.toDouble()).toFloat(), Offset(x, y(z0))) {
+        rotate(Math.toDegrees(bend.toDouble()).toFloat(), Offset(x, y(z0))) {
+            val bottom = y(z0) + (y(to)-y(z0))/cos(bend)
+            val topY = y(z0) + (y(from)-y(z0))/cos(bend)
+            if (material.glow > 0 && high > 110f) {
+                drawLine(Color(material.color).copy(.28f*material.glow),Offset(x,topY),Offset(x,bottom),unit*.05f)
+                drawLine(Color(material.light).copy(.6f*material.glow),Offset(x,topY),Offset(x,bottom),unit*.017f)
+            }
             if (s < 4) {
                 val w = 44f / 430 * unit
-                piece(Art.now("fall", s), 40, 1, i, Rect(x - w / 2, y(from), x + w / 2, y(to) + unit * .006f), (z0 - from) * 430 / 410, (z0 - to) * 430 / 410)
-            } else drawLine(Brush.verticalGradient(listOf(Color(0xffFFE3A6), Color(0xffEBC27A).copy(.75f)), y(from), y(to)), Offset(x, y(from)), Offset(x, y(to)), (unit * .020f).coerceAtLeast(1f))
-        }
-        if (s < 4 && reach > 0f) {
-            val calm = 1f - tail
-            if (landed) {
-                val w = 300f / 430 * unit; val h = 170f / 430 * unit; val dx = -tan(bend) * reach * unit; val yl = y(peak) + abs(dx) * .6f
-                piece(Art.now("land", s), 8, 5, i, Rect(x + dx - w / 2, yl - h * 56 / 170, x + dx + w / 2, yl + h * 114 / 170), alpha = calm)
+                piece(Art.now("fall", s), 40, 1, i, Rect(x-w/2, topY, x+w/2, bottom + unit*.006f),
+                    base * 430 / 410, tip * 430 / 410, filter = filter)
+            } else drawLine(Color(material.light), Offset(x, topY), Offset(x, bottom), (unit * .020f).coerceAtLeast(1f))
+            if (high > 160f) {
+                // Individual grains accelerate down the thread, with deterministic lateral scatter.
+                for (j in 0..18) {
+                    val age = (time / .136f + j * .618034f) % 1f
+                    val distance = 1.05f * age * age
+                    if (distance <= base || distance >= tip) continue
+                    val drift = sin((j * 17).toFloat()) * (.003f+.017f*age)
+                    val pos = Offset(x + drift*unit, y(z0) + (y(z0-distance)-y(z0))/cos(bend))
+                    drawCircle(Color(material.light).copy(.88f), unit * (.0025f + (j%3)*.00115f), pos)
+                }
             }
-            val r = Sand.wide(u)
-            if (r > .05f) { val m = r * Eye.unit(Sand.pit(u)) * high / 150f; val yc = y(Sand.pit(u)); piece(Art.now("slide", s), 5, 8, i, Rect(x - 154 * m, yc - 117.7f * m, x + 154 * m, yc - 59.7f * m), alpha = calm * head) }
+        }
+        val calm = 1f - tail
+        if (s < 4 && landed) {
+            val w = 300f / 430 * unit
+            val h = 170f / 430 * unit
+            piece(Art.now("land", s), 8, 5, i, Rect(x+dx-w/2, stop-h*56/170, x+dx+w/2, stop+h*114/170), alpha=calm, filter=filter)
+        }
+        val r = Sand.wide(u)
+        if (s < 4 && r > .05f) {
+            val m = r * Eye.unit(Sand.pit(u)) * high / 150f
+            val yc = y(Sand.pit(u))
+            piece(Art.now("slide", s), 5, 8, i, Rect(x-154*m, yc-117.7f*m, x+154*m, yc-59.7f*m), alpha=calm*head, filter=filter)
+        }
+    }
+    if (material.glow > 0 && high > 120f) {
+        val spark = Color(material.light)
+        if (landed) {
+            val pos = Offset(x+dx,stop)
+            val rad = unit * (.113f + .011f*sin(time*11f))
+            drawCircle(Brush.radialGradient(listOf(spark.copy(.72f*material.glow),spark.copy(0f)), pos,rad),rad,pos)
+        }
+        // Pinpricks follow the actual lower dune and the lip of the upper funnel.
+        val lower = min(.396f, ((peak + .985f) / .62f).coerceAtLeast(0f))
+        val upper = Sand.wide(u)*.82f
+        for (j in 0..17) {
+            val down = j%2 == 0
+            val span = if(down) lower else upper
+            if (span < .05f || (!down && fallen >= 1f)) continue
+            val a = ((j*67)%103 / 51f - 1f)*span
+            val z = if (down) peak - .6f*abs(a) - .022f else Sand.pit(u) + .38f*abs(a) - .028f
+            if(z < -.965f || !down && z<.095f) continue
+            val light = (.5f + .5f*sin(j*7.1f + time*(1.8f+j%5)))
+            val opacity = light*light*light*material.glow
+            if (opacity < .12f) continue
+            val pos = Offset(x+a*unit,y(z)+unit*.037f)
+            val radius = unit * (.0036f + light*.005f)
+            drawCircle(spark.copy(opacity), radius, pos)
+            if (g.sand==3 && j%5==0 && light>.83f) {
+                drawLine(Color.White.copy(.8f*opacity), pos-Offset(radius*2,0f), pos+Offset(radius*2,0f), radius*.64f)
+                drawLine(Color.White.copy(.8f*opacity), pos-Offset(0f,radius*3), pos+Offset(0f,radius*3), radius*.64f)
+            }
         }
     }
     image(Art.now("m${g.kind}_front", s), left, top, wide, high)
@@ -263,11 +345,40 @@ fun DrawScope.turning(g: Glass, deg: Float, glow: Float = 1f, room: Float = Floa
     val name = { i: Int -> Turn.name(g, i) }
     val now = Art.soon(name(k), s)
     for (i in intArrayOf(k + 1, k + 2, k - 1)) if (i in 1 until Turn.LAST) Art.soon(name(i), s)
-    val b = now ?: Art.near(name, k, Turn.LAST, s, 3) ?: Art.now(name(k), s)
+    var pose = k
+    val b = now ?: (1..3).firstNotNullOfOrNull { distance ->
+        listOf(k-distance,k+distance).firstNotNullOfOrNull { v ->
+            if (v !in 1 until Turn.LAST) null else Art.loaded(name(v), s)?.also { pose=v }
+        }
+    } ?: Art.now(name(k), s)
     val turn = Math.toRadians(a.toDouble()).toFloat()
     val across = (1.72f * abs(cos(turn)) + 2.78f * abs(sin(turn))) / Eye.VIEW * high
     val side = high * Eye.ROOM / Eye.VIEW * (room / across).coerceAtMost(1f)
-    rotate(way * (a - 6 * k)) { scale(way, 1f) { image(b, center.x - side / 2, center.y - side / 2, side, side) } }
+    rotate(way * (a - 6 * pose)) { scale(way, 1f) {
+        val l=center.x-side/2
+        val t=center.y-side/2
+        val tint = sandFilters[g.sand]
+        if (tint == null) image(b,l,t,side,side)
+        else {
+            // Reproject the bottom chamber at the actual photographed angle. Leave the frame untouched.
+            val mask=Path()
+            val theta=pose * PI.toFloat()/30f
+            fun edge(i: Int, sign: Int) {
+                val z=-i*.05f
+                val rx=(waist[i]+.015f)*sign
+                val xr=rx*cos(theta)+z*sin(theta)
+                val zr=z*cos(theta)-rx*sin(theta)
+                val x=center.x+xr*Eye.unit(zr)*Eye.VIEW*side/Eye.ROOM
+                val y=center.y+(Eye.y(zr)-.5f)*Eye.VIEW*side/Eye.ROOM
+                if(i==0 && sign==1) mask.moveTo(x,y) else mask.lineTo(x,y)
+            }
+            for (i in 0..20) edge(i,1)
+            for (i in 20 downTo 0) edge(i,-1)
+            mask.close()
+            clipPath(mask,ClipOp.Difference) { image(b,l,t,side,side) }
+            clipPath(mask) { image(b,l,t,side,side,filter=tint) }
+        }
+    } }
 }
 
 /** العلامة الصغيرة: ساعة بخط واحد ورمل، للأيام والعلامات. */

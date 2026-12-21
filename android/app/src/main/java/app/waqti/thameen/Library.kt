@@ -559,6 +559,11 @@ class Library(val app:Application):AndroidViewModel(app) {
         if(logged) schedule()
     }
     fun set(key:String,value:Any)=edit { put(key,value) }
+    fun dressClock(kind: Int, sand: Int): Boolean {
+        if (selectedCase(kind,grains).kind != kind || selectedSand(sand,allMinutes).id != sand) return false
+        edit { put("glass", kind); put("readingSand", sand) }
+        return true
+    }
     fun applyPaper(values: Map<String, Int>) = edit { values.forEach { (key, value) -> put(key, value) } }
     private fun JSONObject.count(m:Int,b:Book?){
         put("min-$day",(optInt("min-$day")+m).coerceAtMost(1440))

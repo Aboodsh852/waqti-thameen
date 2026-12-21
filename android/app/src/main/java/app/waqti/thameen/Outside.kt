@@ -98,7 +98,7 @@ class Widget : AppWidgetProvider() {
     companion object {
         fun refresh(c: Context, s: Library) {
             c.getSharedPreferences("widget", 0).edit().putString("day", s.day.toString()).putInt("min", s.minutes).putInt("goal", s.goal).putInt("streak", s.streak)
-                .putString("book", s.current?.title.orEmpty()).putInt("glass", s.int("glass", 0).coerceIn(0, unlocked(s.grains))).apply()
+                .putString("book", s.current?.title.orEmpty()).putInt("glass", s.chosenGlass.kind).putInt("sand",s.chosenGlass.sand).apply()
             val m = AppWidgetManager.getInstance(c) ?: return
             val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java))
             if (ids.isNotEmpty()) draw(c, m, ids)
@@ -110,7 +110,7 @@ class Widget : AppWidgetProvider() {
             val min = if (w.getString("day", "") == LocalDate.now().toString()) w.getInt("min", 0) else 0
             val goal = w.getInt("goal", 20)
             val v = RemoteViews(c.packageName, R.layout.widget)
-            v.setImageViewBitmap(R.id.glass, glassBitmap(glasses[w.getInt("glass", 0).coerceIn(0, glasses.lastIndex)], (min.toFloat() / goal).coerceIn(0f, 1f), 186, 300))
+            v.setImageViewBitmap(R.id.glass, glassBitmap(glasses[w.getInt("glass", 0).coerceIn(0, glasses.lastIndex)].copy(sand=w.getInt("sand",0).coerceIn(0,sands.lastIndex)), (min.toFloat() / goal).coerceIn(0f, 1f), 186, 300))
             v.setTextViewText(R.id.count, "${ar(min)} من ${minutesWord(goal)}")
             v.setTextViewText(R.id.book, w.getString("book", "").orEmpty().ifBlank { "اختر كتابك الأول" })
             val go = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).putExtra("open", "read").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

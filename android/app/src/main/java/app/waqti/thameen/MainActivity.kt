@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff05262B.toInt()))
         Art.open(this)
-        Art.warm(glasses[0], 226 * resources.displayMetrics.density)
+        Art.warm(glasses[5], 226 * resources.displayMetrics.density)
         if (saved == null) want = intent.getStringExtra("open").orEmpty()
         setContent {
             val dark = when (store.int("theme", 1)) { 0 -> isSystemInDarkTheme(); 2 -> true; else -> false }
@@ -200,7 +200,7 @@ private fun Dock(focus: Focus) {
                     sec = focus.elapsed()
                     rest = focus.resting()
                     if (!focus.running && rest == 0) break
-                    delay(1000)
+                    delay(focus.untilNextSecond().coerceIn(1L,1000L))
                 }
             }
             val goal = focus.target * 60

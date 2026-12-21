@@ -11,6 +11,7 @@ import shape as S
 
 ap = argparse.ArgumentParser()
 for k, t, d in [('part', str, 'all'), ('kind', int, 0), ('fill', float, .45), ('height', int, 720), ('samples', int, 96), ('out', str, 'out/x'), ('grain', float, .56), ('turn', float, -1), ('level', int, -1)]: ap.add_argument('--' + k, type=t, default=d)
+ap.add_argument('--compact', action='store_true', help='Reduced mesh density for mobile turn frames')
 A = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
 rng = np.random.default_rng(7)
 if A.level >= 0: A.fill = float(S.MOMENTS[A.level])
@@ -154,6 +155,8 @@ KIND = [
     dict(metal=GOLD, inlay=GOLD, band=((.74, .65, .47), (.56, .46, .30))),                # ivory
     dict(metal=SILVER, inlay=SILVER, band=((.003, .070, .085), (.001, .030, .040))),      # silver
     dict(metal=GOLD, inlay=(1., .72, .36), band=None),                                      # gold alone
+    dict(metal=(.78, .86, 1.), inlay=(1., .78, .36), band=((.04, .20, .45), (.001, .032, .08))),
+    dict(metal=(.92, .64, .265), inlay=(1., .807, .44), band=((.005, .122, .129), (.002, .047, .047))),
 ][A.kind]
 M = dict(metal=metal('metal', KIND['metal']), satin=metal('satin', KIND['metal'], .30, .10, .10), inlay=metal('inlay', KIND['inlay'], .16, .08, 0.), band=enamel('band', *KIND['band']) if KIND['band'] else metal('band', (.93, .50, .145), .36, .12, .10), glass=crystal(), sand=sand())
 
@@ -196,21 +199,25 @@ def plate(up, group):
     group.append(lathe('boss', flip(soften([(0, -1.378), (.06, -1.374, .04), (.110, -1.352, .03), (.128, -1.336, .008), (.160, -1.333, .006), (.168, -1.3235)])), M['metal'], seg=128))
 
 
-plate(False, back); plate(True, front)
+if A.kind >= 4:
+    from cases import fit
+    fit(A.kind, back, front, M, lathe, mesh, soften, enamel, metal, A.compact)
+else:
+    plate(False, back); plate(True, front)
 
-POST = [(0, 0), (.0525, 0, 0), (.0505, .020, .014), (.034, .034, .006), (.0405, .042, .005), (.0405, .056, .005), (.027, .066, .006), (.0262, .10, .02), (.0318, .40, .20), (.0262, .735, .02), (.0270, .770, .006), (.0405, .778, .005), (.0405, .793, .005), (.0300, .803, .006), (.0330, .822, .012), (.0570, .878, .034), (.0500, .932, .030), (.0285, .962, .012), (.0440, .972, .006), (.0500, .984, .007), (.0440, .997, .006), (.0590, 1.006, .008), (.0590, 1.060, .0)]
-half = soften(POST)
-whole = np.r_[np.c_[half[::-1, 0], -half[::-1, 1]], half[1:]]
+    POST = [(0, 0), (.0525, 0, 0), (.0505, .020, .014), (.034, .034, .006), (.0405, .042, .005), (.0405, .056, .005), (.027, .066, .006), (.0262, .10, .02), (.0318, .40, .20), (.0262, .735, .02), (.0270, .770, .006), (.0405, .778, .005), (.0405, .793, .005), (.0300, .803, .006), (.0330, .822, .012), (.0570, .878, .034), (.0500, .932, .030), (.0285, .962, .012), (.0440, .972, .006), (.0500, .984, .007), (.0440, .997, .006), (.0590, 1.006, .008), (.0590, 1.060, .0)]
+    half = soften(POST)
+    whole = np.r_[np.c_[half[::-1, 0], -half[::-1, 1]], half[1:]]
 
 
-fine = np.array([p for a, b in zip(whole[:-1], whole[1:]) for p in np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / .006) + 1))[:-1]] + [whole[-1]])
-for sx in (-1, 1):
-    o = lathe('post', fine, M['metal'], seg=96); o.location = (.690 * sx, 0, 0); o.rotation_euler = (0, 0, .4 * sx); front.append(o)
+    fine = np.array([p for a, b in zip(whole[:-1], whole[1:]) for p in np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / .006) + 1))[:-1]] + [whole[-1]])
+    for sx in (-1, 1):
+        o = lathe('post', fine, M['metal'], seg=96); o.location = (.690 * sx, 0, 0); o.rotation_euler = (0, 0, .4 * sx); front.append(o)
 
-front.append(lathe('collar', soften([(.046, -.074), (.060, -.070, .006), (.0745, -.054, .012), (.066, -.041, .004), (.0605, -.034, .004), (.082, -.018, .012), (.082, .018, .012), (.0605, .034, .004), (.066, .041, .004), (.0745, .054, .012), (.060, .070, .006), (.046, .074)]), M['metal'], seg=128))
+    front.append(lathe('collar', soften([(.046, -.074), (.060, -.070, .006), (.0745, -.054, .012), (.066, -.041, .004), (.0605, -.034, .004), (.082, -.018, .012), (.082, .018, .012), (.0605, .034, .004), (.066, .041, .004), (.0745, .054, .012), (.060, .070, .006), (.046, .074)]), M['metal'], seg=128))
 
 # ================================================================ the glass: blown by mouth, so never quite even
-z = np.linspace(-1.0, 1.0, 900)
+z = np.linspace(-1.0, 1.0, 215 if A.compact else 900)
 outline = np.r_[np.c_[S.outer(z), z], np.c_[S.inner(z), z][::-1]]
 hand = wave(3, lo=1.2, hi=6.5)
 
@@ -220,7 +227,7 @@ def blown(v):
     return np.stack([v[..., 0] * k, v[..., 1] * k, v[..., 2]], -1)
 
 
-bulb.append(lathe('glass', outline, M['glass'], seg=288, loop=True, bend=blown))
+bulb.append(lathe('glass', outline, M['glass'], seg=96 if A.compact else 288, loop=True, bend=blown))
 
 # ================================================================ the sand
 GAP = .0016
@@ -261,7 +268,7 @@ def sliding(deg):
     """the sand while the glass goes round: where it touches the glass, and its sliding face"""
     T = S.Turn(deg); n = T.n; e1 = np.array([n[2], 0, -n[0]]); e2 = np.array([0, 1., 0]); ins = lambda p: (np.hypot(p[..., 0], p[..., 1]) < S.inner(p[..., 2]) - GAP) & (p[..., 2] > S.FLOOR) & (p[..., 2] < .004)
     # beside the glass: along every meridian, the stretch that the sand covers
-    seg, nu = 360, 190; a = np.arange(seg) / seg * PI2; zs = np.linspace(S.FLOOR, .0, 1400); rs = S.inner(zs) - GAP
+    seg, nu = (104, 58) if A.compact else (360, 190); a = np.arange(seg) / seg * PI2; zs = np.linspace(S.FLOOR, .0, 1400); rs = S.inner(zs) - GAP
     P = np.stack([rs[None] * np.cos(a)[:, None], rs[None] * np.sin(a)[:, None], np.repeat(zs[None], seg, 0)], -1); g = T.below(P)
     lo, hi = np.empty(seg), np.empty(seg)
     for i in range(seg):
@@ -290,10 +297,10 @@ def sliding(deg):
     Q = lift(c0 + t[None, :, None] * D[:, None]); out_ = ~ins(Q); first = np.where(out_.any(1), out_.argmax(1), len(t) - 1); tm = t[np.maximum(first - 1, 1)]
     for _ in range(14):  # find the edge itself
         step = .0026 / 2 ** _; tm = np.where(ins(lift(c0 + (tm + step)[:, None] * D)), tm + step, tm)
-    k = np.linspace(0, 1, 150); Q = lift(c0 + (tm[:, None] * k)[..., None] * D[:, None]); bump = (.0026 * rough(Q * .8 + deg * .01) + .0016 * rough(Q * 2.1 + 3))[..., None] * n * np.clip((1 - k) / .06, 0, 1)[None, :, None]
+    k = np.linspace(0, 1, 48 if A.compact else 150); Q = lift(c0 + (tm[:, None] * k)[..., None] * D[:, None]); bump = (.0026 * rough(Q * .8 + deg * .01) + .0016 * rough(Q * 2.1 + 3))[..., None] * n * np.clip((1 - k) / .06, 0, 1)[None, :, None]
     v = (Q + bump).reshape(-1, 3); nk = len(k); i, j = np.meshgrid(np.arange(seg), np.arange(nk - 1), indexing='ij'); m = (i + 1) % seg
     bulb.append(mesh('slide face', v, np.stack([i * nk + j, i * nk + j + 1, m * nk + j + 1, m * nk + j], -1).reshape(-1, 4), M['sand']))
-    n_ = int(26000 * float((tm ** 2).mean()) / .22 / A.grain ** 2); ai = rng.random(n_) * seg; i0 = ai.astype(int) % seg; fr_ = (ai % 1)[:, None]; kk = np.sqrt(rng.random(n_)) * .992
+    n_ = int((3200 if A.compact else 26000) * float((tm ** 2).mean()) / .22 / A.grain ** 2); ai = rng.random(n_) * seg; i0 = ai.astype(int) % seg; fr_ = (ai % 1)[:, None]; kk = np.sqrt(rng.random(n_)) * .992
     ta = tm[i0] * (1 - fr_[:, 0]) + tm[(i0 + 1) % seg] * fr_[:, 0]; dd = D[i0] * (1 - fr_) + D[(i0 + 1) % seg] * fr_; G = lift(c0 + (ta * kk)[:, None] * dd)
     G += (.0026 * rough(G * .8 + deg * .01) + .0016 * rough(G * 2.1 + 3) * 1.)[:, None] * n * np.clip((1 - kk) / .06, 0, 1)[:, None] + n * .0008
     grains('slide grains', G, .0033 * A.grain)
@@ -304,18 +311,19 @@ def sliding(deg):
         grains('flying', w, .0030 * A.grain)
 
 
-if A.turn >= 0: sliding(A.turn)
+if A.compact and A.part in ('back', 'front'): pass
+elif A.turn >= 0: sliding(A.turn)
 elif A.fill < .998:
     zz = np.linspace(-.066, st['zu'], 420)
     body('upper', np.r_[[(0, -.066)], np.c_[S.inner(zz) - GAP, zz]], S.inner(st['zu']) - GAP, lambda r: S.funnel(r, st['h0']), 0.)
-if A.turn < 0 and A.fill > .002:
+if not A.compact and A.turn < 0 and A.fill > .002:
     zz = np.linspace(S.FLOOR, st['zl'], 300); rim = S.inner(st['zl']) - GAP
     if st['zl'] <= S.FLOOR + .001:
         rr = np.linspace(0, .4, 2000); rim = float(rr[S.heap(rr, st['peak']) >= S.FLOOR][-1]); wall = np.array([(0, S.FLOOR), (rim, S.FLOOR)])
     else: wall = np.r_[[(0, S.FLOOR)], np.c_[S.inner(zz) - GAP, zz]]
     body('lower', wall, rim, lambda r: S.heap(r, st['peak']), 40.)
 # a few grains that stayed on the glass where the sand used to stand
-if A.turn < 0 and .01 < A.fill:
+if not A.compact and A.turn < 0 and .01 < A.fill:
     n = 300; hi = min(S.LEVEL, .93); zz = st['zu'] + (hi - st['zu']) * rng.random(n) ** 2.6; a = rng.random(n) * PI2; r = S.inner(zz) - .0022
     grains('dust', np.stack([r * np.cos(a), r * np.sin(a), zz], 1), .0014)
 
@@ -399,6 +407,10 @@ c = scene.cycles; c.device = 'CPU'; c.samples = A.samples; c.use_adaptive_sampli
 c.max_bounces = 12; c.glossy_bounces = 4; c.transmission_bounces = 10; c.transparent_max_bounces = 24; c.diffuse_bounces = 3
 c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 6; c.film_transparent_glass = True; c.film_transparent_roughness = .1
 c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
+if A.compact:
+    r.threads_mode = 'FIXED'; r.threads = 5
+    c.max_bounces = 8; c.diffuse_bounces = 1; c.glossy_bounces = 3
+    c.denoising_prefilter = 'FAST'
 scene.view_settings.view_transform = 'Standard'
 r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_mode = 'RGBA'; r.image_settings.color_depth = '32'
 path = os.path.abspath(A.out); os.makedirs(os.path.dirname(path), exist_ok=True); r.filepath = path + '.exr'

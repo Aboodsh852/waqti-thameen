@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>وقتي ثمين · ساعة القراءة</title>
+<style>
+@font-face{font-family:plex;src:url(__PLEX__)}
+@font-face{font-family:bold;src:url(__BOLD__)}
+@font-face{font-family:mamlaka;src:url(__TITLE__)}
+:root{--teal:#065f66;--ink:#092c34;--muted:#506a68;--paper:#fbfaf6;--gold:#f3da9a}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:var(--paper);font:18px/1.55 plex,sans-serif;color:var(--ink)}
+button,input{font:inherit;color:inherit;cursor:pointer;outline-offset:4px;touch-action:manipulation}button{background:transparent;border:0;padding:0}button:focus-visible{outline:3px solid #c29342}
+main{display:grid;direction:ltr;grid-template-columns:1fr 1fr;min-height:100dvh}
+article,aside{direction:rtl;display:flex;justify-content:center;align-items:center;position:relative}
+article{background:linear-gradient(#041426,#093441 56%,#0a4349 71%,#061728);color:white;isolation:isolate;overflow:hidden;padding:22px 4%}
+#landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#view{display:flex;flex-direction:column;align-items:center;width:100%;text-align:center}
+#frame{width:min(100%,57vh,620px);aspect-ratio:1;position:relative;display:block;touch-action:none;cursor:grab;border-radius:100%;flex-shrink:0}
+#frame:active{cursor:grabbing}#clock{width:100%;height:100%;display:block}
+#active{font:normal clamp(17px,1.45vw,26px)/1.5 bold;color:#e4f2eb;min-height:2em}
+#active span{color:#f3d092;padding-inline:9px;font:16px plex}
+#digits{font:normal clamp(43px,6.8vh,70px)/1.22 mamlaka;display:flex;align-items:center;justify-content:center;direction:ltr;color:#fff5d9;font-variant-numeric:tabular-nums}
+#digits span{display:inline-block;width:.69em}#digits .dot{width:.32em}
+#call{margin:5px 0 17px;font-size:16px;color:#f2d9a6}
+#transport{display:flex;align-items:center;justify-content:center;gap:14px}
+#play,#restart{height:53px;display:flex;align-items:center;justify-content:center;border-radius:48px;font:17px bold;gap:10px}
+#play{min-width:176px;background:linear-gradient(120deg,#ffe6a7,#d7aa56);color:#372508;padding-inline:20px}
+#restart{width:53px;border:1px solid #ffffff47;color:white;background:#f8ffff12}
+#transport svg{width:20px;height:20px}
+aside{padding:clamp(22px,3vw,64px) clamp(24px,4vw,88px)}
+#shelf{width:min(100%,555px)}
+header,footer,.logos,.topper,.modes{display:flex;align-items:center}
+header,.topper,.modes{justify-content:space-between}header{margin-bottom:clamp(17px,3vh,42px)}
+.logos{gap:11px}header img{height:clamp(35px,3.4vw,58px);width:auto}
+header small{color:#6f5929;font:14px bold}h1{margin:0;font:normal clamp(36px,3.4vw,57px)/1.15 mamlaka}
+#lead{color:var(--muted);margin:6px 0 19px;font-size:17px}
+#tabs{border:1px solid #e1e7df;display:flex;gap:5px;background:#ebefe9;border-radius:40px;padding:4px}
+#tabs button{flex:1;color:var(--muted);border-radius:35px;font:17px bold;min-height:44px}
+#tabs [aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 2px 7px #14373215}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-block:16px 12px}
+[hidden]{display:none!important}
+.choices button{position:relative;background:#fffefa;border:1px solid #dfe5df;border-radius:20px;display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;min-height:clamp(116px,17vh,170px);overflow:hidden;padding:9px 3px;color:var(--ink);font:clamp(14px,1.15vw,19px) bold}
+.choices button[aria-pressed=true]{background:#e6f1ed;border-color:var(--teal);box-shadow:inset 0 0 0 .7px var(--teal);color:var(--teal)}
+.choices button[aria-pressed=true]::after{content:'';position:absolute;top:13px;left:13px;width:9px;height:5px;border:solid var(--teal);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.choices canvas{display:block;height:clamp(72px,11.2vh,111px);width:auto;max-width:91%;object-fit:contain;pointer-events:none}
+.choices .swatch{height:clamp(61px,8.2vh,88px);margin:6px 0}
+.choices button:hover{border-color:#359298}
+#status{display:flex;align-items:center;gap:8px;color:var(--teal);font:15px/1.55 bold;min-height:42px}
+#status::before{content:'';width:7px;height:7px;border-radius:50%;background:#cd9e4b;flex-shrink:0}
+.modes{margin:14px 0;border-top:1px solid #d6dfd9;padding-top:16px;font-size:15px;gap:7px;color:var(--muted)}
+.modes>div{display:flex;gap:6px}.modes button{padding:6px 14px;min-height:42px;border-radius:30px;font:14px bold;border:1px solid #d6dfd9}
+.modes button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+footer{gap:15px;margin-top:clamp(13px,2vh,26px);font:14px/1.55 plex;color:var(--muted)}footer img{height:34px}footer b{font:14px bold;display:block;color:var(--ink)}
+@media(max-height:770px) and (min-width:801px){aside{padding-block:15px}header{margin-bottom:14px}#lead{margin-bottom:12px}#tabs button{min-height:36px}.choices{gap:9px;margin:11px 0}.choices button{min-height:107px}.choices canvas{height:70px}.modes,footer{margin:8px 0}.modes{padding-top:10px}#status{min-height:32px}#frame{width:min(100%,55vh)}}
+@media(max-width:1040px){aside{padding-inline:22px}.choices{gap:8px}.modes button{padding:6px 10px}#lead{font-size:16px}}
+@media(max-width:800px){main{display:block}article{padding:18px 16px 38px;min-height:0}aside{margin-top:-22px;border-radius:26px 26px 0 0;background:var(--paper);padding:15px max(16px,5vw) 23px}#active{font-size:16px;min-height:25px}#frame{width:min(84vw,40svh,440px)}#digits{font-size:38px}#call{font-size:14px;margin:0 0 12px}#play,#restart{height:46px}#restart{width:46px}#play{min-width:158px}#shelf{display:flex;flex-direction:column}header{order:4;margin:12px 0 0;padding-top:17px;border-top:1px solid #d6dfd9}footer{order:5}h1,#lead{display:none}.choices{gap:8px;margin:12px 0 7px}.choices button{min-height:97px;gap:4px;border-radius:16px;padding:6px 3px;font-size:13px}.choices canvas{height:65px;max-width:87%}.choices .swatch{height:46px}#status{font-size:14px}#tabs button{min-height:40px;font-size:15px}.modes{margin:6px 0;padding-top:10px}.modes button{font-size:13px;padding:5px 10px}.modes>div{gap:4px}#active span{font-size:14px}.choices button[aria-pressed=true]::after{top:10px;left:9px}}
+@media(max-width:361px){.modes{flex-wrap:wrap}.modes button{font-size:12px}.modes>span{font-size:13px}.choices button{font-size:12px}#status{font-size:13px}.choices{gap:6px}}
+</style></head>
+<body><main>
+<article aria-label="معاينة متحركة للساعة"><canvas id="landscape"></canvas>
+<div id="view"><div id="active"></div><button id="frame" aria-label="اقلب الساعة أو أوقفها"><canvas id="clock"></canvas></button>
+<div id="digits" role="timer" dir="ltr"></div><div id="call">المس الساعة لتبدأ</div>
+<div id="transport"><button id="play"></button><button id="restart" aria-label="إعادة ضبط المعاينة" title="إعادة ضبط المعاينة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.4 8"/></svg></button></div>
+</div></article>
+<aside><div id="shelf">
+<header><div class="logos"><img alt="شعار المبادرة" src="__EMBLEM__"><img alt="وقتي ثمين" src="__WORD__"></div><small>معاينة &nbsp; ٢٫٦</small></header>
+<h1>ساعة القراءة</h1><p id="lead">اختر ساعةً ورملًا، ثم اقلبها لتبدأ. يمكنك تبديلهما أثناء الجلسة.</p>
+<div id="tabs"><button aria-pressed="true" id="casesTab">الساعات</button><button aria-pressed="false" id="sandsTab">الرمل</button></div>
+<div id="cases" class="choices"></div><div id="sands" class="choices" hidden></div>
+<div id="status" aria-live="polite"></div>
+<div class="modes"><span>مدة المعاينة</span><div id="times"><button data-sec="20" aria-pressed="true">٢٠ ثانية</button><button data-sec="60" aria-pressed="false">دقيقة</button><button data-sec="1500" aria-pressed="false">٢٥ دقيقة</button></div></div>
+<footer><img alt="جمعية الارتقاء الخيرية" src="__CHARITY__"><div><b>مبادرة وقتي ثمين من مشاريع جمعية الارتقاء الخيرية</b>كلّ المظاهر متاحة للتجربة هنا، ولا يُضاف الوقت إلى رصيدك.</div></footer>
+</div></aside>
+</main><script>const assets=__ASSETS__;const profiles=__PROFILES__;</script><script>__CLOCK__</script></body></html>

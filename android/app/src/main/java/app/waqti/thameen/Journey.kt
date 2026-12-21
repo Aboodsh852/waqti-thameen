@@ -92,26 +92,28 @@ private fun Stat(icon: ImageVector, title: String, value: String) {
 private fun Cabinet() {
     val s = lib
     val grains = s.grains
-    val top = unlocked(grains)
-    val mine = s.int("glass", 0).coerceIn(0, top)
-    val next = glasses.getOrNull(top + 1)
+    val mine = s.chosenGlass.kind
+    var studio by remember { mutableStateOf(false) }
+    val next = nextReward(s.allMinutes,grains)
     Column(fill, Arrangement.spacedBy(12.dp)) {
-        Section("خزانة الساعات", grainsWord(grains))
+        Section("خزانة الساعات", "الساعات والرمل") { studio = true }
+        if (studio) ClockStudio { studio = false }
         Row(Modifier.layoutWide(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(11.dp)) {
-            glasses.forEachIndexed { i, g ->
-                val open = i <= top
+            casesByTime.forEach { g ->
+                val i = g.kind
+                val open = g.need <= grains
                 Column(
                     Modifier.width(112.dp).press(open) { s.set("glass", i); s.notice = "وُضعت «${g.name}» في صفحتك الرئيسية" }.clip(RoundedCornerShape(20.dp)).dial(.5f, 72.dp, 0f, 14.dp, 26)
                         .then(if (i == mine) Modifier.border(2.dp, goldLeaf, RoundedCornerShape(20.dp)) else Modifier).padding(vertical = 13.dp, horizontal = 8.dp).semantics(true) { contentDescription = g.name + if (open) "، مفتوحة" else "، تُفتح عند ${grainsWord(g.need)}" },
                     Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally
                 ) {
-                    Canvas(Modifier.size(74.dp, 119.dp).alpha(if (open) 1f else .45f)) { hourglass(g, .45f, 0f, false, glow = if (open) .9f else 0f) }
+                    Canvas(Modifier.size(74.dp, 119.dp).alpha(if (open) 1f else .45f)) { hourglass(g.copy(sand=s.chosenGlass.sand), .45f, 0f, false, glow = if (open) .9f else 0f) }
                     Txt(g.name, 13, Color.White, true, lines = 1)
                     if (open) Txt(if (i == mine) "في صفحتك" else "اخترها", 12, P.honey) else Row(verticalAlignment = Alignment.CenterVertically) { Icon(I.Lock, null, Modifier.size(12.dp), Color.White.copy(.8f)); Spacer(Modifier.width(4.dp)); Txt(ar(g.need), 12, Color.White.copy(.85f)) }
                 }
             }
         }
-        if (next != null) { Meter((grains - glasses[top].need).toFloat() / (next.need - glasses[top].need)); Txt("كل دقيقة قراءة حبّة. بقي ${grainsWord(next.need - grains)} لتفتح «${next.name}».", 13, P.muted) }
+        if (next != null) { Meter(next.fraction); Txt(next.label, 13, P.muted) }
     }
 }
 

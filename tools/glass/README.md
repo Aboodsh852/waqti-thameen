@@ -1,6 +1,8 @@
 # The hourglass
 
-One model, photographed by tracing light. The app shows the photographs; only the thread of sand and the rolling grains are drawn live.
+Three frame designs share the same blown glass and sand volume. The original has four finishes. Sakeena and Lunar Orbit have independent geometry. Mobile renderers interpolate the fill, animate the stream and select the colour of the sand at runtime.
+
+For the two new frames, use a local environment containing Python 3.11, Blender bpy 4.2.13, NumPy 1.26.4 and Pillow. Run `python tools/glass/edition.py path/to/empty-output`. The batch produces 62 WebP assets, two front/back pairs and 29 intermediate turn views for each. Put identical copies into `android/app/src/main/assets/glass` and `ios/Resources/glass`. The batch resumes completed frames, so start in a fresh directory after any material or geometry change. Committed assets are ready for both projects.
 
 | file | what it does |
 | --- | --- |

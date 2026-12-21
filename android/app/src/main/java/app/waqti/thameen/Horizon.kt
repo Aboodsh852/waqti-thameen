@@ -115,16 +115,11 @@ fun Modifier.orbitDial(style: Int, progress: () -> Float, daily: () -> Float, fl
     val mint = if(style==0 || style==3) Color(0xff93F6DE) else Color(0xffffe5bb)
     fun pt(n: Int,q: Float) = polarPoint(c,r*q,n/120f)
     val strokes = Path().apply {
-        repeat(120) { i ->
-            val p=pt(i,if(i%10==0) .91f else if(i%2==0) .946f else .973f)
+        repeat(60) { n ->
+            val i = n*2
+            val p=pt(i,if(i%10==0) .927f else .966f)
             val q=pt(i,.99f)
             moveTo(p.x,p.y);lineTo(q.x,q.y)
-        }
-    }
-    val lace=Path().apply {
-        repeat(361) { i ->
-            val p=polarPoint(c,r*(.83f+.055f*cos(i*PI.toFloat()/15)),i/360f)
-            if(i==0) moveTo(p.x,p.y) else lineTo(p.x,p.y)
         }
     }
     val shine=Brush.sweepGradient(listOf(amber,Color(0xffe9a03d),Color(0xffffdc8e),Color(0xfffff1ce),amber),c)
@@ -133,38 +128,33 @@ fun Modifier.orbitDial(style: Int, progress: () -> Float, daily: () -> Float, fl
         if(r<1f)return@onDrawBehind
         drawCircle(shade,r,c)
         drawCircle(amber.copy(.6f),r,c,style=Stroke(hair))
-        drawCircle(amber.copy(.35f),r*.893f,c,style=Stroke(hair))
         drawCircle(mint.copy(.26f),r*1.068f,c,style=Stroke(hair))
-        drawPath(strokes,amber.copy(.75f),style=Stroke(hair*1.1f))
-        drawPath(lace,amber.copy(.18f),style=Stroke(hair))
-        rotate(15f,c) { drawPath(lace,amber.copy(.18f),style=Stroke(hair)) }
+        drawPath(strokes,amber.copy(.48f),style=Stroke(hair*1.1f))
         val spent = daily().coerceIn(0f,1f)
         val dr = r*1.068f
         drawArc(mint.copy(.9f),-90f,spent*360,false,c-Offset(dr,dr),Size(2*dr,2*dr),style=Stroke(1.55f*hair,cap=StrokeCap.Round))
-        repeat(12) { i ->
+        repeat(4) { mark ->
+            val i=mark*3
             val p=pt(i*10,1.068f)
-            val major=i%3==0
             val complete=spent >= (if(i==0) 1f else i/12f)
-            val g=if(major) min(r*.057f,9.dp.toPx()) else min(r*.017f,2.6.dp.toPx())
+            val g=min(r*.047f,7.dp.toPx())
             drawCircle(palette.ink,g*1.22f,p)
-            if(major) {
-                if(complete) drawCircle(Brush.radialGradient(listOf(mint.copy(.65f),Color.Transparent),p,3*g),3*g,p)
-                drawCircle(if(complete) mint else amber.copy(.67f),g*1.15f,p,style=Stroke(hair))
-                drawPath(star8(p,g*.86f),if(complete) mint else amber.copy(.78f))
-                drawCircle(if(complete) Color.White else palette.ink,g*.39f,p)
-            } else drawPath(star8(p,g),if(complete) mint else amber)
+            if(complete) drawCircle(Brush.radialGradient(listOf(mint.copy(.37f),Color.Transparent),p,3*g),3*g,p)
+            drawCircle(if(complete) mint else amber.copy(.55f),g*1.15f,p,style=Stroke(hair))
+            drawPath(star8(p,g*.86f),if(complete) mint else amber.copy(.78f))
+            drawCircle(if(complete) Color.White else palette.ink,g*.39f,p)
         }
         val v=progress().coerceIn(0f,1f)
         drawArc(shine,-90f,v*360,false,c-Offset(r,r),Size(2*r,2*r),style=Stroke(hair*3.4f,cap=StrokeCap.Round))
         val p=polarPoint(c,r,v)
-        val q=min(21.dp.toPx(),r*.16f)
+        val q=min(13.dp.toPx(),r*.105f)
         drawCircle(Brush.radialGradient(listOf(amber,Color.Transparent),p,q),q,p)
         drawCircle(Color(0xfffff5dc),q*.19f,p)
         val f = flare().coerceIn(0f,1f)
         if (f < 1f) {
             val star=polarPoint(c,dr, floor(spent*4f)/4f)
-            repeat(14) { i ->
-                val point=polarPoint(star,(r * (.07f + .19f * f) * (if(i%2==0) 1f else .6f)),i/14f)
+            repeat(8) { i ->
+                val point=polarPoint(star,(r * (.07f + .19f * f) * (if(i%2==0) 1f else .6f)),i/8f)
                 drawCircle(amber.copy(1f-f),hair*1.7f,point)
             }
         }
