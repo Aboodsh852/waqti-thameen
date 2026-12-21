@@ -79,7 +79,7 @@ fun message(e:Throwable)=when((e as? ServiceError)?.code){
 private fun connection(address:String)=(URL(address).openConnection() as HttpURLConnection).apply {
     connectTimeout=12000
     readTimeout=25000
-    setRequestProperty("User-Agent","WaqtiThameen/2.2")
+    setRequestProperty("User-Agent","WaqtiThameen/2.5")
 }
 /** للاختبار وحده: خادم تمثيلي يجيب مكان الخادم الحقيقي. */
 internal var rehearsal:((String)->JSONObject?)?=null
@@ -389,9 +389,14 @@ class Library(val app:Application):AndroidViewModel(app) {
     /** ما بقي من أسئلة اليوم الأربعة، كما يقوله الخادم. */
     var asksLeft by mutableIntStateOf(4)
     private var counted = 0L
+    private var countedDay = ""
+    private fun serviceDay() = LocalDate.now(java.time.ZoneOffset.UTC).toString()
     suspend fun countAsks() {
+        if (rehearsal != null) return
+        val epoch = revision
+        val dayKey = serviceDay()
         val now = System.currentTimeMillis()
-        if (now - counted in 0..60000L) return
+        if (countedDay == dayKey && now - counted in 0..60000L) return
         val before = asksLeft
         val left = try {
             withContext(Dispatchers.IO) {
@@ -402,49 +407,112 @@ class Library(val app:Application):AndroidViewModel(app) {
                 } finally { c.disconnect() }
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
-        if (before == asksLeft) asksLeft = left
+        if (revision != epoch) return
+        if (before == asksLeft) asksLeft = left.coerceAtLeast(0)
+        countedDay = dayKey
         counted = now
     }
     var asks by mutableStateOf<List<JSONObject>>(emptyList())
         private set
-    private val askFile get()=File(app.filesDir,"asks.json")
+    var hasLegacyAnswers by mutableStateOf(false)
+        private set
     private val byQuestion by derivedStateOf { asks.associateBy { requestId(it.getJSONObject("q")) } }
-    fun answerTo(id:String)=byQuestion[id]?.optJSONObject("r")
+    fun answerTo(id: String) = byQuestion[id]?.optJSONObject("r")
     private class Pending {
         val listeners = mutableSetOf<(JSONObject) -> Unit>()
         lateinit var result: Deferred<JSONObject>
     }
     private val active = mutableMapOf<String, Pending>()
+    private val recentMisses = linkedMapOf<String, Pair<Long, JSONObject>>()
     private var revision = 0
-    // One request per question, even if the reader closes the sheet and comes back while streaming.
-    suspend fun askOnce(q: JSONObject, stage: (JSONObject) -> Unit): JSONObject {
-        val id = requestId(q)
-        history.join()
-        answerTo(id)?.let { return it }
+    private var history: Job? = null
+    private fun checkEpoch(epoch: Int) {
+        if (epoch != revision) throw CancellationException("Changed study profile")
+    }
+    // Coalesce requests before any network work. Unsuccessful responses live only briefly in RAM.
+    suspend fun askOnce(q: JSONObject, retry: Boolean = false, localApproved: Boolean = false, stage: (JSONObject) -> Unit): JSONObject {
         val epoch = revision
+        val id = requestId(q)
+        history?.join()
+        checkEpoch(epoch)
+        answerTo(id)?.let { return it }
+        if (q.personalPrompt() && !localApproved) throw ServiceError("localConsent")
+        val now = android.os.SystemClock.elapsedRealtime()
+        recentMisses.entries.removeAll { now - it.value.first !in 0L..299999L }
+        if (!retry) recentMisses[id]?.let { return it.second }
         val pending = active.getOrPut(id) {
             Pending().also { p ->
                 p.result = viewModelScope.async(start = CoroutineStart.LAZY) {
                     try {
-                        val result = Asker.ask(this@Library, q) { event -> p.listeners.toList().forEach { it(event) } }
-                        if (epoch == revision && !result.optBoolean("none") && !result.optBoolean("plain")) keepAsk(id, q, result)
+                        if (asksLeft == 0 && countedDay == serviceDay()) throw ServiceError("yours")
+                        val result = Asker.ask(this@Library, q) { event ->
+                            if (revision == epoch) p.listeners.toList().forEach { it(event) }
+                        }
+                        checkEpoch(epoch)
+                        if (result.has("left")) {
+                            asksLeft = result.optInt("left").coerceAtLeast(0)
+                            countedDay = serviceDay()
+                            counted = System.currentTimeMillis()
+                        }
+                        if (result.optBoolean("none") || result.optBoolean("plain")) {
+                            if (recentMisses.size >= 8) recentMisses.remove(recentMisses.keys.first())
+                            recentMisses[id] = android.os.SystemClock.elapsedRealtime() to result
+                        } else keepAsk(id, q, result)
                         result
+                    } catch (e: ServiceError) {
+                        if (revision == epoch && e.code == "yours") { asksLeft = 0; countedDay = serviceDay() }
+                        throw e
                     } finally { if (active[id] === p) active.remove(id) }
                 }
             }
         }
         pending.listeners.add(stage)
-        return try { pending.result.await() } finally { pending.listeners.remove(stage) }
+        return try { pending.result.await().also { checkEpoch(epoch) } } finally { pending.listeners.remove(stage) }
     }
-    fun keepAsk(id:String,q:JSONObject,r:JSONObject){
-        asks=(listOf(obj("i" to id,"q" to q,"r" to r,"d" to day.toString()))+asks.filter{it.optString("i")!=id}).take(60);saveAsks()
+    fun keepAsk(id: String, q: JSONObject, r: JSONObject) {
+        asks = (listOf(obj("i" to id, "q" to q, "r" to r, "d" to day.toString())) + asks.filter { it.optString("i") != id }).take(60)
+        recentMisses.remove(id)
+        saveAsks()
     }
-    fun forgetAsks(){revision++;active.clear();asks=emptyList();saveAsks()}
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val askWriter = Dispatchers.IO.limitedParallelism(1)
-    private fun saveAsks(){
+    private fun clearStudy() {
+        revision++
+        history?.cancel(); history = null
+        val old = active.values.toList()
+        active.clear()
+        old.forEach { it.result.cancel(); it.listeners.clear() }
+        asks = emptyList(); recentMisses.clear(); hasLegacyAnswers = false
+    }
+    fun forgetAsks() {
+        clearStudy()
+        saveAsks(erase = true)
+    }
+    private fun loadAnswers(includeLegacy: Boolean = false) {
+        val epoch = revision
+        val archive = AnswerArchive(app,owner)
+        history = viewModelScope.launch {
+            try {
+                val (saved,legacy) = withContext(studyDisk) {
+                    (if (includeLegacy) archive.importOld() else archive.load()) to archive.legacyAvailable()
+                }
+                if (epoch == revision) {
+                    asks = (asks + saved).distinctBy { it.optString("i") }.take(60)
+                    hasLegacyAnswers = legacy
+                    if (includeLegacy) notice = "أُضيفت الإجابات إلى هذا الملف الشخصي"
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { if (revision == epoch) notice = "تعذّرت قراءة سجلّ الأسئلة على الجهاز" }
+        }
+    }
+    fun importAnswers() { if (hasLegacyAnswers && history?.isActive != true) loadAnswers(includeLegacy = true) }
+    private fun saveAsks(erase: Boolean = false) {
+        val epoch = revision
+        val archive = AnswerArchive(app, owner)
         val snapshot = asks
-        viewModelScope.launch(askWriter) { runCatching { askFile.writeText(JSONArray(snapshot).toString()) } }
+        viewModelScope.launch(studyDisk + NonCancellable) {
+            runCatching { if (erase) archive.erase() else archive.save(snapshot) }.onFailure {
+                withContext(Dispatchers.Main) { if (epoch == revision) notice = "تعذّر حفظ تغييرات سجلّ الأسئلة" }
+            }
+        }
     }
 
     // ---- النسخة الاحتياطية
@@ -569,14 +637,10 @@ class Library(val app:Application):AndroidViewModel(app) {
             .toList().forEach{remove(it)}
     }
 
-    private val history: Job
     init {
         Art.open(app)
         viewModelScope.launch{withContext(Dispatchers.IO){Shamela.prepare(app)};ready=true}
-        history=viewModelScope.launch{
-            val old=withContext(Dispatchers.IO){runCatching{arr(JSONArray(askFile.readText())).filter { it.optJSONObject("q") != null && it.optJSONObject("r") != null }}.getOrDefault(emptyList())}
-            if(asks.isEmpty() && revision==0)asks=old
-        }
+        loadAnswers()
         refresh()
     }
     private var lastRefresh=0L
@@ -636,10 +700,14 @@ class Library(val app:Application):AndroidViewModel(app) {
             finally { busy=false }
         }
     }
-    private fun switch(to:JSONObject?) {
+    private fun switch(to:JSONObject?, deleting: Boolean = false) {
         task?.cancel()
+        val oldClock = Focus(app, owner)
+        if (deleting) oldClock.erase() else { oldClock.pause(); Bell.quiet(app) }
+        if (deleting) forgetAsks() else clearStudy()
         vault.save(to);account=to;admin=false
         data=cached();version=prefs.getInt("version",0);changed=prefs.getBoolean("dirty",false)
+        loadAnswers()
         status="";conflict=false
         wards.clear();ward=null;circleKnown=false
         circle=runCatching{Circle(JSONObject(club.getString("j",null)!!))}.getOrNull()
@@ -662,7 +730,7 @@ class Library(val app:Application):AndroidViewModel(app) {
             sync()
             runCatching{request("logout",JSONObject(),token)}
         }
-        switch(null)
+        switch(null, deleting = password != null)
     }
     val libraryDir get()= File(app.filesDir,owner).apply { mkdirs() }
     fun file(b:Book):File {

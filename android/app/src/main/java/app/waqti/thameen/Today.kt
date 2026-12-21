@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -37,14 +38,14 @@ fun quests(s: Library): List<Quest> {
 }
 
 @Composable
-fun Today() {
+fun Today(focus: Focus) {
     val s = lib
     val n = nav
     val scroll = rememberScrollState()
     val far = with(LocalDensity.current) { 250.dp.roundToPx() }
     Strip { scroll.value > far }
     Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(scroll)) {
-        Hero()
+        Hero(focus)
         val now = s.current
         Column(fill.padding(horizontal = 22.dp).padding(top = 18.dp), Arrangement.spacedBy(26.dp)) {
             if (now != null) WhereYouLeft(now)
@@ -65,40 +66,76 @@ fun Today() {
 
 /** الترويسة: ساعة وِردك. الرمل الباقي في أعلاها هو ما بقي من يومك. */
 @Composable
-private fun Hero() {
+private fun Hero(focus: Focus) {
     val s = lib
     val n = nav
-    val t by seconds(true)
+    val orbit = DailyOrbit(s.goal, s.minutes, 0)
+    val t by seconds(orbit.remaining > 0)
     val light by tiltLight()
-    val part = s.minutes.toFloat() / s.goal
-    val f by animateFloatAsState(part.coerceAtMost(1f), tween(1400, easing = FastOutSlowInEasing), label = "sand")
-    val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val f by animateFloatAsState(orbit.fraction, tween(950, easing = FastOutSlowInEasing), label = "sand")
     val g = myGlass()
+    val sky = s.sky
     val dense = LocalDensity.current.density
-    // صور الساعة الكبيرة تُفتح وأنت هنا، فلا تنتظرها حين تبدأ الجلسة
     LaunchedEffect(g) { delay(1200); Art.warm(g, 420 * dense) }
-    val narrow = LocalConfiguration.current.screenWidthDp < 385
     val mic = voice { n.open("answer", text = question(it).toString()) }
-    Box(fill.height(bar + 322.dp)) {
-        HourDial(Modifier.matchParentSize().clipToBounds(), f)
-        Canvas(Modifier.align(Alignment.TopEnd).padding(top = bar + 30.dp, end = if (narrow) 14.dp else 27.dp).size(140.dp, 226.dp).press { n.open("focus") }.semantics { contentDescription = "الساعة الرملية، قرأت ${minutesWord(s.minutes)} من ${minutesWord(s.goal)}" }) {
-            hourglass(g, f, t, part < 1f, light * .0035f, 1.1f)
-        }
-        Column(Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = bar + 16.dp).width((LocalConfiguration.current.screenWidthDp - (if (narrow) 180 else 198)).dp)) {
-            Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(90.dp))
-            Spacer(Modifier.height(26.dp))
-            Txt("وِرد اليوم", 13, P.honey)
-            Head(
-                when { part >= 1f -> "اكتمل وِردك"; s.minutes == 0 -> minutesSaid(s.goal).let { if (s.goal in 3..10) it else "وِردك $it" }; else -> "بقيت ${minutesSaid(s.goal - s.minutes)}" },
-                if (narrow) 25 else 29, Color.White, Modifier.press { n.ask("goal") }, 2, tall = 1.4f
-            )
-            Txt(if (s.minutes == 0) "المس الساعة لتبدأ" else if (part > 1f) "قرأت ${minutesWord(s.minutes)}، والزيادة لك" else "قرأت ${ar(s.minutes)} من ${minutesWord(s.goal)}", 14, Color.White.copy(.84f), mod = Modifier.padding(top = 2.dp))
-            if (s.streak > 0) Row(Modifier.padding(top = 11.dp).press { n.open("journey") }.semantics(true) { contentDescription = "رحلتي، تتابع ${daysWord(s.streak)}" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Icon(I.LocalFireDepartment, null, Modifier.size(17.dp), P.honey); Txt(if (s.streak == 1) "أول يوم في تتابعك" else "${daysWord(s.streak)} متتابعة".replace("يومان متتابعة", "يومان متتابعان").replace("يومًا متتابعة", "يومًا متتابعًا"), 13, Color.White, true)
+    val bars = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    Box(fill.clockHorizon(sky, .77f, .255f)) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(29.dp)
+            .background(P.bg, RoundedCornerShape(topStart = 29.dp, topEnd = 29.dp)))
+        Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(bars).widthIn(max=720.dp).fillMaxWidth()) {
+            Row(fill.padding(horizontal=22.dp,vertical=10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(86.dp))
+                Row(Modifier.press { n.open("journey") }.semantics(true) {
+                    contentDescription = if (s.streak > 0) "رحلتي، تتابع " + daysWord(s.streak) else "رحلتي"
+                }.background(Color(0x53071A2C), CircleShape)
+                    .border(1.dp, Color.White.copy(.18f), CircleShape).padding(horizontal=11.dp,vertical=8.dp),
+                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Icon(if (s.streak > 0) I.LocalFireDepartment else I.Insights, null, Modifier.size(17.dp), P.honey)
+                    Txt(if (s.streak == 0) "رحلتي" else if (s.streak == 1) "أول يوم" else daysWord(s.streak),
+                        13, Color.White, true, lines=1)
+                    Icon(I.ChevronLeft, null, Modifier.size(14.dp), Color.White.copy(.72f))
+                }
             }
+            BoxWithConstraints(fill.padding(start=21.dp,end=6.dp,bottom=16.dp)) {
+                val small = maxWidth < 354.dp || LocalDensity.current.fontScale > 1.22f
+                val diam = minOf(maxWidth * (if (small) .48f else .525f),258.dp)
+                Row(fill, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.press { n.ask("goal") }.semantics(true) { contentDescription = "تغيير وِرد اليوم" },
+                            Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                            Txt("وِرد اليوم", 15, P.honey, true)
+                            Icon(I.EditNote, null, Modifier.size(19.dp), P.honey)
+                        }
+                        Head(when {
+                            orbit.remaining == 0 -> "اكتمل وِردك"
+                            orbit.credited == 0 -> minutesSaid(s.goal)
+                            else -> "بقيت " + minutesSaid(orbit.remaining)
+                        }, if (small) 24 else 29, Color.White, lines=3, tall=1.37f)
+                        Txt(if (orbit.credited == 0) "أضئ نجمتك الأولى" else "قرأت " + ar(orbit.credited) + " من " + minutesWord(s.goal),
+                            13, Color.White.copy(.9f), lines=3)
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.press {
+                            if (!focus.begun) { focus.aim(orbit.session); focus.plan(1) }
+                            n.open("focus")
+                        }.background(goldLeaf, CircleShape).heightIn(min=46.dp).padding(horizontal=if (small) 11.dp else 16.dp,vertical=7.dp),
+                            Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                            Icon(I.PlayArrow,null,Modifier.size(17.dp), Color(0xff392607))
+                            Txt(when {
+                                focus.begun -> "تابع الجلسة"
+                                orbit.remaining == 0 -> "زد ٥ دقائق"
+                                else -> "جلسة " + ar(orbit.session) + " د"
+                            }, 14, Color(0xff392607), true, lines=2, tall=1.35f)
+                        }
+                    }
+                    Canvas(Modifier.size(diam).press { n.open("focus") }.orbitDial(sky, {f}, {f}).semantics {
+                        contentDescription = "الساعة الرملية، قرأت " + minutesWord(s.minutes) + " من " + minutesWord(s.goal)
+                    }) {
+                        inset(0f,size.height * .116f) { hourglass(g, f, t, orbit.remaining > 0, light * .0035f, 1.1f) }
+                    }
+                }
+            }
+            Box(fill.padding(horizontal = 20.dp)) { AskBar("اسأل الكتب، أو ابحث عن كتاب", mic = mic) { n.open("ask") } }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(29.dp).background(P.bg, RoundedCornerShape(topStart = 29.dp, topEnd = 29.dp)))
-        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp)) { AskBar("اسأل الكتب، أو ابحث عن كتاب", mic = mic) { n.open("ask") } }
     }
 }
 
@@ -187,24 +224,7 @@ private val dayNames = listOf("الاثنين", "الثلاثاء", "الأرب�
 
 /** سبعة أيام، لكل يوم ساعته. */
 @Composable
-fun Week() {
-    val s = lib
-    val n = nav
-    Column(fill.press { n.open("journey") }, Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Head("أسبوعك", 19, mod = Modifier.weight(1f))
-            Txt(if (s.week == 0) "لم تبدأ بعد" else hours(s.week), 13, P.muted)
-        }
-        Row(fill, Arrangement.SpaceBetween) {
-            (6L downTo 0L).forEach { ago ->
-                val d = s.day.minusDays(ago)
-                val m = s.minutesOn(d)
-                val v by animateFloatAsState((m.toFloat() / s.goal).coerceIn(0f, 1f), tween(1100), label = "day")
-                Column(Modifier.width(44.dp).semantics(true) { contentDescription = "${ar(d.dayOfMonth)}، ${minutesWord(m)}" }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) { DayGlass(v); Txt(dayNames[d.dayOfWeek.value - 1], 11, if (ago == 0L) P.link else P.muted, ago == 0L, lines = 1) }
-            }
-        }
-    }
-}
+fun Week() = StarWeek()
 
 @Composable
 fun DayGlass(v: Float, mod: Modifier = Modifier.size(32.dp, 44.dp)) {
@@ -320,22 +340,21 @@ fun Welcome(done: () -> Unit) {
     val t by seconds(true)
     val glass = myGlass()
     val f by animateFloatAsState(goal / 120f, spring(dampingRatio = 1f, stiffness = 78f), label = "goal")
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff06162a))) {
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val usable = maxHeight - top - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val high = minOf(maxWidth, 402.dp, (usable - 376.dp).coerceAtLeast(130.dp))
-        val gap = ((usable - high - 376.dp) / 2).coerceAtLeast(0.dp)
-        val scroll = rememberScrollState()
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.toFloat() }
-            .skyDial(top + 120.dp + gap + high / 2, high, progress = { f }))
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(scroll).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.height(120.dp + gap), Alignment.Center) {
-                Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(144.dp))
+    BoxWithConstraints(Modifier.fillMaxSize().clockHorizon(s.sky, .69f, if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) .72f else .5f)) {
+        val bars = WindowInsets.safeDrawing.asPaddingValues()
+        val usable = (maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding()).coerceAtLeast(0.dp)
+        val wide = maxWidth > usable && maxWidth >= 565.dp && LocalDensity.current.fontScale <= 1.3f
+        val compact = usable < 670.dp
+        val high = if (wide) minOf(maxWidth * .43f, 316.dp, (usable-84.dp).coerceAtLeast(148.dp))
+            else minOf(maxWidth-48.dp, 404.dp, (usable - if (compact) 331.dp else 372.dp).coerceAtLeast(138.dp))
+        val intro: @Composable () -> Unit = {
+            Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(if (compact) 108.dp else 140.dp))
+            Spacer(Modifier.height(if (compact) 5.dp else 14.dp))
+            Canvas(Modifier.size(high).orbitDial(s.sky,{ f },{ 0f })) {
+                inset(0f, size.height*.117f) { hourglass(glass, f, t, true, glow = 1.1f) }
             }
-            Box(Modifier.height(high).fillMaxWidth(), Alignment.Center) {
-                Canvas(Modifier.size(high * .51f, high * .82f)) { hourglass(glass, f, t, true, glow = 1.1f) }
-            }
-            Spacer(Modifier.height(15.dp + gap))
+        }
+        val controls: @Composable () -> Unit = {
             Txt("كم من الوقت تريد أن تقرأ كل يوم؟", 16, Color.White, center = true)
             Head(minutesSaid(goal), 32, P.honey, center = true, tall = 1.4f)
             Slide(goal.toFloat(), 5f..120f, night = true) { goal = (it / 5).roundToInt() * 5 }
@@ -343,9 +362,21 @@ fun Welcome(done: () -> Unit) {
                 Txt("٥ دقائق", 13, Color.White.copy(.8f))
                 Txt("ساعتان", 13, Color.White.copy(.8f))
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (compact) 7.dp else 18.dp))
             Big("ابدأ", kind = 2) { s.set("goal", goal); s.set("hello", true); done() }
             Txt("يمكنك تغيير هدفك في أي وقت", 13, Color.White.copy(.78f), mod = Modifier.padding(vertical = 8.dp))
+        }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())
+            .heightIn(min=usable).padding(horizontal=22.dp,vertical=9.dp),
+            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+            if (wide) Row(Modifier.widthIn(max=960.dp).fillMaxWidth(),Arrangement.spacedBy(18.dp),Alignment.CenterVertically) {
+                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) { intro() }
+                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) { controls() }
+            } else Column(Modifier.widthIn(max=490.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                intro()
+                Spacer(Modifier.height(if (compact) 10.dp else 25.dp))
+                controls()
+            }
         }
     }
 }

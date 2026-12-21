@@ -251,7 +251,18 @@ fun Crown(
 ) {
     val n = nav
     Box(fill) {
-        Column(fill.dial(x, y).statusBarsPadding().padding(horizontal = 20.dp).padding(top = if (back) 8.dp else 16.dp, bottom = if (float != null) 74.dp else 46.dp)) {
+        val sky = lib.sky
+        Column(fill.clockHorizon(sky, .84f, if(x > 0f) x else .26f, y <= 0.dp)
+            .drawWithCache {
+                val c = Offset(size.width*x,y.toPx())
+                val r = maxOf(size.width, size.height)*.63f
+                val tint = Brush.verticalGradient(listOf(Color.Transparent,skies[sky].top.copy(.34f)))
+                val gold = skies[sky].light
+                onDrawBehind {
+                    if (x < 0f) for(i in 1..6) drawCircle(gold.copy(.085f),r*i/7f,c,style=androidx.compose.ui.graphics.drawscope.Stroke(.7.dp.toPx()))
+                    drawRect(tint)
+                }
+            }.statusBarsPadding().padding(horizontal = 20.dp).padding(top = if (back) 8.dp else 16.dp, bottom = if (float != null) 74.dp else 46.dp)) {
             Row(fill.heightIn(min = 46.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 if (back) Round(I.ArrowForward, "رجوع", Color.White, Color.White.copy(.13f)) { n.back() }
                 if (title.isNotBlank()) Head(title, if (back) 21 else 29, Color.White, Modifier.weight(1f).semantics { heading() }, if (back) 1 else 2, tall = 1.4f) else Spacer(Modifier.weight(1f))

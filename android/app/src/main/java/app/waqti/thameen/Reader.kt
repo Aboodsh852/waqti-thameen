@@ -23,6 +23,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
@@ -37,6 +38,7 @@ import androidx.core.view.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -189,7 +191,10 @@ fun Reader(b: Book, start: Int, find: String = "") {
         Keys.turn = turnPage.takeIf { asking == null && panel.isEmpty() }
         onDispose { if (Keys.turn === turnPage) Keys.turn = null }
     }
-    LaunchedEffect(auto) {
+    val reading = n.top?.key == LocalHere.current && n.sheet == null && panel.isEmpty() &&
+        touched == null && asking == null && footnote == null && narrator == 0 && (b.sh <= 0 || info != null)
+    LaunchedEffect(auto, reading) {
+        if (!reading) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             lastTouch = SystemClock.elapsedRealtime()
             while (true) {
@@ -219,8 +224,11 @@ fun Reader(b: Book, start: Int, find: String = "") {
             catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
         val words = info?.words ?: texts.getOrNull(page)?.count { it == ' ' } ?: 0
-        delay((words * 110L).coerceIn(3500, 22000))
-        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) s.turned(b, current, words)
+        // Count foreground reading seconds, excluding dialogs and time spent outside the app.
+        val started = s.sitting.seconds
+        val dwell = ((words * 110L).coerceIn(3500, 22000) + 999) / 1000
+        snapshotFlow { s.sitting.seconds }.first { it - started >= dwell }
+        s.turned(b, current, words)
     }
     var cheer by remember { mutableStateOf(false) }
     val reached = s.minutes >= s.goal
@@ -240,7 +248,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
             if (chrome || panel != "") c.show(WindowInsetsCompat.Type.systemBars()) else c.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
-    LaunchedEffect(s.sitting.asleep) { view.keepScreenOn = !s.sitting.asleep }
+    LaunchedEffect(s.sitting.asleep, reading) { view.keepScreenOn = reading && !s.sitting.asleep }
     val light = s.int("light", -1)
     LaunchedEffect(light) { window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = if (light < 0) -1f else (light / 100f).coerceAtLeast(.01f) } } }
     LaunchedEffect(auto, flow, chrome, panel, asking, touched, footnote, narrator, n.sheet) {
@@ -689,17 +697,29 @@ private fun Setting(title: String, value: Int, range: IntRange, change: (Int) ->
 private fun SittingSheet(b: Book, close: () -> Unit) {
     val s = lib
     Sheet("جلستك الآن", close) {
-        Column(fill, horizontalAlignment = Alignment.CenterHorizontally) {
-            Cased(172, 226) { HourglassView(myGlass(), (s.minutes.toFloat() / s.goal).coerceIn(0f, 1f), Modifier.size(124.dp, 200.dp), !s.sitting.asleep) }
-            Head(clock(s.sitting.seconds), 40, tall = 1.35f)
-            Txt("قرأت اليوم ${minutesWord(s.minutes)} من ${minutesWord(s.goal)}", 15, P.muted)
+        val orbit = DailyOrbit(s.goal, s.minutes, s.sitting.seconds % 60)
+        val g = myGlass()
+        Column(fill.clip(RoundedCornerShape(26.dp)).clockHorizon(s.sky, .72f).padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(178.dp).orbitDial(s.sky, { orbit.fraction }, { orbit.fraction })) {
+                inset(0f, size.height * .115f) { hourglass(g, orbit.fraction, 0f, false, glow = 1f) }
+            }
+            Head(clock(s.sitting.seconds), 35, Color.White, tall = 1.35f)
+            Txt(b.title, 14, Color.White, true, lines = 2, center = true)
+            Spacer(Modifier.height(10.dp))
+            OrbitStrip(orbit, false, false) {}
+        }
+        nextReward(s.allMinutes, s.grains)?.let { reward ->
+            Txt(reward.label, 15, P.link, true)
+            Meter(reward.fraction)
         }
         Row(fill, Arrangement.SpaceEvenly) {
             Fact(ar(s.sitting.pages), "صفحات الجلسة")
             if (s.speed > 0) Fact(ar(s.speed), "كلمة في الدقيقة")
             if (s.pace(b) > 0) Fact(clock(s.pace(b)), "للصفحة الواحدة")
         }
-        Txt("يتوقف العدّاد وحده إذا تركت الكتاب ثلاث دقائق، فلا يُحسب لك إلا ما قرأته.", 14, P.muted)
+        Txt("يتوقّف العدّ عند فتح القوائم أو مغادرة الكتاب وبعد ثلاث دقائق من السكون.", 14, P.muted)
+        Big("تابع القراءة", I.MenuBook) { close() }
     }
 }
 

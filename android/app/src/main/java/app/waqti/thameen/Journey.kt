@@ -59,6 +59,8 @@ fun Journey() {
         }
     }) {
         Cabinet()
+        SkyCollection()
+        StarWeek(true)
         Column(Modifier.padding(top = 4.dp)) {
             Stat(I.LocalFireDepartment, "أطول تتابع", daysWord(s.longestStreak)); Stat(I.Schedule, "أطول جلسة", minutesWord(s.int("longest") / 60)); Stat(I.EventAvailable, "أيام قرأت فيها", daysWord(s.readingDays))
             if (s.speed > 0) Stat(I.Bolt, "سرعتك", "${ar(s.speed)} كلمة في الدقيقة")

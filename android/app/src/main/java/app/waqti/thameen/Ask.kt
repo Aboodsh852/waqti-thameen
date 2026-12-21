@@ -64,6 +64,24 @@ class Reply(j: JSONObject) {
 }
 
 /** السؤال كما يُرسل. [page] من صفر. */
+private fun String.studyLimit(n: Int): String {
+    if (length <= n) return this
+    return take(if (n > 0 && this[n - 1].isHighSurrogate()) n - 1 else n)
+}
+
+internal fun studyExcerpt(own: String, pick: String): String {
+    val text = own.trim()
+    val limit = 6800
+    val needle = pick.trim().studyLimit(220)
+    val hit = if (needle.isEmpty()) -1 else text.indexOf(needle)
+    if (text.length <= limit || hit < 0) return text.studyLimit(limit).trim()
+    var start = (hit - (limit - 900) / 2).coerceIn(0, text.length - limit)
+    if (start > 0 && text[start].isLowSurrogate()) start--
+    return text.substring(start).studyLimit(limit).trim()
+}
+
+internal fun JSONObject.personalPrompt() = has("text") || has("_book")
+
 fun question(text: String, mode: String = "ask", deep: Boolean = false, hall: Int = 0, only: Book? = null, before: String = "", b: Book? = null, page: Int = -1, pick: String = "", own: String = ""): JSONObject {
     val j = obj("q" to text.trim(), "mode" to mode)
     if (deep) j.put("deep", true)
@@ -72,9 +90,13 @@ fun question(text: String, mode: String = "ask", deep: Boolean = false, hall: In
     if (before.isNotBlank()) j.put("before", before.take(700))
     if (b != null) {
         j.put("title", b.title).put("author", b.author)
-        if (b.sh > 0 && page >= 0) j.put("page", obj("book" to b.sh, "page" to page + 1)) else if (own.isNotBlank()) j.put("text", own.take(6800))
+        if (b.sh > 0 && page >= 0) j.put("page", obj("book" to b.sh, "page" to page + 1))
+        else if (b.sh <= 0) {
+            j.put("_book",b.id).put("_page",page)
+            if (own.isNotBlank()) j.put("text", studyExcerpt(own, pick))
+        }
     }
-    if (pick.isNotBlank()) j.put("pick", pick.take(900))
+    if (pick.isNotBlank()) j.put("pick", pick.studyLimit(900))
     return j
 }
 
@@ -93,13 +115,14 @@ object Asker {
 
     /** يسأل الخادم ويتابع مراحله. فإن لم يكن متاحًا عرض المواضع من خدمة الشاملة مباشرة. */
     suspend fun ask(s: Library, q: JSONObject, stage: (JSONObject) -> Unit): JSONObject {
+        rehearsal?.let { mock -> return mock("ask") ?: throw ServiceError("off") }
         var why = ""
         try { return stream(s, q, stage) }
         catch (e: CancellationException) { throw e }
         catch (e: ServiceError) { if (e.code in listOf("yours", "question", "page")) throw e; why = e.code }
         catch (_: IOException) { }
         // الشرح والتلخيص والاختبار صياغة لا بحث، فلا بديل لها بلا خادم
-        if (q.optString("pick").isBlank() && q.optString("q").isBlank()) throw ServiceError(if (why == "spent") why else "off")
+        if (q.personalPrompt() || (q.optString("pick").isBlank() && q.optString("q").isBlank())) throw ServiceError(if (why == "spent") why else "off")
         return passages(q, stage).also { if (why == "spent") it.put("spent", true) }
     }
 
@@ -108,8 +131,9 @@ object Asker {
         val job = currentCoroutineContext()[Job]?.invokeOnCompletion { runCatching { c.disconnect() } }
         try {
             c.connectTimeout = 12000; c.readTimeout = 80000; c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.3"); c.setRequestProperty("x-device", s.device)
-            val bytes = q.toString().toByteArray()
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.5"); c.setRequestProperty("x-device", s.device)
+            val wire = if (!q.has("_book")) q else JSONObject(q.toString()).apply { remove("_book"); remove("_page") }
+            val bytes = wire.toString().toByteArray()
             c.setFixedLengthStreamingMode(bytes.size); c.outputStream.use { it.write(bytes) }
             if (c.responseCode !in 200..299) throw ServiceError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") }.getOrDefault("network"))
             c.inputStream.bufferedReader().use { r ->
@@ -119,7 +143,7 @@ object Asker {
                     val j = JSONObject(l.substring(5))
                     when (j.optString("t")) {
                         "stage", "quote" -> withContext(Dispatchers.Main) { stage(j) }
-                        "answer" -> { if (j.has("left")) withContext(Dispatchers.Main) { s.asksLeft = j.optInt("left") }; return@withContext j }
+                        "answer" -> return@withContext j
                         "error" -> throw ServiceError(j.optString("code"))
                     }
                 }
@@ -135,7 +159,7 @@ object Asker {
             val c = URL("https://mcp.shamela.ws").openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 12000; c.readTimeout = 25000; c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.3")
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json, text/event-stream"); c.setRequestProperty("User-Agent", "WaqtiThameen/2.5")
                 c.outputStream.use { it.write(obj("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to obj("name" to name, "arguments" to args)).toString().toByteArray()) }
                 var t = c.inputStream.bufferedReader().use { it.readText() }
                 if (t.startsWith("event:") || t.contains("\ndata:") || t.startsWith("data:")) t = t.lines().last { it.startsWith("data:") }.drop(5)
@@ -242,7 +266,21 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
     var hall by rememberSaveable { mutableIntStateOf(0) }
     var choose by remember { mutableStateOf(false) }
     var books by remember { mutableStateOf<List<Book>>(emptyList()) }
-    LaunchedEffect(Unit) { s.countAsks() }
+    val saved = s.asks
+    val marks = s.quotes
+    var matches by remember(s.owner) { mutableStateOf<List<RecallHit>>(emptyList()) }
+    LaunchedEffect(s.owner) { s.countAsks() }
+    LaunchedEffect(text, saved, marks, only?.id, hall, deep) {
+        matches = emptyList()
+        if (text.trim().length < 2) return@LaunchedEffect
+        val term = text.trim()
+        val selectedHall = hall
+        val request = question(term, deep=deep, hall=selectedHall, only=only)
+        delay(165)
+        matches = withContext(Dispatchers.Default) {
+            ReadingRecall.find(term,request,saved,marks,only?.id,selectedHall)
+        }
+    }
     LaunchedEffect(text, s.ready) { delay(140); books = if (text.trim().length < 2 || only != null) emptyList() else withContext(Dispatchers.Default) { Shamela.find(text, 5) } }
     fun go(t: String) { keys?.hide(); n.open("answer", only, text = question(t, deep = deep, hall = hall, only = only).toString()) }
     val list = rememberLazyListState()
@@ -251,7 +289,9 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
         item {
             Crown(if (inner) (if (only != null) "اسأل هذا الكتاب" else "اسأل الكتب") else "", if (only != null) only.title else "", inner, x = if (inner) -.05f else .5f, y = if (inner) (-14).dp else 96.dp, float = { Entry(text, if (only != null) "عمّ تريد أن تسأله؟" else if (inner) "اسأل، أو اكتب اسم كتاب" else "عمّ تريد أن تسأل؟", inner, send = { go(text) }) { text = it } }) {
                 if (!inner) Column(fill.padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    HourglassView(myGlass(), .42f, Modifier.size(62.dp, 100.dp), true, glow = .8f)
+                    Box(Modifier.size(116.dp).orbitDial(s.sky, { .42f }, { s.minutes.toFloat()/s.goal }),Alignment.Center) {
+                        HourglassView(myGlass(), .42f, Modifier.size(54.dp, 88.dp), true, glow = .8f)
+                    }
                     Head("اسأل الكتب", 30, Color.White, Modifier.padding(top = 8.dp), center = true)
                     Txt("الجواب من الكتب وحدها، ومع كل قولٍ موضعه", 14, Color.White.copy(.86f), center = true)
                     Drops(s.asksLeft)
@@ -265,14 +305,10 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
             }
         }
         if (deep) item { Txt("يبحث مرتين ويتوسّع في الأقوال وأدلتها. أبطأ قليلًا.", 13, P.muted, mod = Modifier.padding(horizontal = 22.dp)) }
+        if (matches.isNotEmpty()) item {
+            RecallResults(matches) { keys?.hide() }
+        }
         if (text.trim().length > 1 && only == null) {
-            val previous = s.asks.filter { normalize(titleOf(it.getJSONObject("q"))).contains(normalize(text)) }.take(3)
-            if (previous.isNotEmpty()) item {
-                Column(fill.padding(horizontal = 20.dp).background(P.cream, round).padding(horizontal = 13.dp)) {
-                    Head("من ذاكرتك · بلا رصيد", 16, P.amber, Modifier.padding(top = 12.dp))
-                    previous.forEach { Asked(it) }
-                }
-            }
             item { Column(Modifier.padding(horizontal = 20.dp)) { Line(I.Ask, "اسأل الكتب: ${text.trim()}") { go(text) }; Line(I.ManageSearch, "ابحث داخل النصوص عن هذه الكلمات") { keys?.hide(); n.open("search", arg = 1, text = text.trim()) } } }
             items(books, key = { it.id }) { Box(Modifier.padding(horizontal = 20.dp)) { BookLine(it) } }
         } else {
@@ -281,6 +317,9 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
                     Section(if (only != null) "أسئلة تناسبه" else "جرّب أن تسأل")
                     (if (only != null) listOf("ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟") else tries).forEach { q -> Line(null, q) { go(q) } }
                 }
+            }
+            if (s.hasLegacyAnswers && only == null) item {
+                Box(fill.padding(horizontal=20.dp)) { Line(I.History, "سجلّ سابق على هذا الجهاز", "مراجعة خيارات الاستيراد") { n.open("asks") } }
             }
             if (s.asks.isNotEmpty() && only == null) item {
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 14.dp)) {
@@ -300,24 +339,81 @@ private val modeNames = mapOf("explain" to "اشرح الصفحة", "compare" to
 private fun titleOf(q: JSONObject) = q.optString("q").ifBlank { modeNames[q.optString("mode")].orEmpty() }
 
 @Composable
+private fun RecallResults(results: List<RecallHit>, hide: () -> Unit) {
+    val n = nav
+    val s = lib
+    Column(fill.padding(horizontal=18.dp,vertical=8.dp).clip(round).background(P.card).border(1.dp,P.line,round)) {
+        Row(fill.clockHorizon(s.sky,.84f,.36f,true).padding(horizontal=15.dp,vertical=11.dp),
+            Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+            Icon(I.Bookmark,null,Modifier.size(18.dp),P.honey)
+            Head("من قراءاتك",17,Color.White,Modifier.weight(1f))
+            Txt("على جهازك  ·  بلا خصم",12, Color.White,true)
+        }
+        results.forEachIndexed { i,hit ->
+            if (i > 0) Box(fill.padding(horizontal=14.dp).height(1.dp).background(P.line))
+            Column(fill.press {
+                hide()
+                val q = hit.saved?.optJSONObject("q")
+                if (q != null) n.open("answer",arg=1,text=q.toString())
+                else hit.mark?.let { mark ->
+                    val book = s.find(mark.optString("b"))
+                    when {
+                        book == null -> s.notice = "لم يعد الكتاب متاحًا على الجهاز"
+                        book.readable -> n.read(book,mark.optInt("p"),mark.optString("x"))
+                        else -> n.open("book",book)
+                    }
+                }
+            }.padding(horizontal=14.dp,vertical=11.dp), Arrangement.spacedBy(4.dp)) {
+                Row(fill,Arrangement.spacedBy(7.dp),Alignment.CenterVertically) {
+                    val what = if(hit.exact) "الجواب نفسه محفوظ" else if(hit.mark != null) "من تظليلاتك" else "جواب محفوظ"
+                    Txt(what,12,P.link,true)
+                    if(hit.mark != null) Txt(hit.mark.optString("n"),12,P.muted,lines=1)
+                    Spacer(Modifier.weight(1f))
+                    Icon(I.ChevronLeft,null,Modifier.size(17.dp),P.amber)
+                }
+                Head(hit.title,16,P.ink,lines=2)
+                if (hit.excerpt.isNotBlank()) Txt(hit.excerpt,15,P.muted,lines=2,tall=1.55f)
+            }
+        }
+    }
+}
+
+@Composable
 private fun Asked(a: JSONObject) {
     val n = nav
     val q = a.getJSONObject("q")
-    Line(I.History, titleOf(q), q.optString("title").take(22)) { n.open("answer", text = q.toString()) }
+    Line(I.History, titleOf(q), q.optString("title").take(22)) { n.open("answer", arg = 1, text = q.toString()) }
 }
 
 @Composable
 fun AsksPage() {
     val s = lib
-    Page("أسئلتك", extra = { if (s.asks.isNotEmpty()) Round(I.DeleteOutline, "امسح الأسئلة", Color.White, Color.White.copy(.13f)) { s.forgetAsks() } }, gap = 0) {
-        if (s.asks.isEmpty()) Txt("لا أسئلة محفوظة.", 15, P.muted)
+    var confirm by remember { mutableStateOf(false) }
+    var legacy by remember { mutableStateOf(false) }
+    Page("أسئلتك", extra = {
+        if (s.asks.isNotEmpty() || s.hasLegacyAnswers)
+            Round(I.DeleteOutline, "امسح الأسئلة", Color.White, Color.White.copy(.13f)) { confirm=true }
+    }, gap = 0) {
+        if (s.hasLegacyAnswers) Line(I.History, "سجلّ سابق على هذا الجهاز", "قرّر إن كنت تريد ضمّه إلى حسابك") { legacy = true }
+        if (s.asks.isEmpty()) Txt("لا أسئلة محفوظة في هذا الملف الشخصي.", 15, P.muted)
         s.asks.forEach { Asked(it) }
+    }
+    if (legacy) Sheet("سجلّ سابق على هذا الجهاز", { legacy=false }) {
+        Txt("كانت النسخة السابقة تحفظ أسئلة كل من استخدم هذا الجهاز في ملف واحد. استوردها فقط إذا كانت تخصّك. لن تُرفع إلى الخادم.",15,P.muted)
+        Big("استيراد أسئلتي إلى هذا الملف") { s.importAnswers(); legacy=false }
+        Big("اتركها منفصلة",kind=1) { legacy=false }
+    }
+    if (confirm) Sheet("مسح سجلّ الأسئلة؟", {confirm=false}) {
+        Txt(if(s.hasLegacyAnswers) "ستُحذف الأسئلة المحفوظة لهذا الملف والسجلّ القديم المشترك على الجهاز." else "ستُحذف إجابات هذا الملف من الجهاز. ستبقى تظليلاتك وكتبك.",15,P.muted)
+        Big("إبقاء الأسئلة") { confirm=false }
+        Big("مسح السجلّ",kind=1) { s.forgetAsks();confirm=false }
     }
 }
 
 // ================================================================ صفحة الجواب
 @Composable
-fun AnswerPage(raw: String, only: Book?) {
+fun AnswerPage(raw: String, only: Book?, savedOnly: Boolean = false) {
+    val s = lib
     val n = nav
     val q = remember(raw) { JSONObject(raw) }
     var more by rememberSaveable { mutableStateOf("") }
@@ -331,7 +427,16 @@ fun AnswerPage(raw: String, only: Book?) {
             Crown(if (q.optString("mode") == "ask") "سؤالك" else q.optString("title"), extra = { reply?.takeIf { it.points.isNotEmpty() }?.let { r -> Round(I.Share, "شارك الجواب", Color.White, Color.White.copy(.13f)) { shareText(ctx, spoken(titleOf(q), r)) } } }) {
                 Head(titleOf(q), if (titleOf(q).length > 60) 20 else 24, Color.White, Modifier.padding(top = 8.dp, end = 10.dp), tall = 1.5f)
             }
-            Column(fill.padding(horizontal = 22.dp)) { Answer(q, { reply = it }) { c -> n.read(c.open(), c.page - 1, c.quote) } }
+            Column(fill.padding(horizontal = 22.dp)) {
+                Answer(q, { reply = it }, savedOnly = savedOnly) { c ->
+                    when {
+                        c.book > 0 && c.page > 0 -> n.read(c.open(),c.page - 1,c.quote)
+                        q.has("_book") && s.find(q.optString("_book"))?.readable == true ->
+                            s.find(q.optString("_book"))?.let { n.read(it, q.optInt("_page", -1), c.quote) }
+                        else -> s.notice = "هذا شاهد من نصّك المحفوظ. افتح الكتاب من مكتبتك."
+                    }
+                }
+            }
             Spacer(Modifier.navigationBarsPadding().height(96.dp))
         }
         if (reply != null && !reply!!.plain) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(P.bg.copy(0f), P.bg, P.bg))).navigationBarsPadding().imePadding().padding(horizontal = 18.dp).padding(top = 22.dp, bottom = 12.dp)) {
@@ -348,26 +453,41 @@ fun spoken(title: String, r: Reply) = buildString {
 
 /** يسأل ثم يعرض: المراحل، فالجواب، فالمواضع. */
 @Composable
-fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, open: (Cite) -> Unit) {
+fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, savedOnly: Boolean = false, open: (Cite) -> Unit) {
     val s = lib
     val id = remember(q) { requestId(q) }
-    val previous = remember(id) { s.answerTo(id) }
-    var reply by remember(id) { mutableStateOf(previous?.let { Reply(it) }) }
-    var stage by remember(id) { mutableStateOf(listOf<JSONObject>()) }
-    var error by remember(id) { mutableStateOf("") }
-    var code by remember(id) { mutableStateOf("") }
-    var go by remember(id) { mutableIntStateOf(0) }
-    LaunchedEffect(id, go) {
+    val previous = remember(id,s.owner) { s.answerTo(id) }
+    var reply by remember(id, s.owner) { mutableStateOf(previous?.let { Reply(it) }) }
+    var stage by remember(id, s.owner) { mutableStateOf(listOf<JSONObject>()) }
+    var error by remember(id, s.owner) { mutableStateOf("") }
+    var code by remember(id, s.owner) { mutableStateOf("") }
+    var go by remember(id, s.owner) { mutableIntStateOf(0) }
+    var approved by remember(id, s.owner) { mutableStateOf(false) }
+    val consent = q.personalPrompt() && !approved
+    LaunchedEffect(id, s.owner, go, approved, savedOnly) {
         if (reply != null) { got(reply); return@LaunchedEffect }
+        if (savedOnly || consent) return@LaunchedEffect
         error = ""; stage = emptyList()
         try {
-            val j = s.askOnce(q) { stage = stage + it }
+            val j = s.askOnce(q, retry = go > 0, localApproved = approved) { stage = stage + it }
             val r = Reply(j); reply = r; got(r)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { code = (e as? ServiceError)?.code.orEmpty(); error = message(e) }
     }
     val r = reply
     when {
         error.isNotEmpty() -> Column(Modifier.padding(top = 12.dp)) { if (code == "yours") { Head("انتهت أسئلتك الأربعة اليوم", 20); Txt("تتجدد غدًا. وأجوبتك السابقة محفوظة في «أسئلتك».", 15, P.muted) } else Oops(error) { go++ } }
+        savedOnly && r == null -> Txt("لم يعُد هذا الجواب في سجلّك. لم يُرسل أي سؤال.",15,P.muted)
+        r == null && consent -> Column(fill, Arrangement.spacedBy(10.dp)) {
+            Head("راجع النص قبل إرساله", 20)
+            Txt("نشارك مع خدمة الأسئلة سؤالك وعنوان الكتاب واسم المؤلّف والنص أدناه. لن نرفع الملف.", 14, P.muted)
+            val shared = listOf(q.optString("text"), q.optString("pick"), q.optString("before"))
+                .filter { it.isNotBlank() }.distinct().joinToString("\n\n")
+            if (shared.isNotBlank()) Box(fill.heightIn(max = 178.dp).background(P.cream, RoundedCornerShape(16.dp))
+                    .verticalScroll(rememberScrollState()).padding(14.dp)) {
+                Txt(shared, 16, P.ink, font = Taha, tall = 1.7f)
+            }
+            Big("أرسل السؤال مع النص") { approved = true }
+        }
         r == null -> Seeking(stage, open)
         else -> {
             if (previous != null) Txt("من أسئلتك المحفوظة · لم تُخصم من حصتك", 13, P.link, true)
@@ -420,8 +540,15 @@ private fun Shown(q: JSONObject, r: Reply, open: (Cite) -> Unit) {
             Txt(if (r.outside) "اسأل عمّا في كتب التفسير والحديث والفقه والتاريخ والأدب واللغة." else "لا نكتب لك جوابًا بلا نص يدل عليه. جرّب صياغة أخرى أو كلمات أقرب إلى لفظ الكتب.", 15, P.muted)
         }
         if (r.plain && !r.none) Txt("هذه مواضع تتصل بسؤالك من المكتبة الشاملة. " + if (r.spent) "انتهت حصة الصياغة الذكية لليوم، وتتجدد غدًا." else "الصياغة الذكية غير متاحة الآن.", 14, P.muted)
-        if (r.points.isNotEmpty() && r.pages > 0) Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(I.Verified, null, Modifier.size(17.dp), P.link); Txt("قرأ ${pagesWord(r.pages)} من ${booksWord(r.books)}، والاقتباسات مطابقة لنصها", 12, P.link)
+        if (r.points.isNotEmpty() && r.pages > 0) {
+            val proofs = r.points.flatMap { it.cites }.distinctBy { Triple(it.book, it.page, it.quote) }
+            Row(fill.background(P.soft,round).padding(horizontal=13.dp,vertical=11.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+                Icon(I.Verified,null,Modifier.size(22.dp), P.link)
+                Column(Modifier.weight(1f)) {
+                    Txt(when (proofs.size) { 1 -> "شاهد من النص"; 2 -> "شاهدان من النص"; in 3..10 -> ar(proofs.size) + " شواهد من النصوص"; else -> ar(proofs.size) + " شاهدًا" },14,P.link,true)
+                    Txt("شمل البحث " + pagesWord(r.pages) + " من " + booksWord(r.books),12,P.muted)
+                }
+            }
         }
         if (r.lead.isNotBlank()) SelectionContainer { Txt(r.lead, 20, P.ink, font = Taha, tall = 1.85f) }
         Ages(r)

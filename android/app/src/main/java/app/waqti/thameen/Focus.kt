@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,8 +35,12 @@ import kotlin.math.*
  * يُحفظ وقت البدء على الجهاز، فتبقى الساعة صحيحة لو أُغلق التطبيق أو الشاشة.
  */
 @Stable
-class Focus(private val ctx: Context) {
-    private val p = ctx.getSharedPreferences("focus", 0)
+class Focus(private val ctx: Context, owner: String = "guest") {
+    private val p = ctx.getSharedPreferences("focus",0).let { previous ->
+        if (!previous.contains("owner")) previous.edit().putString("owner",owner).apply()
+        if (previous.getString("owner",null) == owner) previous else ctx.getSharedPreferences("focus-$owner",0)
+    }
+    fun erase() { reset(); p.edit().clear().apply() }
     var running by mutableStateOf(p.getBoolean("run", false)); private set
     var begun by mutableStateOf(p.getBoolean("begun", false)); private set
     private var from by mutableLongStateOf(p.getLong("from", 0))
@@ -62,12 +67,12 @@ class Focus(private val ctx: Context) {
         return ((remaining + 999) / 1000).coerceIn(0, 300).toInt()
     }
     private fun keep() = p.edit().putString("process",process).putLong("breakTick", breakTick).putInt("boot",boot).putLong("tick",tick).putBoolean("run", running).putBoolean("begun", begun).putLong("from", from).putLong("held", held).putInt("target", target).putString("book", book).putInt("rounds", rounds).putInt("done", done).putLong("rest", rest).apply()
-    fun aim(m: Int) { target = m; keep(); if (running) Bell.focus(ctx, this) }
+    fun aim(m: Int) { if (begun) return; target = m.coerceIn(0, 180); if (target == 0) rounds = 1; keep() }
     fun read(b: Book?) { book = b?.id.orEmpty(); keep() }
-    fun plan(n: Int) { rounds = n; done = 0; keep() }
-    fun start() { if (running) return; rest = 0; tick = SystemClock.elapsedRealtime(); from = System.currentTimeMillis(); running = true; begun = true; keep(); Bell.focus(ctx, this) }
+    fun plan(n: Int) { if (begun) return; rounds = if (target == 0) 1 else n.coerceIn(1, 4); done = 0; keep() }
+    fun start() { if (running) return; rest = 0; breakTick = -1; tick = SystemClock.elapsedRealtime(); from = System.currentTimeMillis(); running = true; begun = true; keep(); Bell.focus(ctx, this) }
     fun pause() { if (!running) return; held += span(); running = false; keep(); Bell.quiet(ctx) }
-    fun reset() { running = false; begun = false; held = 0; done = 0; rest = 0; keep(); Bell.quiet(ctx) }
+    fun reset() { running = false; begun = false; held = 0; done = 0; rest = 0; breakTick = -1; tick = -1; keep(); Bell.quiet(ctx) }
     /** أنهى جولة: تُحفظ دقائقها وتبدأ استراحة خمس دقائق. */
     fun breathe() { running = false; held = 0; done++; breakTick = SystemClock.elapsedRealtime() + 300_000; rest = System.currentTimeMillis() + 300_000; keep(); Bell.quiet(ctx) }
 }
@@ -108,8 +113,8 @@ fun FocusScreen(f: Focus) {
         m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(l, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { m.unregisterListener(l) }
     }
-    LaunchedEffect(down, faceDown) {
-        if (!faceDown) return@LaunchedEffect
+    LaunchedEffect(down, faceDown, panel) {
+        if (!faceDown || panel.isNotEmpty()) return@LaunchedEffect
         delay(700)
         if (down && !f.running && f.resting() == 0) { f.start(); touch.performHapticFeedback(HapticFeedbackType.LongPress) }
         else if (!down && f.running) { f.pause(); touch.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -118,7 +123,11 @@ fun FocusScreen(f: Focus) {
     val goal = f.target * 60
     val part = if (rest > 0) 1 - rest/300f else if (goal == 0) (now % 3600) / 3600f else (now.toFloat() / goal).coerceAtMost(1f)
     val hit = goal > 0 && now >= goal
-    LaunchedEffect(hit) { if (hit && f.running) { touch.performHapticFeedback(HapticFeedbackType.LongPress); Chime.ring() } }
+    var wasHit by remember { mutableStateOf(hit) }
+    LaunchedEffect(hit) {
+        if (hit && !wasHit && f.running) { touch.performHapticFeedback(HapticFeedbackType.LongPress); Chime.ring() }
+        wasHit = hit
+    }
     var rested by remember { mutableStateOf(false) }
     LaunchedEffect(rest > 0) { if (rest > 0) rested = true else if (rested) { rested = false; Chime.ring() } }
 
@@ -126,7 +135,7 @@ fun FocusScreen(f: Focus) {
     val turn = remember { Animatable(0f) }
     var flipping by remember { mutableStateOf(false) }
     fun flip() {
-        if (flipping) return
+        if (flipping || f.running || f.resting() > 0) return
         flipping = true
         scope.launch {
             try {
@@ -139,52 +148,77 @@ fun FocusScreen(f: Focus) {
     }
     var idle by remember { mutableIntStateOf(0) }
     LaunchedEffect(f.running) { idle = 0; while (f.running) { delay(1000); idle++ } }
-    val calm = f.running && idle > 12 && panel.isEmpty() && !(hit && f.done + 1 < f.rounds)
-    val veil by animateFloatAsState(if (calm) 0f else 1f, tween(900), label = "calm")
-    val t by seconds(f.running && !hit)
+    val accessibility = ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+    val calm = f.running && idle > 12 && panel.isEmpty() && !hit && !accessibility.isTouchExplorationEnabled
+    val sleeping by rememberUpdatedState(calm)
+    val orbit = DailyOrbit(s.goal, s.minutes, if (f.begun && rest == 0) now else 0)
+    val style = s.sky
+    val flare = remember { Animatable(1f) }
+    var reached by remember { mutableIntStateOf(orbit.stars) }
+    LaunchedEffect(orbit.stars, f.running) {
+        val light = f.running && orbit.stars > reached
+        reached = orbit.stars
+        if (light && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            flare.snapTo(0f)
+            flare.animateTo(1f, tween(1150))
+        } else flare.snapTo(1f)
+    }
+    val flowing = (f.running && !hit) || rest > 0
+    val t by seconds(flowing)
     val g = myGlass()
-    // قبل القلب: الرمل كله ساكن في الأسفل، كأي ساعة رملية لم تُقلب بعد
-    val resting = !f.begun || !f.running && now == 0 && f.done > 0
-    val fall = rememberFall(f.running && !hit)
+    val resting = rest == 0 && (!f.begun || !f.running && now == 0 && f.done > 0)
+    val fall = rememberFall(flowing)
     val book = s.find(f.book)
     fun finish() {
-        val m = (now + 30) / 60
+        val m = (f.elapsed() + 30) / 60
         if (book?.own == true && m > 0 && panel != "page") { f.pause(); panel = "page"; return }
         f.reset(); player.stop(); n.back()
         if (m > 0) s.log(m, book)
     }
     val display = clock(if (rest > 0) rest else if (goal == 0) now else abs(goal - now))
     val faint = Color.White.copy(.13f)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff06162a)).pointerInput(Unit) {
-        awaitPointerEventScope {
-            var waking = false
-            while (true) {
-                val e = awaitPointerEvent(PointerEventPass.Initial)
-                if (idle > 12 && panel.isEmpty() && !(f.target > 0 && f.elapsed() >= f.target * 60 && f.done + 1 < f.rounds)) waking = true
-                if (waking) e.changes.forEach { it.consume() }
-                if (e.changes.none { it.pressed }) waking = false
-                idle = 0
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    BoxWithConstraints(Modifier.fillMaxSize().clockHorizon(style, .67f, if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) .75f else .5f)
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                var waking = false
+                while (true) {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (sleeping) waking = true
+                    if (waking) e.changes.forEach { it.consume() }
+                    if (e.changes.none { it.pressed }) waking = false
+                    idle = 0
+                }
             }
-        }
-    }) {
-        val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val usable = maxHeight - bar - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val area = minOf(usable * .51f, (usable - 415.dp).coerceAtLeast(150.dp), maxWidth, 468.dp)
-        val digitWidth = maxWidth.value - 44f
+        }) {
+        val bars = WindowInsets.safeDrawing.asPaddingValues()
+        val usable = maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding()
+        val width = maxWidth - bars.calculateLeftPadding(LayoutDirection.Ltr) - bars.calculateRightPadding(LayoutDirection.Ltr)
+        val wide = width >= 595.dp && width > usable && !largeText && !calm
+        val compact = usable < 735.dp || width < 360.dp || largeText
+        val rail = if (compact) 12.dp else 20.dp
+        val dialWidth = if (wide) (width - rail*3) * .46f else width - rail*2
+        val density = LocalDensity.current
+        var headHeight by remember { mutableStateOf(54.dp) }
+        var captionHeight by remember { mutableStateOf(if (compact) 77.dp else 98.dp) }
+        var controlHeight by remember { mutableStateOf(if (compact) 254.dp else 297.dp) }
+        val gap = if (compact) 7.dp else 12.dp
+        val available = usable - captionHeight - gap - (if (calm) 0.dp else headHeight) -
+            (if (wide || calm) 0.dp else controlHeight + gap)
+        val ideal = minOf(dialWidth, available.coerceAtLeast(if (wide) 110.dp else 140.dp), if (calm) 520.dp else 428.dp)
+        val diameter by animateDpAsState(ideal, tween(360, easing=FastOutSlowInEasing), label="glass-size")
         val scroll = rememberScrollState()
-        val drift = (usable - area - 225.dp).coerceIn(0.dp, 86.dp) * (1f - veil)
-        val mid = bar + 58.dp + area / 2 + drift
         val arc by animateFloatAsState(part, tween(if (part == 0f) 0 else 400), label="dial")
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.toFloat() }
-            .skyDial(mid, area, progress = { arc }))
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(scroll).heightIn(min = usable).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(fill.padding(top = 8.dp).height(50.dp).alpha(veil), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Round(I.ArrowForward, "رجوع", Color.White, faint) { n.back() }
-                Head(if (f.rounds > 1 && f.begun) "الجولة ${ar((f.done + 1).coerceAtMost(f.rounds))} من ${ar(f.rounds)}" else "ساعة القراءة", 18, Color.White)
-                Round(I.Filter, "خيارات الجلسة", Color.White, faint) { panel = "more" }
-            }
-            Canvas(Modifier.offset(y = drift).height(area).fillMaxWidth().semantics { contentDescription = if (resting) "ساعة رملية. أدرها بإصبعك لتبدأ" else "ساعة رملية" }.pointerInput(resting, flipping) {
-                if (flipping) return@pointerInput
+        val dial: @Composable () -> Unit = {
+            Canvas(Modifier.size(diameter).orbitDial(style, { arc }, { orbit.fraction }, { flare.value })
+                .semantics { contentDescription = when {
+                    rest > 0 -> "ساعة الاستراحة"
+                    resting -> "اقلب الساعة لبدء القراءة"
+                    else -> "ساعة رملية، أضأت " + ar(orbit.stars) + " من أربع نجمات"
+                } }
+                .then(if (resting && !flipping) Modifier.clickable(onClickLabel = "ابدأ القراءة") { flip() } else Modifier)
+                .pointerInput(resting, flipping, calm, rest > 0) {
+                if (flipping || calm || rest > 0) return@pointerInput
                 var last = 0f
                 fun angle(o: Offset) = Math.toDegrees(atan2((o.y - size.height / 2).toDouble(), (o.x - size.width / 2).toDouble())).toFloat()
                 detectDragGestures(onDragStart = { last = angle(it) }, onDragEnd = {
@@ -199,59 +233,115 @@ fun FocusScreen(f: Focus) {
                 }
             }) {
                 val a = turn.value
-                inset(0f, size.height * (.103f - .045f * (1f - veil))) {
-                if (resting) turning(g, a, 1.1f, size.width + 40.dp.toPx())
-                else rotate(a) { hourglass(g, part, t, f.running && !hit, lean - Math.toRadians(a.toDouble()).toFloat(), if (abs(a) < 2) 1.1f else -1f, fall) }
-            }
-            }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(Modifier.offset(y = drift).clearAndSetSemantics { contentDescription = display }, verticalAlignment = Alignment.CenterVertically) {
-                    val font = minOf(if (display.length > 5) 43 else 59, (digitWidth / (display.length * .76f * LocalDensity.current.fontScale)).toInt())
-                    for (digit in display) Head(digit.toString(), font, Color(0xfffff7df),
-                        Modifier.width(with(LocalDensity.current) { (font * (if (digit == ':') .34f else .69f)).sp.toDp() }), lines=1, center=true, tall=1.22f)
+                inset(0f, size.height * .115f) {
+                    if (resting) turning(g, a, 1.1f, size.width)
+                    else rotate(a) { hourglass(g, part, t, flowing, lean - Math.toRadians(a.toDouble()).toFloat(), if (abs(a) < 2) 1.1f else -1f, fall) }
                 }
             }
-            Txt(
-                when {
-                    rest > 0 -> "استراحة. أرِح عينيك وانظر إلى البعيد"
-                    hit -> if (now == goal) "اكتمل وقت القراءة" else "وقت إضافي بعد ${minutesWord(f.target)}"
-                    f.running && goal > 0 -> "المتبقّي من ${minutesWord(f.target)}"
-                    f.running -> "وقت مفتوح"
-                    f.begun && f.done > 0 && now == 0 -> "جولة جديدة حين تشاء"
-                    f.begun -> "توقّف مؤقت"
-                    faceDown -> "ضع الهاتف على وجهه لتبدأ"
-                    else -> "أدر الساعة أو اضغط على زرّ البدء"
-                }, 14, P.honey, mod = Modifier.offset(y = drift), center = true
-            )
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.alpha(veil), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-                if (!f.begun) Segments(listOf("١٥", "٢٥", "٤٥", "٦٠", "مفتوح"), listOf(15, 25, 45, 60, 0).indexOf(f.target)) { f.aim(listOf(15, 25, 45, 60, 0)[it]) }
-                Row(fill.press { panel = "book" }.border(1.dp, faint, RoundedCornerShape(20.dp)).background(P.night.copy(.42f), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 10.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+            Column(Modifier.onSizeChanged { captionHeight = with(density) { it.height.toDp() } }, horizontalAlignment = Alignment.CenterHorizontally) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                val adjust = !f.begun && !flipping
+                Row(Modifier.then(if (adjust) Modifier.clickable(onClickLabel = "تحديد مدة الجلسة") { panel = "duration" } else Modifier)
+                    .semantics(mergeDescendants = true) { contentDescription = display }, verticalAlignment = Alignment.CenterVertically) {
+                    val font = minOf(if (compact || display.length > 5) 42 else 56,
+                        (dialWidth.value / (display.length * .76f * LocalDensity.current.fontScale)).toInt().coerceAtLeast(12))
+                    for (digit in display) Head(digit.toString(), font, Color(0xfffff7df),
+                        Modifier.clearAndSetSemantics {}.width(with(LocalDensity.current) { (font * (if (digit == ':') .34f else .69f)).sp.toDp() }), lines=1, center=true, tall=1.18f)
+                }
+            }
+            Txt(when {
+                rest > 0 -> "استراحة  ·  أرِح عينيك قليلًا"
+                hit -> if (now == goal) "اكتمل وقت القراءة" else "وقت إضافي بعد " + minutesWord(f.target)
+                calm -> orbit.dayLabel
+                f.running && goal > 0 -> "المتبقّي من " + minutesWord(f.target)
+                f.running -> "وقت مفتوح"
+                f.begun && f.done > 0 && now == 0 -> "جولة جديدة حين تشاء"
+                f.begun -> "توقّف مؤقت"
+                faceDown -> "ضع الهاتف على وجهه لتبدأ"
+                else -> "اقلب الساعة بإصبعك أو المسها لتبدأ"
+            }, 14, P.honey, center = true)
+            }
+        }
+        val controls: @Composable () -> Unit = {
+            Column(Modifier.widthIn(max=470.dp).onSizeChanged { controlHeight = with(density) { it.height.toDp() } }, Arrangement.spacedBy(if (compact) 8.dp else 13.dp), Alignment.CenterHorizontally) {
+                if (!f.begun) Row(fill, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                    val choices = listOf(15,25,45,60,0)
+                    Box(Modifier.weight(1f)) {
+                        Segments(listOf("١٥", "٢٥", "٤٥", "٦٠", "مفتوح"), choices.indexOf(f.target)) { if (!flipping) f.aim(choices[it]) }
+                    }
+                    Round(I.AvTimer, "تحديد مدة الجلسة", if (f.target in choices) Color.White else P.honey, faint, 44) { if (!flipping) panel = "duration" }
+                }
+                OrbitStrip(orbit, !f.begun, f.target == orbit.session && f.rounds == 1) {
+                    if (!flipping) { f.aim(orbit.session); f.plan(1) }
+                }
+                Row(fill.press { panel = "book" }.border(1.dp, faint, RoundedCornerShape(20.dp)).background(P.night.copy(.42f), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = if (compact) 6.dp else 9.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
                     if (book != null) Binding(book, Modifier.width(34.dp)) else Icon(I.MenuBook, null, Modifier.padding(6.dp).size(22.dp), P.honey)
                     Column(Modifier.weight(1f)) { Head(book?.title ?: "أي كتاب تقرأ؟", 15, Color.White, lines = 1); Txt(book?.author ?: "اختره ليُحسب له وقتك", 12, Color.White.copy(.75f), lines = 1) }
                     if (book?.readable == true) Box(Modifier.press { val minutes = (f.elapsed()+30)/60; f.reset(); if (minutes > 0) s.log(minutes, book, false); n.back(); n.read(book) }.background(Color.White, CircleShape).padding(horizontal = 16.dp, vertical = 7.dp)) { Txt("اقرأ", 13, P.teal, true) }
                     else Icon(I.ChevronLeft, null, Modifier.size(18.dp), Color.White.copy(.6f))
                 }
-                Row(fill.padding(bottom = 16.dp), Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                Row(fill.padding(bottom = 8.dp), Arrangement.spacedBy(if (compact) 25.dp else 34.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     val ending = f.begun
                     Round(if (!ending) I.EditCalendar else if (now >= 30) I.Check else I.Close, if (!ending) "سجّل وقتًا مضى" else if (now >= 30) "أنهِ الجلسة" else "ألغِ", Color.White, faint, 52) {
-                        if (!ending) panel = "manual" else if (now >= 30) finish() else { val hadRounds = f.done > 0; f.reset(); if (hadRounds) n.back() }
+                        if (!flipping) { if (!ending) panel = "manual" else if (f.elapsed() >= 30) finish() else panel = "discard" }
                     }
                     val coffee = hit && f.done + 1 < f.rounds
-                    Box(Modifier.size(76.dp).press {
-                        if (!f.begun || !f.running && now == 0) flip()
-                        else if (coffee) { val m = (now + 30) / 60; f.breathe(); s.log(m, book, false) }
+                    Box(Modifier.size(if (compact) 66.dp else 76.dp).press(!flipping) {
+                        if (rest > 0) { rested = false; rest = 0; f.start() }
+                        else if (resting) flip()
+                        else if (coffee) { val m = (f.elapsed() + 30) / 60; f.breathe(); now = 0; rest = 300; s.log(m, book, false)
+                            newSky(s.allMinutes, m)?.let { s.notice = "فتحت سماء «" + skyRewards[it].name + "»" } }
                         else if (f.running) f.pause() else f.start()
-                    }.shadow(18.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(goldLeaf, CircleShape).semantics { contentDescription = if (!f.begun) "ابدأ" else if (coffee) "استراحة ٥ دقائق" else if (f.running) "توقّف" else "أكمل" }, Alignment.Center) {
+                    }.shadow(18.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(goldLeaf, CircleShape).semantics { contentDescription = if (!f.begun) "ابدأ" else if (rest > 0) "تخطّ الاستراحة" else if (coffee) "استراحة ٥ دقائق" else if (f.running) "توقّف" else "أكمل" }, Alignment.Center) {
                         Icon(if (coffee) I.Coffee else if (f.running) I.Pause else I.PlayArrow, null, Modifier.size(28.dp), Color(0xff3A2903))
                     }
                     Round(if (sound == 0) I.Mute else listOf(I.Rain, I.Wave, I.Fire)[sound - 1], listOf("صمت", "مطر", "موج", "نار")[sound], if (sound > 0) P.honey else Color.White, faint, 52) { panel = "sound" }
                 }
             }
         }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(scroll)
+            .heightIn(min = usable.coerceAtLeast(0.dp)).padding(horizontal = rail), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!calm) Row(Modifier.widthIn(max=850.dp).fillMaxWidth().heightIn(min=54.dp).onSizeChanged { headHeight = with(density) { it.height.toDp() } }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                Round(I.ArrowForward, "رجوع", Color.White, faint, 44) { n.back() }
+                Head(if (f.rounds > 1 && f.begun) "الجولة " + ar((f.done + 1).coerceAtMost(f.rounds)) + " من " + ar(f.rounds) else "ساعة القراءة", 18, Color.White, Modifier.weight(1f), lines=2)
+                Round(I.Palette, "سماء القراءة", Color.White, faint, 44) { panel = "sky" }
+                Round(I.Filter, "خيارات الجلسة", Color.White, faint, 44) { panel = "more" }
+            }
+            Spacer(Modifier.weight(1f))
+            if (wide) {
+                Row(Modifier.widthIn(max=1024.dp).fillMaxWidth(), Arrangement.spacedBy(rail), Alignment.CenterVertically) {
+                    Column(Modifier.weight(.46f), horizontalAlignment = Alignment.CenterHorizontally) { dial() }
+                    Box(Modifier.weight(.54f), Alignment.Center) { controls() }
+                }
+                Spacer(Modifier.weight(1f))
+            } else {
+                dial()
+                Spacer(Modifier.weight(if (calm) 1f else 1.4f))
+                if (!calm) { Spacer(Modifier.height(gap)); controls() }
+            }
+        }
     }
     when (panel) {
+        "sky" -> Sheet("سماء القراءة", { panel = "" }) { SkyCollection(true); Big("العودة للساعة") { panel = "" } }
+        "duration" -> Sheet("مدة الجلسة", { panel = "" }) {
+            var chosen by remember { mutableStateOf(ar(f.target.takeIf { it > 0 } ?: orbit.session)) }
+            val count = chosen.toIntOrNull() ?: 0
+            Txt("اختر من دقيقة إلى ١٨٠ دقيقة. يمكنك تغييرها قبل البدء.", 15, P.muted)
+            Row(fill, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Round(I.Remove, "أنقص دقيقة", size=46) { chosen = ar((count - 1).coerceIn(1,180)) }
+                Box(Modifier.weight(1f)) {
+                    Field(chosen, "عدد الدقائق", 3, keyboard=KeyboardType.Number) { chosen = it.filter(Char::isDigit) }
+                }
+                Round(I.Add, "أضف دقيقة", size=46) { chosen = ar((count + 1).coerceIn(1,180)) }
+            }
+            Big("ضبط المدة", enabled=count in 1..180) { f.aim(count); panel = "" }
+            Big(orbit.shortLabel, kind=1) { f.aim(orbit.session); f.plan(1); panel = "" }
+        }
+        "discard" -> Sheet(if (f.done > 0) "إنهاء الجولات؟" else "إلغاء الجلسة؟", { panel = "" }) {
+            Txt(if (f.done > 0) "حُفظت الجولات المكتملة. سيتوقف المؤقّت الآن." else "تُحسب أول دقيقة بعد مرور ثلاثين ثانية.",15,P.muted)
+            Big("العودة إلى الساعة") { panel = "" }
+            Big("إنهاء دون حفظ", kind=1) { val exit = f.done > 0; panel = ""; f.reset(); if (exit) n.back() }
+        }
         "manual" -> Sheet("سجّل وقتًا مضى", { panel = "" }) {
             var m by remember { mutableStateOf("") }
             Txt("قرأت بعيدًا عن التطبيق؟ أضف الدقائق إلى يومك.", 15, P.muted)
@@ -259,8 +349,9 @@ fun FocusScreen(f: Focus) {
             Big("أضف", enabled = (m.toIntOrNull() ?: 0) in 1..300) { panel = ""; n.back(); s.log(m.toInt(), book) }
         }
         "more" -> Sheet("خيارات الجلسة", { panel = "" }) {
-            Txt("جولات بينها استراحة خمس دقائق", 14, P.muted)
-            Chips(listOf("جولة واحدة", "جولتان", "٣ جولات", "٤ جولات"), f.rounds - 1) { if (!f.begun) f.plan(it + 1) else s.notice = "غيّر الجولات قبل أن تبدأ" }
+            if (!f.begun) Line(I.AvTimer, "مدة الجلسة", if (f.target == 0) "وقت مفتوح" else minutesWord(f.target)) { panel = "duration" }
+            Txt(if (f.target == 0) "حدّد مدة الجلسة أولًا لتقسيمها إلى جولات" else "جولات بينها استراحة خمس دقائق", 14, P.muted)
+            Chips(listOf("جولة واحدة", "جولتان", "٣ جولات", "٤ جولات"), f.rounds - 1) { if (!f.begun && f.target > 0) f.plan(it + 1) else if (!f.begun) panel = "duration" else s.notice = "غيّر الجولات قبل أن تبدأ" }
             Toggle("ابدأ بقلب الهاتف على وجهه", faceDown) { faceDown = it }
             Line(I.Goal, "وِردي اليومي", minutesWord(s.goal)) { panel = ""; n.ask("goal") }
             Line(I.Insights, "رحلتي") { panel = ""; n.open("journey") }
@@ -276,7 +367,7 @@ fun FocusScreen(f: Focus) {
         }
         "own" -> OwnBookSheet({ panel = "" }) { f.read(it); panel = "" }
         "page" -> Sheet("أين وصلت؟", { panel = "" }) {
-            val b = book!!
+            val b = book ?: return@Sheet
             var p by remember { mutableStateOf("") }
             Txt(b.title, 16, P.muted)
             Field(p, if (b.length > 0) "رقم الصفحة من ${ar(b.length)}" else "رقم الصفحة", 5, keyboard = KeyboardType.Number) { p = it.filter(Char::isDigit) }
@@ -290,7 +381,7 @@ fun FocusScreen(f: Focus) {
 private fun Segments(labels: List<String>, on: Int, pick: (Int) -> Unit) {
     Row(fill.border(1.dp,Color.White.copy(.16f),CircleShape).background(P.night.copy(.42f), CircleShape).padding(4.dp)) {
         labels.forEachIndexed { i, l ->
-            Box(Modifier.weight(1f).semantics { selected = i == on; contentDescription = if (i == labels.lastIndex) "وقت مفتوح" else "$l دقيقة" }.press { pick(i) }.then(if (i == on) Modifier.background(goldLeaf, CircleShape) else Modifier).padding(vertical = 9.dp), Alignment.Center) { Txt(l, 14, if (i == on) Color(0xff3A2903) else Color.White, i == on, lines = 1, tall = 1.35f) }
+            Box(Modifier.weight(1f).heightIn(min=42.dp).semantics { selected = i == on; contentDescription = if (i == labels.lastIndex) "وقت مفتوح" else "$l دقيقة" }.press { pick(i) }.then(if (i == on) Modifier.background(goldLeaf, CircleShape) else Modifier).padding(vertical = 9.dp), Alignment.Center) { Txt(l, 14, if (i == on) Color(0xff3A2903) else Color.White, i == on, lines = 1, tall = 1.35f) }
         }
     }
 }
@@ -396,14 +487,21 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
     val rise = remember { Animatable(0f) }
     LaunchedEffect(h) { rise.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
     val g = myGlass()
-    val m = (h.seconds + 30) / 60
-    val quiet = Color.White.copy(.75f)
-    BoxWithConstraints(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
-        val high = (maxHeight * .36f).coerceAtMost(330.dp)
-        Box(Modifier.fillMaxSize().dial(.5f, maxHeight * .28f, 0f, 50.dp, 44))
-        Canvas(Modifier.fillMaxSize()) { dust(t, count = if (h.goalHit) 110 else 46) }
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 18.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(high * .62f, high)) { hourglass(g, (s.minutes.toFloat() / s.goal).coerceIn(0f, 1f) * rise.value, t, rise.value < 1f, glow = 1.2f) }
+    val m = h.grains // the minutes actually credited by the reader, including partial minutes
+    val skyWon = newSky(s.allMinutes, m)
+    val glassWon = unlocked(s.grains).takeIf { it > unlocked((s.grains - m).coerceAtLeast(0)) }
+    val style = skyWon ?: s.sky
+    val orbit = DailyOrbit(s.goal, s.minutes, 0)
+    val quiet = Color.White.copy(.83f)
+    BoxWithConstraints(Modifier.fillMaxSize().clockHorizon(style, .67f).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
+        val high = minOf(maxWidth - 48.dp, maxHeight * .335f, 320.dp).coerceAtLeast(116.dp)
+        Canvas(Modifier.fillMaxSize()) { dust(t, count = if (h.goalHit) 82 else 36) }
+        Column(Modifier.align(Alignment.Center).widthIn(max=560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 18.dp),
+            Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(high).orbitDial(style, { orbit.fraction * rise.value }, { orbit.fraction * rise.value }, { rise.value })) {
+                inset(0f,size.height*.115f) { hourglass(g, orbit.fraction * rise.value, t, rise.value < 1f, glow=1.2f) }
+            }
             Head(if (h.goalHit) "اكتمل وِردك اليوم" else "جلسة مباركة", 28, Color.White, center = true)
             if (h.book != null) Txt(h.book.title, 15, P.honey, center = true, lines = 2)
             Row(fill.padding(vertical = 8.dp), Arrangement.SpaceEvenly) {
@@ -412,11 +510,16 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
                 if (h.words > 0) Fact(ar(counting(h.words)), "كلمة", color = Color.White, quiet = quiet)
                 Fact("+" + ar(counting(h.grains)), "حبّة", color = P.honey, quiet = quiet)
             }
-            val next = glasses.getOrNull(unlocked(s.grains) + 1)
-            if (next != null) Column(fill.background(P.night.copy(.42f), round).padding(18.dp), Arrangement.spacedBy(8.dp)) {
-                val prev = glasses[unlocked(s.grains)].need
-                Meter((s.grains - prev).toFloat() / (next.need - prev), P.gold, Color.White.copy(.16f))
-                Txt("بقي ${grainsWord(next.need - s.grains)} لتفتح «${next.name}»", 14, Color.White)
+            if (skyWon != null) RewardButton("فتحت سماء «" + skyRewards[skyWon].name + "»", s.sky == skyWon) {
+                s.set("readingSky", skyWon)
+            }
+            if (glassWon != null) RewardButton("فتحت «" + glasses[glassWon].name + "»", g == glasses[glassWon]) {
+                s.set("glass", glassWon)
+            }
+            val next = nextReward(s.allMinutes, s.grains)
+            if (next != null) Column(fill.background(P.night.copy(.52f), round).padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                Txt(next.label, 14, Color.White)
+                Meter(next.fraction, if (next.isSky) Color(0xff88E5CF) else P.gold, Color.White.copy(.2f))
             }
             Spacer(Modifier.height(4.dp))
             Big("تمّ", kind = 2) { close() }
@@ -425,6 +528,16 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
                 Ghost("شارك الحصاد", Modifier.weight(1f)) { shareHarvest(ctx, g, m, h.pages, s.streak, h.book?.title.orEmpty()) }
             }
         }
+    }
+}
+
+@Composable
+private fun RewardButton(label: String, applied: Boolean, apply: () -> Unit) {
+    Row(fill.clip(round).background(Color(0xA10B2332)).border(1.dp,P.honey.copy(.38f),round).press(!applied) { apply() }
+        .padding(horizontal=15.dp,vertical=13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Icon(if(applied) I.CheckCircle else I.Spark, null, Modifier.size(21.dp), P.honey)
+        Head(label, 16, Color.White, Modifier.weight(1f))
+        Txt(if (applied) "مُفعّلة" else "استخدمها", 14, P.honey, true)
     }
 }
 

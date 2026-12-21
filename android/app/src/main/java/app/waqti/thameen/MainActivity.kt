@@ -67,7 +67,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     val n = remember { Nav() }
     val ctx = LocalContext.current
     val view = LocalView.current
-    val focus = remember { Focus(ctx.applicationContext) }
+    val focus = remember(s.owner) { Focus(ctx.applicationContext, s.owner) }
     val holder = rememberSaveableStateHolder()
     val snack = remember { SnackbarHostState() }
     var opening by rememberSaveable { mutableStateOf(true) }
@@ -83,6 +83,12 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     BackHandler(n.sheet != null || n.stack.isNotEmpty() || n.tab != 0) { if (n.sheet == null && n.stack.isEmpty()) n.tab = 0 else n.back() }
 
     val top = n.top
+    LaunchedEffect(top?.key, s.owner, focus.running) {
+        if (top?.name == "reader" && focus.running) {
+            focus.pause()
+            s.notice = "أوقفنا الساعة مؤقتًا. يحسب الكتاب وقت القراءة تلقائيًا."
+        }
+    }
     // الترويسات كلها فيروزية داكنة، فأيقونات شريط الحالة بيضاء إلا في صفحة الكتاب
     LaunchedEffect(P.dark, top?.key, opening, hello) {
         if (top?.name != "reader") (ctx as? ComponentActivity)?.window?.let { w -> WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = !P.dark && !hello && !opening && top?.name !in listOf("focus", "finished") } }
@@ -103,13 +109,13 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
             }) { screen ->
                 CompositionLocalProvider(LocalHere provides screen.key) { holder.SaveableStateProvider(s.owner + screen.key) {
                     when (screen.name) {
-                        "tab0" -> Today()
+                        "tab0" -> Today(focus)
                         "tab1" -> Halls(import)
                         "tab2" -> AskTab()
                         "tab3" -> Account()
                         "ask" -> AskTab(true)
                         "asking" -> AskTab(true, only = screen.book)
-                        "answer" -> AnswerPage(screen.text, screen.book)
+                        "answer" -> AnswerPage(screen.text, screen.book, screen.arg == 1)
                         "asks" -> AsksPage()
                         "reader" -> Reader(screen.book!!, screen.arg, screen.text)
                         "book" -> BookPage(screen.book!!)
@@ -188,15 +194,21 @@ private fun Dock(focus: Focus) {
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 7.dp).press { n.open("focus") }.semantics(true) { contentDescription = "ساعة القراءة" }, Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
             var sec by remember { mutableIntStateOf(focus.elapsed()) }
+            var rest by remember { mutableIntStateOf(focus.resting()) }
             LaunchedEffect(focus.running, focus.begun, focus.breakEnd) {
-                do { sec = focus.elapsed(); if (!focus.running) break; delay(1000) } while (true)
+                while (true) {
+                    sec = focus.elapsed()
+                    rest = focus.resting()
+                    if (!focus.running && rest == 0) break
+                    delay(1000)
+                }
             }
             val goal = focus.target * 60
-            val portion = if (goal == 0) sec % 3600 / 3600f else (sec.toFloat()/goal).coerceIn(0f,1f)
+            val portion = if (rest > 0) 1f - rest / 300f else if (goal == 0) sec % 3600 / 3600f else (sec.toFloat()/goal).coerceIn(0f,1f)
             Box(Modifier.size(64.dp).shadow(12.dp, CircleShape, ambientColor = P.night, spotColor = P.night).clip(CircleShape).dial(.5f, 32.dp, 0f, 5.dp, 20).border(1.5.dp, goldLeaf, CircleShape), Alignment.Center) {
                 Canvas(Modifier.size(31.dp, 50.dp)) { hourglass(g, if (focus.begun) portion else f, 0f, false, glow = .7f) }
             }
-            Txt(if (focus.running) clock(if (goal == 0) sec else kotlin.math.abs(goal - sec)) else if (focus.begun) "متوقفة" else "الساعة", 11, P.link, true, lines = 1, tall = 1.3f)
+            Txt(if (rest > 0) clock(rest) else if (focus.running) clock(if (goal == 0) sec else (goal - sec).coerceAtLeast(0)) else if (focus.breakEnd > 0L) "تابع" else if (focus.begun) "متوقفة" else "الساعة", 11, P.link, true, lines = 1, tall = 1.3f)
         }
     }
 }

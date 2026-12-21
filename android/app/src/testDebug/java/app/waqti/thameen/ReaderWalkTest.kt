@@ -89,6 +89,7 @@ class ReaderWalkTest {
         lateinit var s: Library
         c.runOnUiThread {
             s = ViewModelProvider(c.activity)[Library::class.java]
+            s.set("readingSky",0)
             for (i in 0L..5L) s.set("min-" + s.day.minusDays(i), 12 + i.toInt())
             s.set("rustle", 0)
             s.file(book).writeText(content)
