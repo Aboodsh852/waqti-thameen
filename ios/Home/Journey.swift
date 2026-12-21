@@ -168,12 +168,13 @@ private struct MedalTile: View {
 
 private struct GlassCabinet: View {
     @EnvironmentObject private var store: Store
+    @State private var studio = false
     var body: some View {
         Heading("خزانة الساعات  ·  \(ar(store.grains)) حبّة")
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(GlassFinish.all) { glass in
-                    let unlocked = glass.id <= store.unlocked
+                ForEach(GlassFinish.displayed) { glass in
+                    let unlocked = glass.threshold <= store.grains
                     let selected = glass.id == store.glass
                     Button {
                         if unlocked {
@@ -183,7 +184,7 @@ private struct GlassCabinet: View {
                         } else { store.show("بقي \(ar(glass.threshold - store.grains)) حبّة لفتحها") }
                     } label: {
                         VStack(spacing: 6) {
-                            Hourglass(kind: glass.id, fraction: 0.45).frame(width: 76, height: 123)
+                            Hourglass(kind: glass.id, material: store.readingSand, fraction: 0.45).frame(width: 76, height: 123)
                                 .opacity(unlocked ? 1 : 0.48)
                             Text(glass.name).font(.waqti(14, bold: true)).foregroundColor(.white)
                             HStack(spacing: 5) {
@@ -199,6 +200,8 @@ private struct GlassCabinet: View {
             }.padding(3)
         }
         NextGlass()
+        ActionButton("الساعات والرمل", "hourglass") { studio = true }
+            .sheet(isPresented: $studio) { ClockStudio { studio = false } }
     }
 }
 
@@ -208,23 +211,30 @@ struct NextGlass: View {
 
     var body: some View {
         let total = store.totals.minutes
-        let index = ReadingSky.unlocked(total)
-        let nextGlass = GlassFinish.all[safe: store.unlocked + 1]
-        if dark, let sky = ReadingSky.all[safe: index + 1],
-           sky.minutes - total <= (nextGlass.map { $0.threshold - store.grains } ?? Int.max) {
-            let start = ReadingSky.all[index].minutes
-            VStack(alignment: .leading, spacing: 9) {
-                Text("بقي \(minutesName(sky.minutes - total)) لفتح «\(sky.name)»")
-                    .font(.waqti(14)).foregroundColor(.white)
-                Meter(fraction: Double(total - start) / Double(sky.minutes - start), color: Color(rgb: 0x88E5CF))
-            }
-        } else if let next = nextGlass {
-            let previous = GlassFinish.all[store.unlocked].threshold
-            VStack(alignment: .leading, spacing: 9) {
-                Meter(fraction: Double(store.grains - previous) / Double(next.threshold - previous))
-                Text("كل دقيقة قراءة حبّة. بقي \(ar(next.threshold - store.grains)) حبّة لتفتح «\(next.name)».")
-                    .font(.waqti(14)).foregroundColor(dark ? .white : Ink.muted)
-            }
+        let grains = store.grains
+        let sky = ReadingSky.all.first { $0.minutes > total }
+        let sand = SandMaterial.all.first { $0.minutes > total }
+        let glass = GlassFinish.displayed.first { $0.threshold > grains }
+        let room = glass.map { $0.threshold - grains } ?? Int.max
+        if let sand, sand.minutes - total <= room && sand.minutes < (sky?.minutes ?? Int.max) {
+            let previous = SandMaterial.all[sand.id - 1].minutes
+            label("بقي \(minutesName(sand.minutes - total)) لفتح «\(sand.name)»",
+                  fraction: Double(total - previous) / Double(sand.minutes - previous))
+        } else if let sky, sky.minutes - total <= room {
+            let previous = ReadingSky.all[sky.id - 1].minutes
+            label("بقي \(minutesName(sky.minutes - total)) لفتح «\(sky.name)»",
+                  fraction: Double(total - previous) / Double(sky.minutes - previous))
+        } else if let glass {
+            let previous = GlassFinish.displayed.last { $0.threshold < glass.threshold }?.threshold ?? 0
+            label("بقي \(ar(glass.threshold - grains)) حبّة لفتح «\(glass.name)»",
+                  fraction: Double(grains - previous) / Double(glass.threshold - previous))
+        }
+    }
+
+    private func label(_ text: String, fraction: Double) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(text).font(.waqti(14)).foregroundColor(dark ? .white : Ink.muted)
+            Meter(fraction: fraction, color: dark ? Color(rgb: 0x88E5CF) : Ink.teal)
         }
     }
 }

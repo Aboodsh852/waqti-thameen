@@ -83,7 +83,7 @@ struct SessionPanel: View {
         let orbit = ReadingOrbit(target: store.goal, saved: store.minutes, seconds: reader.elapsed % 60)
         Panel("جلستك الآن") {
             VStack(spacing: 9) {
-                GlassDial(kind: store.glass, progress: orbit.fraction, sand: orbit.fraction,
+                GlassDial(kind: store.glass, material: store.readingSand, progress: orbit.fraction, sand: orbit.fraction,
                           flowing: false, daily: orbit.fraction)
                     .frame(width: 178, height: 178).accessibilityHidden(true)
                 Text(clockText(reader.elapsed)).font(.titleInk(35)).foregroundColor(.white)

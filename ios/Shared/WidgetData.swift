@@ -8,6 +8,7 @@ struct DailySnapshot: Codable, Equatable {
     let streak: Int
     let title: String
     let glass: Int
+    var sand: Int? = nil
     var artwork: Data?
 
     static let kind = "WaqtiDailyReading"

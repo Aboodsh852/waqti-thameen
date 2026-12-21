@@ -140,7 +140,7 @@ enum Web {
         guard let url = URL(string: address), url.scheme == "https",
               address.hasPrefix(api) || address.hasPrefix(shamela) || address == ask else { throw Fault("invalid") }
         var r = URLRequest(url: url, timeoutInterval: timeout)
-        r.setValue("WaqtiThameen/2.5 (iOS reading app)", forHTTPHeaderField: "User-Agent")
+        r.setValue("WaqtiThameen/2.6 (iOS reading app)", forHTTPHeaderField: "User-Agent")
         if !token.isEmpty {
             guard address.hasPrefix(api) else { throw Fault("invalid") }
             r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")

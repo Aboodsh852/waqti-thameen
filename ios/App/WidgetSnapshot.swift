@@ -10,7 +10,7 @@ enum WidgetSnapshot {
         guard let url = DailySnapshot.url else { return }
         let value = DailySnapshot(day: store.day, minutes: store.minutes, goal: store.goal,
                                   streak: store.totals.streak, title: store.current?.shortTitle.clipped(75) ?? "",
-                                  glass: store.glass)
+                                  glass: store.glass, sand: store.readingSand)
         guard last != value else { return }
         last = value
         rendering?.cancel()
@@ -20,7 +20,7 @@ enum WidgetSnapshot {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             let image = UIGraphicsImageRenderer(size: size, format: format).image { canvas in
-                let art = GlassPainter(context: canvas.cgContext, size: size, scale: 1, kind: value.glass)
+                let art = GlassPainter(context: canvas.cgContext, size: size, scale: 1, kind: value.glass, sand: value.sand ?? 0)
                 let fraction = min(1, CGFloat(value.minutes) / CGFloat(max(1, value.goal)))
                 art.render(fraction: fraction, angle: nil, lean: 0, seconds: 0, head: 0)
             }

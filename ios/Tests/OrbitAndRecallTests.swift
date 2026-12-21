@@ -2,6 +2,35 @@ import XCTest
 @testable import Waqti
 
 final class OrbitAndRecallTests: XCTestCase {
+    func testTimebaseAtLastMillisecondAndAfterPause() {
+        for target in [1, 25, 180] {
+            let end = Double(target) * 60
+            let live = SandMotion(instant: .now, elapsed: 0, target: target, rest: 0, active: true)
+            XCTAssertEqual(live.fraction(after: end / 2), 0.5)
+            XCTAssertTrue(live.fraction(after: end - 0.001) < 1)
+            XCTAssertEqual(live.fraction(after: end), 1)
+            let pause = SandMotion(instant: .now, elapsed: end / 4, target: target, rest: 0, active: false)
+            XCTAssertEqual(pause.fraction(after: 90), 0.25)
+        }
+        let rest = SandMotion(instant: .now, elapsed: 0, target: 25, rest: 300, active: true)
+        XCTAssertEqual(rest.fraction(after: 150), 0.5)
+        let open = SandMotion(instant: .now, elapsed: 0, target: 0, rest: 0, active: true)
+        XCTAssertEqual(open.fraction(after: 5400), 0.5)
+    }
+
+    func testMaterialsAndStableClockIDs() {
+        XCTAssertEqual(GlassFinish.displayed.map(\.id), [5,0,4,1,2,3])
+        XCTAssertEqual(GlassFinish.selected(5, grains: 0), 5)
+        XCTAssertEqual(GlassFinish.selected(3, grains: 4999), 0)
+        XCTAssertEqual(GlassFinish.selected(1, grains: 300), 1)
+        XCTAssertEqual(SandMaterial.selected(1, total: 0), 1)
+        XCTAssertEqual(SandMaterial.selected(3, total: 24), 0)
+        XCTAssertEqual(SandMaterial.selected(3, total: 25), 3)
+        XCTAssertEqual(SandMaterial.selected(-2, total: 90), 0)
+        XCTAssertEqual(SandMaterial.earned(total: 120, minutes: 111).map(\.id), [2,3,4,5])
+        XCTAssertTrue(SandMaterial.earned(total: 10, minutes: 0).isEmpty)
+    }
+
     func testDayUsesSecondsButRewardsUseSavedMinutes() {
         XCTAssertEqual(ReadingOrbit(target: 20, saved: 4, seconds: 59).stars, 0)
         for i in 1...4 {

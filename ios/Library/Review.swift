@@ -43,7 +43,7 @@ struct ReviewView: View {
                 }
             } else if let batch {
                 VStack(spacing: 16) {
-                    GlassDial(kind: store.glass, progress: 1, sand: 1, flowing: false)
+                    GlassDial(kind: store.glass, material: store.readingSand, progress: 1, sand: 1, flowing: false)
                         .frame(width: 184, height: 184)
                     Text(batch.isEmpty ? "لا شيء للمراجعة اليوم" : "راجعت \(ar(index)) من مقتطفاتك")
                         .font(.titleInk(24)).foregroundColor(Ink.text)

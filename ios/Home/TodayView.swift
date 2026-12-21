@@ -223,7 +223,7 @@ private struct TodayHero: View {
                 .padding(.leading, stacked ? 0 : 20)
                 let diameter = min(266, max(140, size * (size < 370 ? 0.46 : 0.51)))
                 Button { store.focusVisible = true } label: {
-                    GlassDial(kind: store.glass, progress: orbit.fraction, sand: orbit.fraction,
+                    GlassDial(kind: store.glass, material: store.readingSand, progress: orbit.fraction, sand: orbit.fraction,
                               flowing: store.minutes < store.goal, compact: true, daily: orbit.fraction)
                         .frame(width: diameter, height: diameter)
                         .padding(.trailing, stacked ? 0 : 8)

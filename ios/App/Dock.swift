@@ -43,7 +43,7 @@ struct Dock: View {
                 ZStack {
                     Circle().fill(Ink.heading)
                     CompassRose(progress: store.dailyFraction, compact: true)
-                    Hourglass(kind: store.glass, fraction: store.dailyFraction, running: clock.isRunning)
+                    Hourglass(kind: store.glass, material: store.readingSand, fraction: store.dailyFraction, running: clock.isRunning)
                         .frame(width: 34, height: 49)
                 }
                 .frame(width: 61, height: 61).overlay(Circle().stroke(Ink.gold, lineWidth: 1))

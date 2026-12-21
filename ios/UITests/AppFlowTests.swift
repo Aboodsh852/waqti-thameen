@@ -13,6 +13,21 @@ final class AppFlowTests: XCTestCase {
         return app
     }
 
+    @MainActor func testChangeSandWithoutStartingClock() {
+        let app = launch()
+        app.buttons["dock.focus"].tap()
+        let studio = app.buttons["focus.studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 6))
+        studio.tap()
+        let sands = app.buttons["studio.sands"]
+        XCTAssertTrue(sands.waitForExistence(timeout: 6))
+        sands.tap()
+        app.buttons["studio.sand.1"].tap()
+        app.buttons["studio.apply"].tap()
+        XCTAssertTrue(studio.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["focus.duration"].isEnabled)
+    }
+
     @MainActor func testMainDestinations() {
         let app = launch()
         app.buttons["dock.library"].tap()

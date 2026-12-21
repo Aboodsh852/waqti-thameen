@@ -53,7 +53,7 @@ struct Opening: View {
                     let progress = long ? ease(ramp(t, 0.1, 2.36)) : 1
                     let opacity = long ? ease(ramp(t, 1.83, 2.33)) : 1
                     let reveal = long ? 0.12 + 0.88 * ease(ramp(t, 0, 1.24)) : 1
-                    GlassDial(kind: store.glass, progress: progress, sand: 0,
+                    GlassDial(kind: store.glass, material: store.readingSand, progress: progress, sand: 0,
                               flowing: turn >= 1, angle: turn < 1 ? turn * 180 : nil,
                               reveal: reveal, start: long ? start.addingTimeInterval(1.15) : nil)
                         .frame(width: diameter, height: diameter)
@@ -147,7 +147,7 @@ struct Welcome: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 20) {
                         Wordmark().frame(height: min(88, geo.size.height * 0.096))
-                        GlassDial(kind: store.glass, progress: goal / 120, sand: goal / 120, flowing: true)
+                        GlassDial(kind: store.glass, material: store.readingSand, progress: goal / 120, sand: goal / 120, flowing: true)
                             .frame(width: diameter, height: diameter)
                         VStack(spacing: 8) {
                             Text("كم من الوقت تريد أن تقرأ كل يوم؟")

@@ -23,7 +23,7 @@ final class ReaderTests: XCTestCase {
         XCTAssertNotNil(Brand.emblem)
         XCTAssertNotNil(Brand.word)
         XCTAssertNotNil(Brand.charity)
-        for i in 0...3 {
+        for i in GlassFinish.all.indices {
             XCTAssertNotNil(GlassImages.shared.get("m\(i)_front", 8))
             XCTAssertNotNil(GlassImages.shared.get("m\(i)_back", 8))
             XCTAssertNotNil(GlassImages.shared.get(GlassImages.turn(i, 15), 8))

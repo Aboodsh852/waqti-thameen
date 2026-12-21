@@ -78,7 +78,7 @@ struct SkyCollection: View {
         VStack(alignment: .leading, spacing: 12) {
             if !compact { Heading("سماء القراءة") }
             if compact {
-                GlassDial(kind: store.glass, progress: 0.37, sand: 0.37, flowing: false, compact: true, daily: 0.75)
+                GlassDial(kind: store.glass, material: store.readingSand, progress: 0.37, sand: 0.37, flowing: false, compact: true, daily: 0.75)
                     .frame(height: 138)
                     .frame(maxWidth: .infinity).padding(.vertical, 6)
                     .background(NightSky(style: inspected))

@@ -201,7 +201,7 @@ struct ReaderView: View {
             Spacer(minLength: 0)
             Button { reader.panel = .time } label: {
                 HStack(spacing: 5) {
-                    Hourglass(kind: store.glass, fraction: store.dailyFraction, running: !reader.sleeping)
+                    Hourglass(kind: store.glass, material: store.readingSand, fraction: store.dailyFraction, running: !reader.sleeping)
                         .frame(width: 20, height: 33).accessibilityHidden(true)
                     Text(clockText(reader.elapsed)).font(.waqti(13, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
                         .environment(\.layoutDirection, .leftToRight)

@@ -16,7 +16,7 @@ private extension View {
 }
 
 private enum FocusPane: String, Identifiable {
-    case options, sounds, books, manual, paper, page, goal, sky, duration
+    case options, sounds, books, manual, paper, page, goal, sky, duration, studio
     var id: String { rawValue }
 }
 
@@ -155,6 +155,8 @@ struct FocusView: View {
             Text("ساعة القراءة").font(.titleInk(19)).foregroundColor(.white)
                 .lineLimit(2).minimumScaleFactor(0.8)
             Spacer()
+            RoundButton("hourglass", "الساعات والرمل", tint: .white, fill: .white.opacity(0.13)) { pane = .studio }
+                .accessibilityIdentifier("focus.studio")
             RoundButton("paintpalette", "سماء القراءة", tint: .white, fill: .white.opacity(0.13)) { pane = .sky }
                 .accessibilityIdentifier("focus.sky")
             RoundButton("slider.horizontal.3", "خيارات الجلسة", tint: .white, fill: .white.opacity(0.13)) { pane = .options }
@@ -165,10 +167,11 @@ struct FocusView: View {
     private func centerpiece(_ layout: ClockLayout) -> some View {
         let diameter = layout.diameter
         return VStack(spacing: layout.gap) {
-            GlassDial(kind: store.glass, progress: state.fraction, sand: displaySand,
-                      flowing: (state.running && !state.finished) || state.rest > 0,
+            GlassDial(kind: store.glass, material: store.readingSand, progress: state.fraction, sand: displaySand,
+                      flowing: pane != .studio && ((state.running && !state.finished) || state.rest > 0),
                       angle: turning || angle != 0 ? angle : nil, lean: reduce ? 0 : motion.lean,
-                      start: clock.record.started, daily: orbit.fraction, flare: flare)
+                      start: clock.record.started, daily: orbit.fraction, flare: flare,
+                      motion: state.canFlip || turning || angle != 0 ? nil : clock.sandMotion())
                 .frame(width: diameter, height: diameter)
                 .contentShape(Circle())
                 .gesture(rotationGesture(diameter))
@@ -393,13 +396,14 @@ struct FocusView: View {
                     Date().timeIntervalSince(lastTouch) > 12
                 if calm != shouldHide { calm = shouldHide }
             }
-            do { try await Task.sleep(for: .milliseconds(value.running || value.rest > 0 ? 250 : 1000)) } catch { return }
+            do { try await Task.sleep(for: .seconds(value.running || value.rest > 0 ? max(0.002, clock.nextTick) : 1)) } catch { return }
         }
     }
 
     @ViewBuilder private func sheet(_ item: FocusPane) -> some View {
         switch item {
         case .options: options
+        case .studio: ClockStudio { pane = nil }
         case .sky:
             Panel("سماء القراءة") {
                 SkyCollection(compact: true)

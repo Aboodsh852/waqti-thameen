@@ -151,26 +151,14 @@ struct CompassRose: View {
             let rotation = (CGFloat(reveal) - 1) / 10
             ctx.stroke(circle(center, radius * 1.055), with: .color(gold.opacity(0.29)), lineWidth: hair)
             ctx.stroke(circle(center, radius), with: .color(gold.opacity(0.57)), lineWidth: hair)
-            ctx.stroke(circle(center, radius * 0.896), with: .color(gold.opacity(0.24)), lineWidth: hair)
             var ticks = Path()
-            for i in 0..<120 {
-                let u = CGFloat(i) / 120 + rotation
-                let length: CGFloat = i.isMultiple(of: 10) ? 0.905 : i.isMultiple(of: 2) ? 0.952 : 0.971
+            for i in 0..<60 {
+                let u = CGFloat(i) / 60 + rotation
+                let length: CGFloat = i.isMultiple(of: 5) ? 0.927 : 0.966
                 ticks.move(to: point(u, length))
                 ticks.addLine(to: point(u, 0.985))
             }
-            ctx.stroke(ticks, with: .color(gold.opacity(0.76)), lineWidth: hair)
-            for ring in 0...1 {
-                var lace = Path()
-                for i in 0...360 {
-                    let u = CGFloat(i) / 360
-                    let r = 0.82 + 0.055 * cos(u * 24 * .pi)
-                    let p = point(u + rotation + CGFloat(ring) / 24, r)
-                    if i == 0 { lace.move(to: p) } else { lace.addLine(to: p) }
-                }
-                lace.closeSubpath()
-                ctx.stroke(lace, with: .color(gold.opacity(0.2)), lineWidth: hair)
-            }
+            ctx.stroke(ticks, with: .color(gold.opacity(0.48)), lineWidth: hair)
             if let daily {
                 let mint = Color(rgb: 0x97FFE2)
                 let day = daily.bounded(0...1)
@@ -183,8 +171,8 @@ struct CompassRose: View {
                 for i in 1...4 {
                     let lit = day * 4 >= Double(i)
                     let p = point(CGFloat(i) / 4, 1.055)
-                    let r = min(9, radius * 0.058)
-                    let light = Gradient(colors: [mint.opacity(0.78), .clear])
+                    let r = min(7, radius * 0.047)
+                    let light = Gradient(colors: [mint.opacity(0.37), .clear])
                     if lit {
                         let glow = 2.9 * r
                         ctx.fill(circle(p, glow), with: .radialGradient(light, center: p, startRadius: 0, endRadius: glow))
@@ -198,8 +186,7 @@ struct CompassRose: View {
                     ctx.fill(circle(p, r * 0.30), with: .color(lit ? .white : Ink.deep))
                 }
             }
-            for i in 0..<12 {
-                if daily != nil && i.isMultiple(of: 3) { continue }
+            for i in 0..<12 where daily == nil && i.isMultiple(of: 3) {
                 let p = point(CGFloat(i) / 12 + rotation, 1.055)
                 let r = (i.isMultiple(of: 3) ? CGFloat(5) : CGFloat(2.3)) * min(1, radius / 95)
                 ctx.fill(circle(p, r * 1.28), with: .color(Ink.deep))
@@ -225,6 +212,7 @@ struct CompassRose: View {
 
 struct GlassDial: View {
     var kind: Int
+    var material: Int = 0
     var progress: Double
     var sand: Double
     var flowing: Bool
@@ -235,6 +223,7 @@ struct GlassDial: View {
     var compact = false
     var daily: Double? = nil
     var flare: Double = 1
+    var motion: SandMotion? = nil
     var body: some View {
         GeometryReader { box in
             let d = min(box.size.width, box.size.height)
@@ -243,7 +232,7 @@ struct GlassDial: View {
                 Ellipse().fill(Ink.deep.opacity(0.5))
                     .frame(width: d * 0.43, height: d * 0.078)
                     .blur(radius: d * 0.024).offset(y: d * 0.346)
-                Hourglass(kind: kind, fraction: sand, running: flowing, angle: angle, lean: lean, start: start)
+                Hourglass(kind: kind, material: material, fraction: sand, running: flowing, angle: angle, lean: lean, start: start, motion: motion)
                     .frame(width: d * 0.91, height: d * (daily == nil ? 0.817 : 0.772))
             }
             .frame(width: d, height: d).position(x: box.size.width / 2, y: box.size.height / 2)

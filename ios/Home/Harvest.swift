@@ -9,10 +9,12 @@ struct HarvestView: View {
     @State private var start = Date()
     @State private var finished = false
     private var skyWon: ReadingSky? { ReadingSky.newSky(total: store.totals.minutes, earned: harvest.earned) }
-    private var glassWon: GlassFinish? {
-        guard store.unlocked > 0, harvest.earned > 0 else { return nil }
-        let item = GlassFinish.all[store.unlocked]
-        return item.threshold > store.grains - harvest.earned ? item : nil
+    private var glassWon: [GlassFinish] {
+        GlassFinish.displayed.filter { $0.threshold > 0 && $0.threshold <= store.grains &&
+            $0.threshold > store.grains - harvest.earned }
+    }
+    private var sandWon: [SandMaterial] {
+        SandMaterial.earned(total: store.totals.minutes, minutes: harvest.earned)
     }
 
     var body: some View {
@@ -24,7 +26,7 @@ struct HarvestView: View {
                         let t = reduce || finished ? 1 : (timeline.date.timeIntervalSince(start) / 1.45).bounded(0...1)
                         let p = t * t * (3 - 2 * t)
                         VStack(spacing: 10) {
-                            GlassDial(kind: store.glass, progress: store.dailyFraction * p,
+                            GlassDial(kind: store.glass, material: store.readingSand, progress: store.dailyFraction * p,
                                       sand: store.dailyFraction * p, flowing: t < 1, daily: store.dailyFraction * p, flare: p)
                                 .frame(width: size, height: size)
                             Text(harvest.goalHit ? "اكتمل وِردك اليوم" : "جلسة مباركة")
@@ -40,12 +42,17 @@ struct HarvestView: View {
                             store.set("readingSky", sky.id)
                         }
                     }
-                    if let item = glassWon {
+                    ForEach(glassWon) { item in
                         RewardAction(title: "فتحت «\(item.name)»", applied: store.glass == item.id) {
                             store.set("glass", item.id)
                         }
                     }
-                    if store.unlocked + 1 < GlassFinish.all.count || ReadingSky.unlocked(store.totals.minutes) < 3 {
+                    ForEach(sandWon) { material in
+                        RewardAction(title: "فتحت «\(material.name)»", applied: store.readingSand == material.id) {
+                            store.set("readingSand", material.id)
+                        }
+                    }
+                    if store.grains < 5000 || store.totals.minutes < 120 {
                         NextGlass(dark: true).tile(Ink.deep.opacity(0.5))
                     }
                     ActionButton("تمّ", "checkmark", tint: .gilded, action: close)

@@ -113,6 +113,22 @@ final class FocusClock: ObservableObject {
         return record.elapsed(at: Date())
     }
 
+    func sandMotion() -> SandMotion {
+        let instant = ContinuousClock.now
+        let rest = restAnchor.map { max(0, restDuration - elapsed($0)) } ?? record.rest(at: Date())
+        return SandMotion(instant: instant, elapsed: readingTime(), target: record.target, rest: rest,
+                          active: rest > 0 || isRunning)
+    }
+
+    var nextTick: Double {
+        let motion = sandMotion()
+        if motion.rest > 0 {
+            let fraction = motion.rest.truncatingRemainder(dividingBy: 1)
+            return fraction > 0 ? fraction : 1
+        }
+        return 1 - motion.elapsed.truncatingRemainder(dividingBy: 1)
+    }
+
     func face() -> ClockFace {
         let rest = restAnchor.map { max(0, restDuration - elapsed($0)) } ?? record.rest(at: Date())
         return ClockFace(seconds: Int(readingTime()), rest: Int(ceil(rest)), target: record.target, running: isRunning,
