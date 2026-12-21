@@ -195,12 +195,12 @@ private struct TodayHero: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 20)
-            let diameter = min(300, max(160, size * 0.55))
+            let diameter = min(300, max(144, size * 0.53))
             Button { store.focusVisible = true } label: {
                 GlassDial(kind: store.glass, progress: store.dailyFraction, sand: store.dailyFraction,
                           flowing: store.minutes < store.goal, compact: true)
                     .frame(width: diameter, height: diameter)
-                    .offset(x: stacked ? 0 : -12)
+                    .padding(.trailing, stacked ? 0 : 8)
             }
             .buttonStyle(Pressed()).accessibilityLabel("ساعة القراءة")
                 .accessibilityValue("قرأت \(ar(store.minutes)) من \(ar(store.goal)) دقيقة")
@@ -244,8 +244,16 @@ private struct ContinueReading: View {
     @EnvironmentObject private var store: Store
     let book: Book
     @State private var excerpt = ""
+    private struct Location: Equatable {
+        let owner: String
+        let vowels: Bool
+        let spot: Spot
+    }
     var body: some View {
-        let page = store.position(book)
+        let vowels = store.paper.vowels
+        let spot = store.readerSpot(book, vowels: vowels ? 1 : 0)
+        let location = Location(owner: store.owner, vowels: vowels, spot: spot)
+        let page = spot.page
         let count = store.total(book)
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .top, spacing: 14) {
@@ -272,13 +280,20 @@ private struct ContinueReading: View {
             }
             HStack(spacing: 9) {
                 ActionButton("أكمل", "book") { store.open(book) }
+                    .accessibilityIdentifier("today.resume")
                 ActionButton("دفتر الكتاب", "square.and.pencil", tint: .secondary) { store.push(.notebook(book)) }
             }
         }
         .tile(Ink.parchment.opacity(0.62))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Ink.gold.opacity(0.22)))
-        .task(id: page) {
-            excerpt = await LibraryFiles.excerpt(book, page: page, owner: store.owner, vowels: store.paper.vowels) ?? ""
+        .task(id: store.path.isEmpty ? location : nil) {
+            guard store.path.isEmpty else { return }
+            if let text = store.samplePages[safe: page], store.hasSample(book) {
+                excerpt = Leaf.local(text, page: page).resumeExcerpt(at: spot) ?? ""
+                return
+            }
+            let value = await LibraryFiles.excerpt(book, at: spot, owner: location.owner, vowels: vowels)
+            if !Task.isCancelled && store.owner == location.owner { excerpt = value ?? "" }
         }
     }
 }

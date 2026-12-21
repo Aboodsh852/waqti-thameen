@@ -52,13 +52,13 @@ struct StudyPrompt: Hashable, Codable, Sendable {
         let text = pageText.trimmed
         let needle = pick.trimmed.clipped(220)
         guard text.utf16.count > limit, !needle.isEmpty, let hit = text.range(of: needle) else {
-            return text.clipped(limit)
+            return text.clipped(limit).trimmed
         }
         let ns = text as NSString
         let position = NSRange(hit, in: text).location
         let left = min(ns.length - limit, max(0, position - (limit - 900) / 2))
         let start = ns.rangeOfComposedCharacterSequence(at: left).location
-        return ns.substring(from: start).clipped(limit)
+        return ns.substring(from: start).clipped(limit).trimmed
     }
 
     var bounded: StudyPrompt {
@@ -93,6 +93,10 @@ struct StudyPrompt: Hashable, Codable, Sendable {
         var q = payload.str("q").trimmed
         while let last = q.last, "؟?!.".contains(last) { q.removeLast() }
         payload["q"] = q.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let categories = payload.obj("scope").ints("cats")
+        if !categories.isEmpty {
+            payload["scope"] = ["cats": categories.unique().sorted()]
+        }
         if local {
             payload["localBook"] = book?.id ?? ""
             payload["localPage"] = page
@@ -131,8 +135,14 @@ struct Citation: Hashable, Sendable {
     }
 
     var source: String {
-        [title.components(separatedBy: " - ").first ?? title, author, place]
+        let label = place.trimmed.or(page > 0 ? "ص " + ar(page) : "")
+        return [title.components(separatedBy: " - ").first ?? title, author, label]
             .filter { !$0.trimmed.isEmpty }.joined(separator: "، ")
+    }
+
+    var shared: String {
+        let excerpt = quote.trimmed.isEmpty ? "" : "«\(quote.trimmed)»"
+        return [excerpt, source].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     func destination(catalog: Catalog, prompt: StudyPrompt) -> ReadingRequest? {
@@ -193,7 +203,7 @@ struct StudyReply: Sendable {
 
     func shared(title: String) -> String {
         let sections = points.map { p in
-            ([p.text] + p.sources.map { "«\($0.quote)»\n\($0.source)" }).joined(separator: "\n")
+            ([p.text] + p.sources.map(\.shared).unique()).filter { !$0.isEmpty }.joined(separator: "\n")
         }
         return ([title, lead] + sections + ["وقتي ثمين"]).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }

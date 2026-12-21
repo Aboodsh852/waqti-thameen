@@ -39,7 +39,7 @@ struct ScrollingBook: UIViewRepresentable {
         private var timer: Timer?
         private var lastTick: ContinuousClock.Instant?
         private var nextUpdate: ScrollingBook?
-        private var pendingSpot: Spot?
+        private var pendingSpot: (spot: Spot, jump: Int)?
         private var scheduled = false
 
         init(model: ReaderModel, store: Store) {
@@ -55,11 +55,14 @@ struct ScrollingBook: UIViewRepresentable {
             interaction.onScroll = { [weak self] view in self?.scrolled(view) }
             interaction.onRelease = { [weak self] view in
                 guard let self else { return }
-                if let update = self.nextUpdate {
-                    self.nextUpdate = nil
-                    self.render(update, in: view)
+                self.applyDeferred(to: view)
+                self.scrolled(view, completed: true)
+            }
+            interaction.selectionEnded = { [weak self] view in
+                guard let self, !self.changing, self.nextUpdate != nil else { return }
+                DispatchQueue.main.async { [weak self, weak view] in
+                    if let self, let view { self.applyDeferred(to: view) }
                 }
-                self.scrolled(view)
             }
             interaction.onEdge = { [weak self] by in
                 guard let self, self.oldSettings?.paper.mode == 1 else { self?.model.center(); return }
@@ -85,6 +88,14 @@ struct ScrollingBook: UIViewRepresentable {
             lastTick = nil
         }
 
+        private func applyDeferred(to view: UITextView) {
+            guard !changing, !view.isDragging, !view.isDecelerating, view.selectedRange.length == 0,
+                  let latest = nextUpdate else { return }
+            nextUpdate = nil
+            guard latest.jump == model.jump, model.visible else { return }
+            render(latest, in: view)
+        }
+
         func render(_ book: ScrollingBook, in view: UITextView) {
             guard book.viewport.width > 1 && book.viewport.height > 1 else { return }
             if book.automatic && timer == nil { beginTimer() }
@@ -97,11 +108,16 @@ struct ScrollingBook: UIViewRepresentable {
             guard !ordered.isEmpty else { return }
             let seek = oldJump != book.jump
             let changed = oldSettings != book.settings || oldLeaves != ordered || oldSize != book.viewport
-            guard changed || seek else { return }
-            if !seek && (view.isDragging || view.isDecelerating) {
+            guard changed || seek else { nextUpdate = nil; return }
+            // Swapping attributedText while the reader is selecting drops the native
+            // handles. Defer adjacent arrivals until the selection is gone.
+            let selecting = view.selectedRange.length > 0 && oldSize == book.viewport && oldSettings == book.settings
+            if !seek && (view.isDragging || view.isDecelerating || selecting) {
                 nextUpdate = book
                 return
             }
+            nextUpdate = nil
+            if seek { pendingSpot = nil }
             changing = true
             defer { changing = false }
             var target = model.spot
@@ -139,21 +155,30 @@ struct ScrollingBook: UIViewRepresentable {
             }
         }
 
-        private func scrolled(_ view: UITextView) {
-            guard !changing, let doc = interaction?.content, !doc.positions.runs.isEmpty else { return }
+        private func scrolled(_ view: UITextView, completed: Bool = false) {
+            guard !changing, oldJump == model.jump, let doc = interaction?.content, !doc.positions.runs.isEmpty else { return }
             let top = TextInteraction.character(atTop: view)
-            guard let at = doc.spot(top) else { return }
-            pendingSpot = at
+            guard var at = doc.spot(top) else { return }
+            if oldSettings?.paper.mode == 2 && (completed || model.automatic) {
+                at = ReadingWindow.scrollPosition(top: at, loadedThrough: oldLeaves.last?.id ?? 0,
+                    count: model.count, offset: view.contentOffset.y, range: view.contentSize.height - view.bounds.height)
+            }
+            pendingSpot = (at, oldJump)
+            if completed { commitPosition(); return }
             if scheduled { return }
             scheduled = true
-            let request = oldJump
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
                 guard let self else { return }
                 self.scheduled = false
-                guard let pendingSpot = self.pendingSpot, self.model.visible,
-                      self.model.jump == request, !self.changing else { return }
-                self.model.move(pendingSpot, store: self.store)
+                self.commitPosition()
             }
+        }
+
+        private func commitPosition() {
+            guard let pending = pendingSpot else { return }
+            pendingSpot = nil
+            guard model.visible, model.jump == pending.jump, !changing else { return }
+            model.move(pending.spot, store: store)
         }
 
         private func beginTimer() {
@@ -181,6 +206,7 @@ struct ScrollingBook: UIViewRepresentable {
                     let index = max(model.page + 1, last.id - 1)
                     model.move(Spot(page: index), store: store, explicit: true)
                 } else {
+                    pendingSpot = nil
                     if let last = oldLeaves.last, model.page < last.id - 1 {
                         model.move(Spot(page: last.id - 1), store: store)
                     }

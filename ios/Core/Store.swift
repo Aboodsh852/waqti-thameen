@@ -9,10 +9,17 @@ final class Store: ObservableObject {
     @Published var harvest: Harvest?
     @Published var notice = ""
     @Published var gain = 0
-    @Published private(set) var catalog = Catalog.empty
+    @Published private(set) var catalog = Catalog.empty {
+        didSet { cachedBooks = nil }
+    }
     @Published private(set) var catalogFailed = false
     @Published private(set) var account: JSON
-    @Published private(set) var data: JSON = [:]
+    @Published private(set) var data: JSON = [:] {
+        didSet {
+            cachedBooks = nil
+            cachedQuotes = nil
+        }
+    }
     @Published private(set) var day = Day.key()
     @Published private(set) var totals = ReadingTotals([:], today: Day.key())
     @Published private(set) var dirty = false
@@ -40,6 +47,9 @@ final class Store: ObservableObject {
     private var councilTurn = UUID()
     private var gainTurn = UUID()
     private var loadingBooks = false
+    // A running reader updates its timer each second. Decode the shelf only after the data changes.
+    var cachedBooks: [Book]?
+    var cachedQuotes: [ReadingQuote]?
     let isPreview: Bool
     private let inMemory: Bool
     let samplePages: [String]
@@ -54,6 +64,8 @@ final class Store: ObservableObject {
         account = isPreview ? [:] : Credentials.read()
         if !inMemory { load() }
     }
+
+    func hasSample(_ book: Book) -> Bool { book.id == "txt-preview" && !samplePages.isEmpty }
 
     var owner: String { account.str("id", "guest") }
     var token: String { account.str("token") }
@@ -97,6 +109,26 @@ final class Store: ObservableObject {
         if tab == .focus { focusVisible = true; return }
         path.removeAll()
         self.tab = tab
+    }
+
+    // Widget links and notification taps can arrive while the clock covers
+    // a reader. Keep that reader's unsaved position when returning to it.
+    func visit(_ destination: String) {
+        switch destination {
+        case "focus": focusVisible = true
+        case "read":
+            focusVisible = false
+            if case .read? = path.last {
+                if clock.isRunning { clock.pause() }
+                return
+            }
+            if let book = current { select(.today); open(book) }
+            else { select(.library) }
+        case "library": focusVisible = false; select(.library)
+        case "ask": focusVisible = false; select(.ask)
+        case "council": focusVisible = false; push(.council)
+        default: break
+        }
     }
 
     func loadCatalog() async {

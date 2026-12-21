@@ -17,7 +17,7 @@ struct BookView: View {
     @State private var similar = [Book]()
     @State private var sameAuthor = [Book]()
     private var count: Int { card?.pages ?? store.total(book) }
-    private var missing: Bool { book.local && !LibraryFiles.exists(owner: store.owner, book: book) }
+    private var missing: Bool { book.local && !store.hasSample(book) && !LibraryFiles.exists(owner: store.owner, book: book) }
 
     var body: some View {
         PageScreen("عن الكتاب") {

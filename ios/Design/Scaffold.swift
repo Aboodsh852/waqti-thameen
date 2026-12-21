@@ -6,12 +6,14 @@ struct SkyHeader<Actions: View>: View {
     let title: String
     let subtitle: String
     let back: Bool
+    let short: Bool
     let actions: Actions
 
-    init(_ title: String, subtitle: String = "", back: Bool = true, @ViewBuilder actions: () -> Actions) {
+    init(_ title: String, subtitle: String = "", back: Bool = true, short: Bool, @ViewBuilder actions: () -> Actions) {
         self.title = title
         self.subtitle = subtitle
         self.back = back
+        self.short = short
         self.actions = actions()
     }
 
@@ -19,18 +21,20 @@ struct SkyHeader<Actions: View>: View {
         HStack(spacing: 12) {
             if back {
                 RoundButton("arrow.backward", "رجوع", tint: .white, fill: .white.opacity(0.13)) { store.pop() }
+                    .keyboardShortcut(.escape, modifiers: [])
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.titleInk(back ? 23 : 29)).foregroundColor(.white)
-                    .lineLimit(2).minimumScaleFactor(0.81).accessibilityAddTraits(.isHeader)
-                if !subtitle.isEmpty {
+                Text(title).font(.titleInk(short ? 20 : back ? 23 : 29)).foregroundColor(.white)
+                    .lineLimit(short ? 1 : 2).minimumScaleFactor(short ? 0.7 : 0.81).accessibilityAddTraits(.isHeader)
+                if !short && !subtitle.isEmpty {
                     Text(subtitle).font(.waqti(14)).foregroundColor(.white.opacity(0.84)).lineLimit(3)
                 }
             }
             Spacer(minLength: 0)
             actions
         }
-        .padding(.horizontal, 19).padding(.top, back ? 8 : 18).padding(.bottom, 32)
+        .frame(minHeight: 44)
+        .padding(.horizontal, short ? 14 : 19).padding(.top, short ? 2 : back ? 8 : 18).padding(.bottom, short ? 25 : 32)
         .readingWidth()
         .background {
             ZStack {
@@ -46,6 +50,10 @@ struct SkyHeader<Actions: View>: View {
 }
 
 struct PageScreen<Content: View>: View {
+    @Environment(\.verticalSizeClass) private var verticalClass
+    @Environment(\.dynamicTypeSize) private var type
+    @EnvironmentObject private var store: Store
+    private var short: Bool { verticalClass == .compact || type.isAccessibilitySize }
     let title: String
     let subtitle: String
     let back: Bool
@@ -71,11 +79,17 @@ struct PageScreen<Content: View>: View {
 
     var body: some View {
         VStack(spacing: -22) {
-            SkyHeader(title, subtitle: subtitle, back: back) { actions }
+            SkyHeader(title, subtitle: subtitle, back: back, short: short) { actions }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) { content }
-                    .padding(.horizontal, 19).padding(.top, 22).padding(.bottom, 32)
-                    .readingWidth()
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if short && !subtitle.isEmpty {
+                        Text(subtitle).font(.waqti(14)).foregroundColor(Ink.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    content
+                }
+                .padding(.horizontal, 19).padding(.top, short ? 13 : 22).padding(.bottom, 32)
+                .readingWidth()
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Ink.canvas)
@@ -84,6 +98,9 @@ struct PageScreen<Content: View>: View {
         .background(Ink.canvas.ignoresSafeArea())
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
+        .accessibilityAction(.escape) {
+            if back { store.pop() } else { store.select(.today) }
+        }
     }
 }
 
@@ -97,6 +114,7 @@ struct TopCorners: Shape {
 
 struct Panel<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalClass
     let title: String
     let content: Content
     var close: (() -> Void)?
@@ -107,16 +125,20 @@ struct Panel<Content: View>: View {
         self.content = content()
     }
 
+    private func dismissPanel() {
+        if let close { close() } else { dismiss() }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text(title).font(.titleInk(22)).foregroundColor(Ink.text)
+                    .lineLimit(verticalClass == .compact ? 1 : 2).minimumScaleFactor(0.75)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                RoundButton("xmark", "إغلاق", size: 34) {
-                    if let close { close() } else { dismiss() }
-                }
-            }.padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 7)
+                RoundButton("xmark", "إغلاق", size: 40, action: dismissPanel)
+                    .keyboardShortcut(.escape, modifiers: [])
+            }.padding(.horizontal, 18).padding(.top, verticalClass == .compact ? 6 : 18).padding(.bottom, 7)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 15) { content }
                     .padding(.horizontal, 18).padding(.vertical, 12).padding(.bottom, 18)
@@ -125,6 +147,7 @@ struct Panel<Content: View>: View {
         }
         .foregroundColor(Ink.text).background(Ink.canvas.ignoresSafeArea())
         .presentationDragIndicator(.visible)
+        .accessibilityAction(.escape) { dismissPanel() }
         .rtl()
     }
 }
@@ -132,6 +155,7 @@ struct Panel<Content: View>: View {
 struct QueryBar: View {
     let title: String
     @Binding var query: String
+    @FocusState private var editing: Bool
     var submit: () -> Void
 
     init(_ title: String, query: Binding<String>, submit: @escaping () -> Void = {}) {
@@ -140,16 +164,22 @@ struct QueryBar: View {
         self.submit = submit
     }
 
+    private func search() {
+        guard !query.trimmed.isEmpty else { editing = true; return }
+        editing = false
+        submit()
+    }
+
     var body: some View {
         HStack(spacing: 5) {
             TextField(title, text: $query)
                 .font(.waqti(16)).foregroundColor(Ink.text)
-                .submitLabel(.search).onSubmit(submit)
+                .focused($editing).submitLabel(.search).onSubmit(search)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
             if !query.isEmpty {
-                RoundButton("xmark", "مسح", fill: .clear, size: 32) { query = "" }
+                RoundButton("xmark", "مسح", fill: .clear, size: 32) { query = ""; editing = true }
             }
-            RoundButton("magnifyingglass", "بحث", tint: .white, fill: Ink.sea, size: 39, action: submit)
+            RoundButton("magnifyingglass", "بحث", tint: .white, fill: Ink.sea, size: 39, action: search)
         }
         .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 3)
         .background(Ink.canvas, in: Capsule())

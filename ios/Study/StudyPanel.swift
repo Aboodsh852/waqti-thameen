@@ -10,7 +10,7 @@ struct StudyPanel: View {
     @State private var stack: [StudyPrompt] = []
     @State private var pending: StudyPrompt?
     @State private var localText: String?
-    @State private var allowed = false
+    @State private var approvedPage: Int?
 
     private var page: Int { selection?.spot.page ?? reader.page }
     private var place: String { selection?.leaf.place ?? reader.place }
@@ -26,7 +26,7 @@ struct StudyPanel: View {
                     Label(stack.count == 1 ? "عُد إلى الأدوات" : "السؤال السابق", systemImage: "chevron.backward")
                         .font(.waqti(15, bold: true))
                 }.foregroundColor(Ink.teal)
-                StudyResponse(prompt: prompt, open: visit, follow: show).id(prompt)
+                StudyResponse(prompt: prompt, localApproved: approvedPage == prompt.page, open: visit, follow: show).id(prompt)
             } else {
                 Text([reader.book.shortTitle, place].filter { !$0.isEmpty }.joined(separator: "، "))
                     .font(.waqti(15, bold: true)).foregroundColor(Ink.muted)
@@ -59,7 +59,7 @@ struct StudyPanel: View {
         .sheet(isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             if let prompt = pending {
                 StudyConsent(prompt: prompt, continuing: true) {
-                    allowed = true
+                    approvedPage = prompt.page
                     pending = nil
                     stack.append(prompt)
                 } cancel: { pending = nil }
@@ -96,7 +96,7 @@ struct StudyPanel: View {
     }
 
     private func show(_ prompt: StudyPrompt) {
-        if prompt.local && !allowed && desk.cached(prompt) == nil { pending = prompt }
+        if prompt.local && approvedPage != prompt.page && desk.cached(prompt) == nil { pending = prompt }
         else { stack.append(prompt) }
     }
 

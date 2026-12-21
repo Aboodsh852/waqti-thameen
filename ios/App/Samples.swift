@@ -31,12 +31,16 @@ enum AppSamples {
     ]
 
     static func makeStore(reader: Bool) -> Store {
-        let sample = Store(sample: reader ? pages : [])
-        sample.edit { values in
+        let sample = Store(sample: pages)
+        sample.setPosition(book, spot: Spot(page: 0), count: pages.count)
+        sample.clock.choose(book)
+        sample.edit(totalsChanged: true) { values in
             values["hello"] = true
-            if reader {
-                values["mode"] = 1
-                values["rustle"] = 0
+            values["showSampleReader"] = reader
+            values["mode"] = 1
+            values["rustle"] = 0
+            for (daysAgo, minutes) in [12, 25, 34, 18, 0, 12, 0].enumerated() {
+                values["min-" + Day.shift(sample.day, -daysAgo)] = minutes
             }
         }
         return sample
@@ -47,11 +51,10 @@ private struct DesignSample: View {
     @StateObject private var store: Store
     @StateObject private var delegate = WaqtiDelegate()
 
-    init(reader: Bool = false, night: Bool = false, timer: Bool = false) {
+    init(reader: Bool = false, night: Bool = false, tab: AppTab = .today) {
         let model = AppSamples.makeStore(reader: reader)
         if night { model.set("paper", 3); model.set("theme", 2) }
-        if timer { model.focusVisible = true }
-        if !reader { model.log(12, show: false) }
+        model.select(tab)
         _store = StateObject(wrappedValue: model)
     }
 
@@ -67,7 +70,9 @@ struct WaqtiDesignPreviews: PreviewProvider {
             DesignSample().previewDisplayName("وِرد اليوم")
             DesignSample(reader: true).previewDisplayName("القراءة")
             DesignSample(reader: true, night: true).previewDisplayName("القراءة الليلية")
-            DesignSample(timer: true).previewDisplayName("ساعة القراءة")
+            DesignSample(tab: .focus).previewDisplayName("ساعة القراءة")
+            DesignSample(tab: .library).previewDisplayName("المكتبة")
+            DesignSample(tab: .ask).previewDisplayName("اسأل الكتب")
         }
     }
 }

@@ -1,24 +1,28 @@
 import SwiftUI
 
+struct QuestionDraft {
+    var text = ""
+    var deep = false
+    var scope = 0
+}
+
 struct AskView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var desk: StudyDesk
+    @Binding var draft: QuestionDraft
     var only: Book? = nil
     var inner = false
-    @State private var text = ""
-    @State private var deep = false
-    @State private var scope = 0
     @State private var suggested: [Book] = []
 
     private var halls: [DirectoryGroup] { store.catalog.directory.halls }
-    private var categories: [Int] { halls[safe: scope - 1]?.numbers ?? [] }
+    private var categories: [Int] { halls[safe: draft.scope - 1]?.numbers ?? [] }
     private var question: StudyPrompt {
-        StudyPrompt(text: text.trimmed, deep: deep, categories: categories, only: only)
+        StudyPrompt(text: draft.text.trimmed, deep: draft.deep, categories: categories, only: only)
     }
     private var recent: [StudyEntry] {
         Array(desk.entries.filter { entry in
             (only == nil || entry.prompt.only?.id == only?.id || entry.prompt.book?.id == only?.id) &&
-                (text.trimmed.isEmpty || entry.prompt.title.folded.contains(text.folded))
+                (draft.text.trimmed.isEmpty || entry.prompt.title.folded.contains(draft.text.folded))
         }.prefix(4))
     }
 
@@ -31,15 +35,15 @@ struct AskView: View {
         } content: {
             if let only { BookRow(book: only, note: "البحث محصور في هذا الكتاب") }
             QueryAllowance()
-            QuestionField(text: $text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
-            if text.trimmed.count > 1, desk.cached(question) != nil {
+            QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
+            if draft.text.trimmed.count > 1, desk.cached(question) != nil {
                 Label("ستفتح إجابتك المحفوظة دون خصم سؤال.", systemImage: "checkmark.circle.fill")
                     .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
             }
             filters
-            if text.trimmed.count > 1, only == nil {
+            if draft.text.trimmed.count > 1, only == nil {
                 ActionButton("ابحث في النصوص دون استخدام سؤال", "magnifyingglass", tint: .secondary) {
-                    store.push(.fullText(text.trimmed, categories))
+                    store.push(.fullText(draft.text.trimmed, categories))
                 }
                 if !suggested.isEmpty {
                     Heading("كتب من الفهرس")
@@ -50,10 +54,10 @@ struct AskView: View {
                 Heading("من أسئلتك", more: "كل الأسئلة") { store.push(.history) }
                 ForEach(recent) { entry in AskedRow(entry: entry) }
             }
-            if text.trimmed.isEmpty { prompts }
+            if draft.text.trimmed.isEmpty { prompts }
         }
         .task { await desk.count() }
-        .task(id: "\(text)|\(scope)|\(store.ready)") { await suggest() }
+        .task(id: "\(draft.text)|\(draft.scope)|\(store.ready)") { await suggest() }
     }
 
     private var filters: some View {
@@ -61,20 +65,20 @@ struct AskView: View {
             HStack {
                 if only == nil {
                     Menu {
-                        Button("المكتبة كلها") { scope = 0 }
-                        ForEach(halls.indices, id: \.self) { i in Button(halls[i].title) { scope = i + 1 } }
+                        Button("المكتبة كلها") { draft.scope = 0 }
+                        ForEach(halls.indices, id: \.self) { i in Button(halls[i].title) { draft.scope = i + 1 } }
                     } label: {
                         HStack {
                             Image(systemName: "books.vertical")
-                            Text(halls[safe: scope - 1]?.title ?? "المكتبة كلها").font(.waqti(15, bold: true))
+                            Text(halls[safe: draft.scope - 1]?.title ?? "المكتبة كلها").font(.waqti(15, bold: true))
                             Image(systemName: "chevron.down").font(.caption)
                         }.foregroundColor(Ink.teal).padding(12).background(Ink.mist, in: Capsule())
                     }
                     Spacer()
                 }
-                Chip(deep ? "محقّق" : "سريع", selected: deep, icon: deep ? "checkmark.seal" : "bolt") { deep.toggle() }
+                Chip(draft.deep ? "محقّق" : "سريع", selected: draft.deep, icon: draft.deep ? "checkmark.seal" : "bolt") { draft.deep.toggle() }
             }
-            if deep {
+            if draft.deep {
                 Text("يوسّع البحث في الأقوال والأدلّة وقد يستغرق وقتًا أطول.")
                     .font(.waqti(14)).foregroundColor(Ink.muted)
             }
@@ -88,25 +92,26 @@ struct AskView: View {
             ["ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟"]
         return VStack(alignment: .leading, spacing: 10) {
             Heading("جرّب سؤالًا")
-            ForEach(ideas, id: \.self) { title in
-                Button { text = title } label: {
+            ForEach(ideas.indices, id: \.self) { i in
+                let title = ideas[i]
+                Button { draft.text = title } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "text.bubble").foregroundColor(Ink.brass)
                         Text(title).font(.waqti(16)).multilineTextAlignment(.leading).foregroundColor(Ink.text)
                         Spacer()
                         Image(systemName: "arrow.up.forward").font(.caption).foregroundColor(Ink.teal)
                     }.tile(Ink.card, radius: 18, padding: 13)
-                }.buttonStyle(Pressed())
+                }.buttonStyle(Pressed()).accessibilityIdentifier("question.example.\(i)")
             }
         }
     }
 
     private func suggest() async {
         suggested = []
-        guard only == nil, text.trimmed.count > 1, store.ready else { return }
+        guard only == nil, draft.text.trimmed.count > 1, store.ready else { return }
         do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
         let catalog = store.catalog
-        let term = text
+        let term = draft.text
         let cats = categories
         let results = await Task.detached(priority: .userInitiated) {
             catalog.find(term, categories: cats, limit: 5)

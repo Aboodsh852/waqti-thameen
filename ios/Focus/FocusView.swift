@@ -1,5 +1,20 @@
 import SwiftUI
 
+private extension View {
+    func measureClockHeight(_ value: Binding<CGFloat>) -> some View {
+        background {
+            GeometryReader { box in
+                Color.clear
+                    .onAppear { value.wrappedValue = ceil(box.size.height) }
+                    .onChange(of: box.size.height) { height in
+                        let next = ceil(height)
+                        if value.wrappedValue != next { value.wrappedValue = next }
+                    }
+            }
+        }
+    }
+}
+
 private enum FocusPane: String, Identifiable {
     case options, sounds, books, manual, paper, page, goal
     var id: String { rawValue }
@@ -27,6 +42,9 @@ struct FocusView: View {
     @State private var clockDenied = false
     @State private var confirmReset = false
     @State private var customTime = 25
+    @State private var headerHeight: CGFloat = 44
+    @State private var captionHeight: CGFloat = 119
+    @State private var controlsHeight: CGFloat = 222
     @AppStorage("show.focus.activity") private var showActivity = false
 
     private var state: ClockFace { snapshot ?? clock.face() }
@@ -34,27 +52,26 @@ struct FocusView: View {
 
     var body: some View {
         GeometryReader { box in
-            let wide = box.size.width > 650 && box.size.width > box.size.height && !typeSize.isAccessibilitySize
+            let layout = ClockLayout(size: box.size, accessible: typeSize.isAccessibilitySize, calm: calm,
+                                     header: headerHeight, caption: captionHeight, controls: controlsHeight)
             ZStack {
-                NightSky(glowX: wide ? 0.72 : 0.5, glowY: wide ? 0.5 : 0.34).ignoresSafeArea()
+                NightSky(glowX: layout.wide ? 0.72 : 0.5, glowY: layout.wide ? 0.5 : 0.34).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 12) {
-                        header.opacity(calm ? 0 : 1)
-                        if wide {
-                            HStack(spacing: 18) {
-                                centerpiece(diameter: min(370, box.size.width * 0.45, max(152, box.size.height - 185)))
-                                controls.opacity(calm ? 0 : 1)
-                            }
+                    VStack(spacing: layout.gap) {
+                        if !calm { header.measureClockHeight($headerHeight) }
+                        if layout.wide {
+                            HStack(spacing: 14) {
+                                centerpiece(layout).frame(width: layout.columnWidth)
+                                controls(compact: layout.compact).frame(width: layout.columnWidth)
+                            }.frame(minHeight: layout.middleHeight)
                         } else {
-                            Spacer(minLength: 0)
-                            centerpiece(diameter: min(405, box.size.width * 0.94, max(164, box.size.height * (calm ? 0.53 : 0.42))))
-                            Spacer(minLength: 0)
-                            controls.opacity(calm ? 0 : 1)
+                            centerpiece(layout).frame(minHeight: layout.middleHeight)
+                            if !calm { controls(compact: layout.compact).measureClockHeight($controlsHeight) }
                         }
                     }
-                    .frame(minHeight: max(0, box.size.height - 26))
-                    .readingWidth(wide ? 1000 : 530)
-                    .padding(.vertical, 12)
+                    .frame(minHeight: layout.innerHeight)
+                    .readingWidth(layout.wide ? 1000 : 530)
+                    .padding(.vertical, layout.inset)
                 }
                 if calm {
                     Color.black.opacity(0.001).ignoresSafeArea().contentShape(Rectangle())
@@ -68,6 +85,7 @@ struct FocusView: View {
             })
         }
         .preferredColorScheme(.dark)
+        .accessibilityAction(.escape) { close() }
         .onAppear {
             visible = true
             snapshot = clock.face()
@@ -111,6 +129,7 @@ struct FocusView: View {
     private var header: some View {
         HStack {
             RoundButton("arrow.backward", "رجوع", tint: .white, fill: .white.opacity(0.13)) { close() }
+                .keyboardShortcut(.escape, modifiers: [])
                 .accessibilityIdentifier("focus.close")
             Spacer()
             Text("ساعة القراءة").font(.titleInk(20)).foregroundColor(.white)
@@ -120,8 +139,9 @@ struct FocusView: View {
         .padding(.horizontal, 18)
     }
 
-    private func centerpiece(diameter: CGFloat) -> some View {
-        VStack(spacing: 10) {
+    private func centerpiece(_ layout: ClockLayout) -> some View {
+        let diameter = layout.diameter
+        return VStack(spacing: layout.gap) {
             GlassDial(kind: store.glass, progress: state.fraction, sand: displaySand,
                       flowing: (state.running && !state.finished) || state.rest > 0,
                       angle: turning || angle != 0 ? angle : nil, lean: reduce ? 0 : motion.lean,
@@ -131,20 +151,23 @@ struct FocusView: View {
                 .gesture(rotationGesture(diameter))
                 .onTapGesture { if state.canFlip && !turning { flip() } else { wake() } }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(store.glass == 0 ? "ساعة الفيروز" : "الساعة الرملية")
+                .accessibilityLabel(GlassFinish.all[store.glass].name)
                 .accessibilityValue(state.display)
                 .accessibilityAction { toggle() }
-            Text(state.display).font(.custom("KFGQPCKSAExtra-Extra", size: min(59, diameter * 0.185), relativeTo: .largeTitle))
-                .foregroundColor(Color(rgb: 0xFFFADE)).lineLimit(1).minimumScaleFactor(0.55)
-                .monospacedDigit().environment(\.layoutDirection, .leftToRight)
-                .accessibilityLabel("الوقت \(state.display)")
-            Text(!state.begun && faceControl ? "ضع الهاتف على وجهه لتبدأ" : state.description)
-                .font(.waqti(15)).foregroundColor(Ink.honey).multilineTextAlignment(.center)
-                .padding(.horizontal, 9)
-            if state.rounds > 1 {
-                Text("الجولة \(ar(state.completed + 1)) من \(ar(state.rounds))")
-                    .font(.waqti(13, bold: true)).foregroundColor(.white.opacity(0.8))
-            }
+            VStack(spacing: layout.compact ? 1 : 4) {
+                Text(state.display).font(.custom("KFGQPCKSAExtra-Extra", size: layout.numeralSize, relativeTo: .largeTitle))
+                    .foregroundColor(Color(rgb: 0xFFFADE)).lineLimit(1).minimumScaleFactor(0.55)
+                    .monospacedDigit().environment(\.layoutDirection, .leftToRight)
+                    .accessibilityLabel("الوقت \(state.display)")
+                Text(!state.begun && faceControl ? "ضع الهاتف على وجهه لتبدأ" : state.description)
+                    .font(.waqti(15)).foregroundColor(Ink.honey).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 9)
+                if state.rounds > 1 {
+                    Text("الجولة \(ar(state.completed + 1)) من \(ar(state.rounds))")
+                        .font(.waqti(13, bold: true)).foregroundColor(.white.opacity(0.8))
+                }
+            }.measureClockHeight($captionHeight)
         }.frame(maxWidth: .infinity)
     }
 
@@ -153,8 +176,10 @@ struct FocusView: View {
         return state.canFlip ? 1 : state.fraction
     }
 
-    private var controls: some View {
-        VStack(spacing: 15) {
+    private func controls(compact: Bool) -> some View {
+        let primary: CGFloat = compact ? 64 : 76
+        let secondary: CGFloat = compact ? 46 : 52
+        return VStack(spacing: compact ? 9 : 15) {
             if !state.begun {
                 HStack(spacing: 0) {
                     ForEach([15, 25, 45, 60, 0], id: \.self) { m in
@@ -180,12 +205,13 @@ struct FocusView: View {
                 Button { pane = .books } label: {
                     HStack(spacing: 12) {
                         if let book {
-                            Cover(book: book, width: 36)
+                            Cover(book: book, width: compact ? 30 : 36)
                         } else {
                             Image(systemName: "book.closed").font(.title2).frame(width: 36).foregroundColor(Ink.honey)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(book?.shortTitle ?? "أي كتاب تقرأ؟").font(.titleInk(17)).foregroundColor(.white).lineLimit(2)
+                            Text(book?.shortTitle ?? "أي كتاب تقرأ؟").font(.titleInk(17)).foregroundColor(.white)
+                                .lineLimit(compact && !typeSize.isAccessibilitySize ? 1 : 2)
                             Text(book?.author.or("كتابك") ?? "اختره ليُحسب له وقتك")
                                 .font(.waqti(13)).foregroundColor(.white.opacity(0.8)).lineLimit(1)
                         }
@@ -203,12 +229,12 @@ struct FocusView: View {
                     Image(systemName: "chevron.forward").foregroundColor(.white.opacity(0.7)).font(.footnote)
                 }
             }
-            .padding(12).background(Ink.deep.opacity(0.39), in: RoundedRectangle(cornerRadius: 20))
+            .padding(compact ? 8 : 12).background(Ink.deep.opacity(0.39), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.17)))
-            HStack(spacing: 26) {
+            HStack(spacing: compact ? 22 : 26) {
                 RoundButton(!state.begun ? "calendar.badge.plus" : state.seconds >= 30 ? "checkmark" : "xmark",
                             !state.begun ? "سجّل وقتًا مضى" : "أنه الجلسة",
-                            tint: .white, fill: .white.opacity(0.13), size: 52) {
+                            tint: .white, fill: .white.opacity(0.13), size: secondary) {
                     if !state.begun { pane = .manual }
                     else if state.seconds < 30 && state.rest == 0 { confirmReset = true }
                     else if book?.paper == true && state.seconds >= 30 { clock.pause(); pane = .page }
@@ -217,18 +243,19 @@ struct FocusView: View {
                 Button { toggle() } label: {
                     Image(systemName: state.canBreak ? "cup.and.saucer" : state.running ? "pause" : "play")
                         .font(.system(size: 26, weight: .medium)).foregroundColor(Ink.darkGold)
-                        .frame(width: 76, height: 76).background(Ink.leaf, in: Circle())
+                        .frame(width: primary, height: primary).background(Ink.leaf, in: Circle())
                         .shadow(color: .black.opacity(0.28), radius: 13, y: 5)
                 }
                 .accessibilityLabel(state.canBreak ? "استراحة خمس دقائق" : state.running ? "توقّف مؤقّتًا" : state.rest > 0 ? "تجاوز الاستراحة" : "ابدأ")
                 .buttonStyle(Pressed()).disabled(turning)
+                .accessibilityIdentifier("focus.play")
                 RoundButton(sound.icon, "صوت الجلسة، " + sound.rawValue,
-                            tint: sound == .quiet ? .white : Ink.honey, fill: .white.opacity(0.13), size: 52) { pane = .sounds }
+                            tint: sound == .quiet ? .white : Ink.honey, fill: .white.opacity(0.13), size: secondary) { pane = .sounds }
             }
             if state.canBreak {
                 Text("احفظ الجولة وخذ استراحة خمس دقائق").font(.waqti(14)).foregroundColor(Ink.honey)
             }
-        }.padding(.horizontal, 20)
+        }.padding(.horizontal, compact ? 13 : 20)
     }
 
     private func rotationGesture(_ diameter: CGFloat) -> some Gesture {

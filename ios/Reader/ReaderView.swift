@@ -99,6 +99,17 @@ struct ReaderView: View {
             else { reader.save(store); store.flush(); reader.automatic = false }
             updateScreen()
         }
+        .onChange(of: store.focusVisible) { covered in
+            guard reader.visible else { return }
+            if covered {
+                reader.automatic = false
+                reader.save(store)
+            } else {
+                if store.clock.isRunning { store.clock.pause() }
+                reader.touch()
+            }
+            updateScreen()
+        }
         .onChange(of: reader.sleeping) { _ in updateScreen() }
         .onChange(of: paper) { new in
             reader.setStyle(new, store: store)
@@ -181,6 +192,7 @@ struct ReaderView: View {
     private var header: some View {
         HStack(spacing: 8) {
             RoundButton("arrow.backward", "أغلق الكتاب", tint: .white, fill: .white.opacity(0.13)) { exit() }
+                .keyboardShortcut(.escape, modifiers: [])
                 .accessibilityIdentifier("reader.close")
             VStack(alignment: .leading, spacing: 2) {
                 Text(book.shortTitle).font(.titleInk(17)).foregroundColor(.white).lineLimit(1)
@@ -387,7 +399,7 @@ struct ReaderView: View {
     }
 
     private func updateScreen() {
-        let awake = reader.visible && reader.active && !reader.sleeping
+        let awake = reader.visible && reader.active && !reader.sleeping && !store.focusVisible
         ScreenLease.set(lease, active: awake)
         guard awake && paper.light >= 0 else { restoreLight(); return }
         let screen = UIScreen.main

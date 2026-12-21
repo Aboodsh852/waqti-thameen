@@ -72,6 +72,30 @@ final class CouncilAndStudyTests: XCTestCase {
         XCTAssertNotEqual(q.cacheKey, q.follow(q.text, lead: "جواب سابق").cacheKey)
     }
 
+    func testReorderedScopeAndClippedPageKeepTheSameCacheKey() {
+        let first = StudyPrompt(text: "من مؤلفه؟", categories: [12, 7, 4])
+        let second = StudyPrompt(text: "من مؤلفه؟", categories: [7, 4, 12, 7])
+        XCTAssertEqual(first.cacheKey, second.cacheKey)
+        let text = String(repeating: "ب", count: 6799) + " " + "وما بعده"
+        let prompt = StudyPrompt(mode: .summary, book: Book(id: "txt-n", title: "كتاب"), page: 7, pageText: text)
+        XCTAssertEqual(prompt.cacheKey, prompt.bounded.cacheKey)
+        XCTAssertEqual(prompt.bounded.pageText, prompt.bounded.bounded.pageText)
+    }
+
+    @MainActor func testLocalTextRequiresConsentEvenIfACachedResponseWasEvicted() async {
+        let desk = StudyDesk(offline: true)
+        let q = StudyPrompt(mode: .words, book: Book(id: "pdf-personal", title: "كتابي"), page: 7, pageText: "خاطرتي")
+        var problem = ""
+        do { _ = try await desk.answer(q) { _ in } }
+        catch { problem = (error as? Fault)?.code ?? "" }
+        XCTAssertEqual(problem, "localConsent")
+        problem = ""
+        do { _ = try await desk.answer(q, localApproved: true) { _ in } }
+        catch { problem = (error as? Fault)?.code ?? "" }
+        XCTAssertEqual(problem, "offline")
+        XCTAssertTrue(desk.entries.isEmpty)
+    }
+
     func testPageRequestMinimizesTheTextSent() {
         let book = Book(id: "sh-6387", title: "الفقه الأبسط")
         let q = StudyPrompt(mode: .words, book: book, page: 5, pick: "كلمة", pageText: "نص متاح")
@@ -115,6 +139,16 @@ final class CouncilAndStudyTests: XCTestCase {
         XCTAssertEqual(target.book.shamela, 6387)
         XCTAssertEqual(target.mark, "قوله")
         XCTAssertNil(Citation(["p": 0, "b": 0]).destination(catalog: .empty, prompt: StudyPrompt()))
+    }
+
+    func testSharedAnswerIncludesSourcesAndOnlyQuotedText() {
+        let source: JSON = ["title": "وقت للقراءة", "p": 2, "author": "المبادرة", "quote": "على مهل"]
+        let point: JSON = ["text": "عُد إلى السطر.", "cites": [source, source]]
+        let response = StudyReply(["lead": "لنقرأ معًا.", "points": [point], "text": "سياق خاص"])
+        let expected = "سؤالي\n\nلنقرأ معًا.\n\nعُد إلى السطر.\n«على مهل»\nوقت للقراءة، المبادرة، ص ٢\n\nوقتي ثمين"
+        XCTAssertEqual(response.shared(title: "سؤالي"), expected)
+        XCTAssertEqual(Citation(["at": "ج 1 ص 3", "p": 10]).source, "ج ١ ص ٣")
+        XCTAssertEqual(Citation(["title": "نص"]).shared, "نص")
     }
 
     func testQuizDistractorsAreUnique() throws {

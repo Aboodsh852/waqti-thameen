@@ -30,7 +30,8 @@ struct Fault: LocalizedError {
         case "backup": return "هذه النسخة الاحتياطية فارغة أو غير صالحة لوقتي ثمين."
         case "shelfFormat": return "تعذّر التحقق من محتوى المكتبة. أبقينا بيانات الجهاز كما هي."
         case "offline": return "الصفحة غير محفوظة على هذا الجهاز."
-        case "yours": return "استخدمت أسئلتك الأربعة اليوم. تتجدد الحصة غدًا."
+        case "localConsent": return "لم نرسل نصّ الملف. افتح السؤال من الصفحة وراجع النص قبل الإرسال."
+        case "yours": return "استخدمت حصّة أسئلتك اليوم. تتجدد غدًا."
         case "join": return "انضم إلى المجلس أولًا."
         case "early": return "لم يحن يوم هذا الورد بعد."
         case "order": return "أتمّ الأوراد بترتيبها."
@@ -123,7 +124,19 @@ enum Web {
         return URLSession(configuration: config, delegate: TransportDelegate(), delegateQueue: nil)
     }()
 
+    #if DEBUG
+    static var isSampleRun: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["WAQTI_OFFLINE_TESTS"] == "1" ||
+            environment["XCTestConfigurationFilePath"] != nil ||
+            environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+    }
+    #endif
+
     static func request(_ address: String, token: String = "", timeout: TimeInterval = 25) throws -> URLRequest {
+        #if DEBUG
+        guard !isSampleRun else { throw Fault("offline") }
+        #endif
         guard let url = URL(string: address), url.scheme == "https",
               address.hasPrefix(api) || address.hasPrefix(shamela) || address == ask else { throw Fault("invalid") }
         var r = URLRequest(url: url, timeoutInterval: timeout)

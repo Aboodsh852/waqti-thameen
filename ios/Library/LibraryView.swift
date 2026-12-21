@@ -1,22 +1,28 @@
 import SwiftUI
 
+struct LibraryDraft {
+    var text = ""
+    var field: SearchField = .both
+    var limit = 36
+}
+
 struct LibraryView: View {
     @EnvironmentObject private var store: Store
-    @State private var text = ""
-    @State private var field: SearchField = .both
+    @Binding var draft: LibraryDraft
     @State private var matches = [Book]()
-    @State private var limit = 36
+    @State private var more = false
     @State private var searching = false
 
     var body: some View {
         PageScreen("المكتبة", subtitle: store.ready ? "\(ar(store.catalog.books.count)) كتابًا من المكتبة الشاملة" : "مكتبتك بين يديك", back: false) {
             RoundButton("books.vertical", "كتبي", tint: .white, fill: .white.opacity(0.14)) { store.push(.shelf) }
         } content: {
-            QueryBar("كتاب أو مؤلّف أو عبارة", query: $text).accessibilityIdentifier("library.search")
-            if text.trimmed.isEmpty { directory } else { searchResults }
+            QueryBar("كتاب أو مؤلّف أو عبارة", query: $draft.text).accessibilityIdentifier("library.search")
+            if draft.text.trimmed.isEmpty { directory } else { searchResults }
         }
-        .task(id: "\(text)|\(field.rawValue)|\(limit)|\(store.ready)") { await search() }
-        .onChange(of: text) { _ in limit = 36 }
+        .task(id: "\(draft.text)|\(draft.field.rawValue)|\(draft.limit)|\(store.ready)") { await search() }
+        .onChange(of: draft.text) { _ in draft.limit = 36 }
+        .onChange(of: draft.field) { _ in draft.limit = 36 }
     }
 
     @ViewBuilder private var directory: some View {
@@ -48,38 +54,43 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var searchResults: some View {
-        Choices(SearchField.allCases.map(\.rawValue), SearchField.allCases.firstIndex(of: field) ?? 0) { i in
-            field = SearchField.allCases[i]
+        Choices(SearchField.allCases.map(\.rawValue), SearchField.allCases.firstIndex(of: draft.field) ?? 0) { i in
+            draft.field = SearchField.allCases[i]
         }
-        RowAction(icon: "text.magnifyingglass", title: "ابحث داخل النصوص", detail: text.trimmed.clipped(140)) {
-            store.push(.fullText(text.trimmed, []))
+        RowAction(icon: "text.magnifyingglass", title: "ابحث داخل النصوص", detail: draft.text.trimmed.clipped(140)) {
+            store.push(.fullText(draft.text.trimmed, []))
         }
         if searching { Loading("نبحث في الفهرس…") }
         else if matches.isEmpty { Hint("لم نجد عنوانًا أو مؤلّفًا بهذا الاسم. يمكنك البحث داخل النصوص.") }
         ForEach(matches) { b in BookRow(book: b); Divider() }
-        if matches.count >= limit {
-            ActionButton("عناوين أخرى", "plus", tint: .secondary) { limit += 48 }
+        if more && !searching {
+            ActionButton("عناوين أخرى", "plus", tint: .secondary) { draft.limit += 48 }
         }
     }
 
     private func search() async {
-        let term = text.trimmed
-        guard !term.isEmpty else { matches = []; searching = false; return }
+        let term = draft.text.trimmed
+        let words = term.folded.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { matches = []; searching = false; more = false; return }
         searching = true
         do { try await Task.sleep(for: .milliseconds(175)) } catch { return }
         let library = store.catalog
-        let selected = field
-        let cap = limit
-        let mine = store.books.filter { book in
-            guard book.local || book.paper else { return false }
-            let target = selected == .author ? book.author : selected == .title ? book.title : book.title + " " + book.author
-            return target.folded.contains(term.folded)
-        }
+        let selected = draft.field
+        let cap = draft.limit
+        let personal = store.books
         let results = await Task.detached(priority: .userInitiated) {
-            library.find(term, field: selected, limit: cap)
+            let mine = personal.filter { book in
+                guard book.local || book.paper else { return false }
+                let target = selected == .author ? book.author : selected == .title ? book.title : book.title + " " + book.author
+                let folded = target.folded
+                return words.allSatisfy { folded.contains($0) }
+            }
+            let titles = library.find(term, field: selected, limit: cap + 1)
+            return Array((mine + titles).prefix(cap + 1))
         }.value
         guard !Task.isCancelled else { return }
-        matches = (mine + results).unique()
+        matches = Array(results.prefix(cap))
+        more = results.count > cap
         searching = false
     }
 }

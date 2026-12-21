@@ -35,6 +35,36 @@ struct Leaf: Hashable, Sendable {
         return parts.joined(separator: " · ").or("ص " + ar(id))
     }
 
+    /// The home card should start at the word the reader reached. Offsets are UTF-16,
+    /// so advance over whole graphemes even for a stale offset within a vowel mark.
+    func resumeExcerpt(at spot: Spot) -> String? {
+        guard !paragraphs.isEmpty else { return nil }
+        let exact = paragraphs.indices.contains(spot.paragraph) && (spot.paragraph > 0 || spot.offset > 0)
+        let first = paragraphs.firstIndex { !$0.heading && !$0.footnote && $0.text.utf16.count > 32 }
+        let index = exact ? spot.paragraph : first ?? paragraphs.firstIndex { !$0.heading && !$0.footnote } ?? 0
+        let text = paragraphs[index].text
+        var start = text.startIndex
+        if exact && spot.offset > 0 && spot.offset < text.utf16.count {
+            var units = 0
+            for i in text.indices {
+                let c = text[i]
+                if c.isWhitespace { start = text.index(after: i) }
+                units += String(c).utf16.count
+                if units > spot.offset { break }
+            }
+            if start == text.endIndex { start = text.startIndex }
+        }
+        var result = (start == text.startIndex ? "" : "… ") + String(text[start...]).trimmed
+        if result.utf16.count < 40 {
+            for next in paragraphs.dropFirst(index + 1) where !next.heading && !next.footnote {
+                result += " " + next.text.trimmed
+                if result.utf16.count >= 40 { break }
+            }
+        }
+        let value = result.trimmed.clipped(240)
+        return value.isEmpty ? nil : value
+    }
+
     static func local(_ text: String, page: Int) -> Leaf {
         let paras = text.components(separatedBy: .newlines).filter { !$0.trimmed.isEmpty }.map { Paragraph(text: $0) }
         return Leaf(id: page + 1, printed: page + 1, paragraphs: paras)
@@ -42,6 +72,13 @@ struct Leaf: Hashable, Sendable {
 }
 
 enum ReadingWindow {
+    // A short final page can be completely visible without ever reaching the top.
+    // Only the end of the actual book qualifies, never the end of a partial download.
+    static func scrollPosition(top: Spot, loadedThrough: Int, count: Int, offset: CGFloat, range: CGFloat) -> Spot {
+        guard range > 1, offset >= range - 0.5, count > 0, loadedThrough == count, top.page < count - 1 else { return top }
+        return Spot(page: count - 1)
+    }
+
     static func pages(_ window: [Int: Leaf], around selected: Int, continuous: Bool) -> [Leaf] {
         guard let current = window[selected] else { return [] }
         guard continuous else { return [current] }

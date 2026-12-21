@@ -198,6 +198,10 @@
 			isa = PBXBuildFile;
 			fileRef = 347AE0E3CA755ED29B123FC5;
 		};
+		7C249B08CB8C538184572F7A = {
+			isa = PBXBuildFile;
+			fileRef = 128FE4AE0D8C50CCBE0CCF2F;
+		};
 		B5722C67D7285026B5D082CA = {
 			isa = PBXBuildFile;
 			fileRef = 38BAE63D46435420B74B3980;
@@ -724,6 +728,12 @@
 			path = Typesetter.swift;
 			sourceTree = "<group>";
 		};
+		128FE4AE0D8C50CCBE0CCF2F = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ClockLayout.swift;
+			sourceTree = "<group>";
+		};
 		38BAE63D46435420B74B3980 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1122,6 +1132,7 @@
 		0F8BEC714E8A55869DCBE298 = {
 			isa = PBXGroup;
 			children = (
+				128FE4AE0D8C50CCBE0CCF2F,
 				38BAE63D46435420B74B3980,
 				F17BD60350525B71B24E5911,
 				07FAD50EE40B5C3586AC411D,
@@ -1460,6 +1471,7 @@
 				D8E1490EDDD8565C845F782C,
 				547AB208DE1D500D81A6EACF,
 				A532892DC09E5D51BF4B2EB0,
+				7C249B08CB8C538184572F7A,
 				B5722C67D7285026B5D082CA,
 				8E1C64D7051A525BA5535106,
 				5546257A02AE56EE8E72C031,

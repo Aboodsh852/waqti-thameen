@@ -198,10 +198,14 @@ final class StudyDesk: ObservableObject {
 
     // An in-flight answer belongs to the desk, not to a transient sheet. Reopening
     // the same question attaches another observer without spending a second request.
-    func answer(_ input: StudyPrompt, onStage: @escaping (StudyStage) -> Void) async throws -> StudyReply {
+    func answer(_ input: StudyPrompt, localApproved: Bool = false,
+                onStage: @escaping (StudyStage) -> Void) async throws -> StudyReply {
         try Task.checkCancellation()
         let prompt = input.bounded
         if let ready = cached(prompt) { return ready }
+        // A cached answer might disappear between navigation and the task starting.
+        // Permission lives only in the current interaction, never in persisted history.
+        guard !prompt.local || localApproved else { throw Fault("localConsent") }
         guard !offline else { throw Fault("offline") }
         let key = prompt.cacheKey
         guard !key.isEmpty else { throw Fault("question") }
@@ -211,6 +215,9 @@ final class StudyDesk: ObservableObject {
         if let previous = pending[key] {
             job = previous
         } else {
+            if quotaDay == serviceDay && left == 0 && Date().timeIntervalSince(lastCheck) < 60 {
+                throw Fault("yours")
+            }
             job = Pending()
             pending[key] = job
             job.task = Task { [weak self, weak job] in
@@ -246,6 +253,7 @@ final class StudyDesk: ObservableObject {
                     if (error as? Fault)?.code == "yours" {
                         self.quotaDay = self.serviceDay
                         self.left = 0
+                        self.lastCheck = Date()
                     }
                     throw error
                 }

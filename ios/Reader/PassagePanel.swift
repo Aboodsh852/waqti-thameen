@@ -32,11 +32,8 @@ struct PassagePanel: View {
         [reader.book.title, reader.book.author, selection.leaf.place].filter { !$0.isEmpty }.joined(separator: "، ")
     }
     private var old: ReadingQuote? {
-        store.quotes.first { q in
-            q.book == reader.book.id && q.page == selection.spot.page &&
-                q.paragraph == selection.paragraph && q.start == (whole ? -1 : range.location) &&
-                q.end == (whole ? -1 : NSMaxRange(range))
-        }
+        store.matchingQuote(reader.book, spot: selection.spot, start: whole ? -1 : range.location,
+                            end: whole ? -1 : NSMaxRange(range), text: text)
     }
     private var thisPassage: PassageSelection {
         level == 0 ? selection : PassageSelection(leaf: selection.leaf, paragraph: selection.paragraph, range: range)

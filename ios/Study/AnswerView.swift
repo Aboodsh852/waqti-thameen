@@ -20,13 +20,14 @@ struct AnswerView: View {
     @EnvironmentObject private var desk: StudyDesk
     let prompt: StudyPrompt
     var savedOnly = false
+    var localApproved = false
     @State private var pending: StudyPrompt?
 
     var body: some View {
         PageScreen(prompt.mode.label, subtitle: prompt.only?.shortTitle ?? prompt.book?.shortTitle ?? "نصوص ومصادر") {
             RoundButton("clock.arrow.circlepath", "أسئلتك", tint: .white, fill: .white.opacity(0.15)) { store.push(.history) }
         } content: {
-            StudyResponse(prompt: prompt, savedOnly: savedOnly) { request in
+            StudyResponse(prompt: prompt, savedOnly: savedOnly, localApproved: localApproved) { request in
                 store.open(request.book, at: request.spot, mark: request.mark)
             } follow: { next in
                 if next.local && desk.cached(next) == nil { pending = next.bounded }
@@ -37,7 +38,7 @@ struct AnswerView: View {
             if let next = pending {
                 StudyConsent(prompt: next, continuing: false) {
                     pending = nil
-                    store.push(.ask(next))
+                    store.push(.ask(next, localApproved: true))
                 } cancel: { pending = nil }
             }
         }
@@ -49,6 +50,8 @@ struct StudyResponse: View {
     @EnvironmentObject private var desk: StudyDesk
     let prompt: StudyPrompt
     var savedOnly = false
+    var localApproved = false
+    private var maySend: Bool { !savedOnly && (!prompt.local || localApproved) }
     let open: (ReadingRequest) -> Void
     let follow: (StudyPrompt) -> Void
     @State private var reply: StudyReply?
@@ -57,6 +60,8 @@ struct StudyResponse: View {
     @State private var exhausted = false
     @State private var saved = false
     @State private var attempt = 0
+    @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var share: ShareItem?
     @State private var text = ""
 
@@ -80,7 +85,7 @@ struct StudyResponse: View {
                 if !reply.plain && !reply.none {
                     continuation(reply)
                 }
-            } else if savedOnly && !failure.isEmpty {
+            } else if !maySend && !failure.isEmpty {
                 InlineProblem(failure)
             } else if exhausted {
                 InlineProblem(failure)
@@ -204,8 +209,18 @@ struct StudyResponse: View {
     private func continuation(_ response: StudyReply) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             if !response.points.isEmpty || !response.lead.isEmpty {
-                ActionButton("شارك الجواب ومصادره", "square.and.arrow.up", tint: .secondary) {
-                    share = .text(response.shared(title: prompt.title))
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 9))
+                layout {
+                    ActionButton(copied ? "نُسخ الجواب" : "انسخ مع المصادر", copied ? "checkmark" : "doc.on.doc", tint: .secondary) {
+                        UIPasteboard.general.string = response.shared(title: prompt.title)
+                        copied = true
+                        Sensory.shared.tap()
+                    }
+                    .accessibilityIdentifier("answer.copy")
+                    ActionButton("شارك الجواب", "square.and.arrow.up", tint: .secondary) {
+                        share = .text(response.shared(title: prompt.title))
+                    }
+                    .accessibilityHint("تتضمّن المشاركة مراجع الجواب")
                 }
             }
             if !response.follow.isEmpty { Heading("تعمّق في المسألة") }
@@ -232,12 +247,14 @@ struct StudyResponse: View {
             reply = cached
             return
         }
-        guard !savedOnly else {
+        guard maySend else {
             failure = "تعذّر فتح الإجابة المحفوظة ولم نرسل سؤالًا جديدًا."
             return
         }
         do {
-            let answer = try await desk.answer(prompt) { update in if !Task.isCancelled { stage = update } }
+            let answer = try await desk.answer(prompt, localApproved: localApproved) { update in
+                if !Task.isCancelled { stage = update }
+            }
             if !Task.isCancelled { reply = answer }
         } catch {
             if Task.isCancelled { return }

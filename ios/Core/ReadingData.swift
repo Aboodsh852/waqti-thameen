@@ -101,7 +101,8 @@ struct QuoteFragment: Hashable {
             guard n > 0, page >= 0, paragraph >= 0, start >= 0, end > start else { break }
             let phrase = text.slice(NSRange(location: offset, length: n))
             guard !phrase.isEmpty else { break }
-            result.append(QuoteFragment(page: page, paragraph: paragraph, start: start, end: end, text: phrase))
+            let endpoint = n < item.int("l") ? min(end, start + n) : end
+            result.append(QuoteFragment(page: page, paragraph: paragraph, start: start, end: endpoint, text: phrase))
             offset += n + 1
             if offset >= text.utf16.count { break }
         }
@@ -142,7 +143,8 @@ struct ReadingQuote: Identifiable, Hashable {
         day = j.str("d")
         thought = j.str("k")
         level = j.int("rl").bounded(0...5)
-        nextReview = j.str("rv").or(Day.shift(day, 1))
+        let scheduled = j.str("rv")
+        nextReview = scheduled.trimmed.isEmpty ? Day.shift(day, 1) : scheduled
         let parts = QuoteFragment.decode(j.rows("anchors"), text: text)
         if let first = parts.first, first.page == page && first.paragraph == paragraph &&
             first.start == start && first.end == end {
@@ -229,7 +231,7 @@ enum Route: Hashable {
     case centuries
     case browse(String, [Int], Int?)
     case shelf
-    case ask(StudyPrompt)
+    case ask(StudyPrompt, localApproved: Bool = false)
     case askBook(Book?)
     case history
     case savedAnswer(UUID)

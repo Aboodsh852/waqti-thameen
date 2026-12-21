@@ -2,12 +2,15 @@ import Foundation
 
 extension Store {
     var books: [Book] {
+        if let cachedBooks { return cachedBooks }
         var seen = Set<String>()
-        return data.rows("custom").compactMap { entry -> Book? in
+        let parsed = data.rows("custom").compactMap { entry -> Book? in
             guard let b = Book.from(entry), b.readable || b.paper || b.id.hasPrefix("club-"),
                   seen.insert(b.id).inserted else { return nil }
             return catalog.book(b.id) ?? b
         }
+        cachedBooks = parsed
+        return parsed
     }
 
     func find(_ id: String) -> Book? {
@@ -169,14 +172,30 @@ extension Store {
         edit { $0["racks"] = racks.filter { $0.name != name }.map(\.json) }
     }
 
-    var quotes: [ReadingQuote] { data.rows("quotes").map(ReadingQuote.init) }
+    var quotes: [ReadingQuote] {
+        if let cachedQuotes { return cachedQuotes }
+        let parsed = data.rows("quotes").map(ReadingQuote.init)
+        cachedQuotes = parsed
+        return parsed
+    }
+
+    func matchingQuote(_ book: Book, spot: Spot, start: Int, end: Int, text: String) -> ReadingQuote? {
+        let excerpt = text.clipped(420)
+        return quotes.first { quote in
+            guard quote.book == book.id, quote.page == spot.page, quote.paragraph == spot.paragraph,
+                  quote.start == start, quote.end == end else { return false }
+            // Two selections can start on exactly the same line and end in different paragraphs.
+            if excerpt.contains("\n") || quote.text.contains("\n") { return quote.text == excerpt }
+            return true
+        }
+    }
+
     var due: [ReadingQuote] { Array(quotes.filter { $0.nextReview <= day }.prefix(20)) }
 
     @discardableResult
     func quote(_ book: Book, spot: Spot, place: String, text: String, color: Int,
                start: Int = -1, end: Int = -1, fragments: [QuoteFragment] = []) -> String {
-        let existing = quotes.first { $0.book == book.id && $0.page == spot.page &&
-            $0.paragraph == spot.paragraph && $0.start == start && $0.end == end }
+        let existing = matchingQuote(book, spot: spot, start: start, end: end, text: text)
         let id = existing?.id ?? String(UUID().uuidString.prefix(12))
         let previous = data.rows("quotes")
         var item: JSON = previous.first { $0.str("i") == id } ?? [:]

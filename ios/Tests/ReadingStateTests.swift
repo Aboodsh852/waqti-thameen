@@ -150,6 +150,45 @@ final class ReadingStateTests: XCTestCase {
         }
     }
 
+    @MainActor func testOverlappingSelectionsDoNotOverwriteNotesOrLeakAfterRestore() async throws {
+        try withStore { store, _ in
+            let book = Book(id: "txt-overlap", title: "وقت للقراءة")
+            let spot = Spot(page: 0)
+            let first = QuoteFragment(page: 0, paragraph: 0, start: 0, end: 3, text: "علم")
+            let second = QuoteFragment(page: 0, paragraph: 1, start: 0, end: 4, text: "نافع")
+            let short = store.quote(book, spot: spot, place: "ص ١", text: "علم", color: 0,
+                                    start: 0, end: 3, fragments: [first])
+            store.thought(short, text: "فكرتي")
+            let original = try Store.backup(from: store.export())
+            let longer = store.quote(book, spot: spot, place: "ص ١", text: "علم\nنافع", color: 2,
+                                     start: 0, end: 3, fragments: [first, second])
+            XCTAssertNotEqual(short, longer)
+            XCTAssertEqual(store.quotes.count, 2)
+            XCTAssertEqual(store.quotes.first(where: { $0.id == short })?.thought, "فكرتي")
+            XCTAssertEqual(store.quotes.first(where: { $0.id == longer })?.thought, "")
+            let recolored = store.quote(book, spot: spot, place: "ص ١", text: "علم\nنافع", color: 1,
+                                        start: 0, end: 3, fragments: [first, second])
+            XCTAssertEqual(longer, recolored)
+            XCTAssertEqual(store.quotes.first?.color, 1)
+            store.save(Book(id: "txt-another", title: "تجربة"))
+            XCTAssertEqual(store.books.count, 2)
+            store.restore(original)
+            XCTAssertEqual(store.books.map(\.id), [book.id])
+            XCTAssertEqual(store.quotes.map(\.id), [short])
+        }
+    }
+
+    func testTrimmedMultiParagraphQuoteStopsHighlightAtStoredBoundary() throws {
+        let input = [
+            QuoteFragment(page: 1, paragraph: 0, start: 0, end: 3, text: "علم"),
+            QuoteFragment(page: 1, paragraph: 1, start: 7, end: 11, text: "نافع")
+        ]
+        let partial = QuoteFragment.decode(input.map(\.metadata), text: "علم\nنا")
+        XCTAssertEqual(partial.count, 2)
+        XCTAssertEqual(partial.last?.text, "نا")
+        XCTAssertEqual(partial.last?.end, 9)
+    }
+
     func testLockScreenUsesExtraTimeAfterACompletedGoal() {
         guard #available(iOS 16.2, *) else { return }
         let start = Date(timeIntervalSinceReferenceDate: 1_000_000)
@@ -179,6 +218,45 @@ final class ReadingStateTests: XCTestCase {
         XCTAssertEqual(totals.pages, 5)
         XCTAssertEqual(totals.best, 30)
         XCTAssertTrue(totals.graceUsed)
+    }
+
+    func testClockFitsShortPortraitAndLandscapeWithMeasuredButtons() {
+        let sizes = [
+            CGSize(width: 320, height: 520), CGSize(width: 375, height: 647),
+            CGSize(width: 393, height: 765), CGSize(width: 680, height: 320),
+            CGSize(width: 840, height: 375), CGSize(width: 1024, height: 720),
+            CGSize(width: 375, height: 960)
+        ]
+        for size in sizes {
+            let short = size.height < 735
+            let caption: CGFloat = size.height < 400 ? 102 : short ? 132 : 154
+            let controls: CGFloat = short ? 202 : 245
+            let clock = ClockLayout(size: size, accessible: false, calm: false, header: 44,
+                                    caption: caption, controls: controls)
+            XCTAssertTrue(clock.compact == short)
+            XCTAssertGreaterThan(clock.diameter, 90)
+            XCTAssertLessThanOrEqual(clock.diameter, clock.columnWidth)
+            if clock.wide {
+                XCTAssertLessThanOrEqual(2 * clock.columnWidth + 14, size.width)
+                XCTAssertGreaterThanOrEqual(clock.middleHeight, controls)
+            }
+            let dialArea = clock.diameter + clock.gap + caption
+            XCTAssertLessThanOrEqual(dialArea, clock.middleHeight)
+            let total = 2 * clock.inset + 44 + clock.gap + clock.middleHeight +
+                (clock.wide ? 0 : controls + clock.gap)
+            XCTAssertLessThanOrEqual(total, size.height)
+        }
+    }
+
+    func testClockReclaimsHiddenSpaceAndKeepsLargeTextInOneColumn() {
+        let size = CGSize(width: 760, height: 354)
+        let calm = ClockLayout(size: size, accessible: false, calm: true, header: 44, caption: 100, controls: 204)
+        let enlarged = ClockLayout(size: size, accessible: true, calm: false, header: 70, caption: 154, controls: 281)
+        XCTAssertFalse(calm.wide)
+        XCTAssertFalse(enlarged.wide)
+        XCTAssertEqual(calm.middleHeight, size.height - 2 * calm.inset)
+        XCTAssertTrue(calm.diameter > enlarged.diameter)
+        XCTAssertGreaterThanOrEqual(enlarged.diameter, 100)
     }
 
     func testClockBoundsAndReverseTime() {

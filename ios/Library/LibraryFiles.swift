@@ -119,19 +119,22 @@ enum LibraryFiles {
         return try plain(Data(contentsOf: path, options: .mappedIfSafe))
     }
 
-    static func excerpt(_ book: Book, page: Int, owner: String, vowels: Bool) async -> String? {
+    static func excerpt(_ book: Book, at spot: Spot, owner: String, vowels: Bool) async -> String? {
+        let page = spot.page
+        guard page >= 0, page < 2_147_483_647, !Task.isCancelled else { return nil }
         if book.shamela > 0 {
-            let p = try? await Shamela.shared.page(book.shamela, page + 1, vowels: vowels, offlineOnly: true)
-            return p?.paragraphs.first { !$0.heading && !$0.footnote && $0.text.count > 32 }?.text.clipped(240)
+            let leaf = try? await Shamela.shared.page(book.shamela, page + 1, vowels: vowels, offlineOnly: true)
+            return leaf?.resumeExcerpt(at: spot)
         }
+        let local: String?
         if book.txt, let pages = try? await readText(book, owner: owner) {
-            return pages[safe: page]?.clipped(240)
-        }
-        if book.pdf, let file = try? url(owner: owner, book: book),
-           let doc = PDFDocument(url: file), page < doc.pageCount {
-            return doc.page(at: page)?.string?.clipped(240)
-        }
-        return nil
+            local = pages[safe: page]
+        } else if book.pdf, let file = try? url(owner: owner, book: book),
+                  let doc = PDFDocument(url: file), page < doc.pageCount {
+            local = doc.page(at: page)?.string
+        } else { local = nil }
+        guard let local, !Task.isCancelled else { return nil }
+        return Leaf.local(local, page: page).resumeExcerpt(at: spot)
     }
 }
 

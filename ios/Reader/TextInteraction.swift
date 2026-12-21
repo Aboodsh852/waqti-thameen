@@ -8,6 +8,7 @@ final class TextInteraction: NSObject, UITextViewDelegate, UIGestureRecognizerDe
     var rangeStart = 0
     var onScroll: ((UITextView) -> Void)?
     var onRelease: ((UITextView) -> Void)?
+    var selectionEnded: ((UITextView) -> Void)?
     var onEdge: ((Int) -> Void)?
 
     init(_ view: UITextView, model: ReaderModel) {
@@ -70,6 +71,8 @@ final class TextInteraction: NSObject, UITextViewDelegate, UIGestureRecognizerDe
         if textView.selectedRange.length > 0 {
             model?.touch()
             if model?.automatic == true { model?.automatic = false }
+        } else {
+            selectionEnded?(textView)
         }
     }
 

@@ -115,7 +115,7 @@ final class ReaderModel: ObservableObject {
             var loadedDocument: PDFDocument?
             var loadedText: [String] = []
             if store.isPreview {
-                guard !store.samplePages.isEmpty && book.id == "txt-preview" else { throw Fault("offline") }
+                guard store.hasSample(book) else { throw Fault("offline") }
                 loadedText = store.samplePages
                 pages = loadedText.count
             } else if book.shamela > 0 {
@@ -167,6 +167,7 @@ final class ReaderModel: ObservableObject {
     }
 
     func enter(_ store: Store) {
+        if !store.focusVisible && store.clock.isRunning { store.clock.pause() }
         visible = true
         touch()
         store.beginReading(book, readerID: readerID)
@@ -219,7 +220,7 @@ final class ReaderModel: ObservableObject {
     }
 
     func tick(_ store: Store) {
-        guard visible, active, ready, panel == nil, !store.focusVisible, owner == store.owner,
+        guard visible, active, ready, panel == nil, !store.focusVisible, !store.clock.isRunning, owner == store.owner,
               store.sitting?.readerID == readerID else { return }
         let inactive = !automatic && Date().timeIntervalSince(lastTouch) > 180
         if sleeping != inactive { sleeping = inactive }

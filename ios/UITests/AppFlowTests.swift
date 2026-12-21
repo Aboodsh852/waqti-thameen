@@ -27,11 +27,33 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["dock.focus"].isHittable)
     }
 
+    @MainActor func testUnsentQuestionSurvivesLibraryVisit() {
+        let app = launch()
+        app.buttons["dock.ask"].tap()
+        let send = app.buttons["question.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 6))
+        XCTAssertFalse(send.isEnabled)
+        app.buttons["question.example.0"].tap()
+        XCTAssertTrue(send.isEnabled)
+        app.buttons["dock.library"].tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 6))
+        app.buttons["dock.ask"].tap()
+        XCTAssertTrue(send.waitForExistence(timeout: 6))
+        XCTAssertTrue(send.isEnabled)
+    }
+
     @MainActor func testTimerCanOpenAndClose() {
         let app = launch()
         app.buttons["dock.focus"].tap()
         let close = app.buttons["focus.close"]
         XCTAssertTrue(close.waitForExistence(timeout: 8))
+        let start = app.buttons["focus.play"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.isHittable)
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.isHittable)
         close.tap()
         XCTAssertTrue(app.buttons["dock.today"].waitForExistence(timeout: 5))
     }
@@ -58,6 +80,28 @@ final class AppFlowTests: XCTestCase {
         XCTAssertEqual(mark.label, "أزل الفاصل")
         app.buttons["reader.close"].tap()
         XCTAssertTrue(app.buttons["dock.today"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor func testHomeResumesTheLastPageWithItsBookmark() {
+        let app = launch()
+        let resume = app.buttons["today.resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        resume.tap()
+        let next = app.buttons["reader.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        let controls = app.buttons["reader.controls"]
+        XCTAssertTrue(controls.waitForExistence(timeout: 6))
+        controls.tap()
+        let mark = app.buttons["reader.mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 6))
+        mark.tap()
+        XCTAssertEqual(mark.label, "أزل الفاصل")
+        app.buttons["reader.close"].tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 6))
+        resume.tap()
+        XCTAssertTrue(mark.waitForExistence(timeout: 6))
+        XCTAssertEqual(mark.label, "أزل الفاصل")
     }
 
     @MainActor func testLargeTypeAndRotation() {

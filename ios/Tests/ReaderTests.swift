@@ -41,6 +41,26 @@ final class ReaderTests: XCTestCase {
         XCTAssertTrue(TextSearch.ranges(in: text, key: "").isEmpty)
     }
 
+    func testContinueCardUsesTheWordUnderTheSavedOffset() {
+        let prefix = "من كتابٍ جميل 📚 "
+        let body = prefix + "تَعَلَّمْ أن تقرأ بتأنٍّ وأن تحفظ المعاني التي تلمس قلبك."
+        let leaf = Leaf.local("مقدمة\n\n" + body, page: 3)
+        XCTAssertEqual(leaf.resumeExcerpt(at: Spot(page: 3)), body)
+        let spot = Spot(page: 3, paragraph: 1, offset: prefix.utf16.count + 1)
+        XCTAssertEqual(leaf.resumeExcerpt(at: spot), "… تَعَلَّمْ أن تقرأ بتأنٍّ وأن تحفظ المعاني التي تلمس قلبك.")
+        XCTAssertEqual(leaf.resumeExcerpt(at: Spot(page: 3, paragraph: 1, offset: Int.max)), body)
+        XCTAssertEqual(leaf.resumeExcerpt(at: Spot(page: 3, paragraph: Int.max)), body)
+    }
+
+    func testContinueCardSkipsRunningHeadAndFootnoteButCanResumeOne() {
+        let body = "على القارئ أن يختار وقتًا تسكن فيه نفسه وتصفو فيه خواطره."
+        let leaf = Leaf(id: 1, paragraphs: [Paragraph(text: "الباب", heading: true),
+            Paragraph(text: "حاشية", footnote: true), Paragraph(text: body)])
+        XCTAssertEqual(leaf.resumeExcerpt(at: Spot(page: 0)), body)
+        XCTAssertTrue(leaf.resumeExcerpt(at: Spot(page: 0, paragraph: 1))?.hasPrefix("حاشية") == true)
+        XCTAssertNil(Leaf.local("  \n", page: 1).resumeExcerpt(at: Spot(page: 1)))
+    }
+
     func testArabicNumbersAndBoundedClipping() {
         XCTAssertEqual("١۲٣".number, 123)
         XCTAssertEqual(ar(204), "٢٠٤")
@@ -128,6 +148,15 @@ final class ReaderTests: XCTestCase {
         XCTAssertTrue(ReadingPaper.presets.allSatisfy { ReadingPaper.valid($0.1) })
     }
 
+    func testShortLastPageCountsOnlyAtTheRealEndOfContinuousScrolling() {
+        let top = Spot(page: 7, paragraph: 6, offset: 58)
+        XCTAssertEqual(ReadingWindow.scrollPosition(top: top, loadedThrough: 9, count: 9, offset: 700, range: 700), Spot(page: 8))
+        XCTAssertEqual(ReadingWindow.scrollPosition(top: top, loadedThrough: 9, count: 11, offset: 700, range: 700), top)
+        XCTAssertEqual(ReadingWindow.scrollPosition(top: top, loadedThrough: 9, count: 9, offset: 600, range: 700), top)
+        XCTAssertEqual(ReadingWindow.scrollPosition(top: top, loadedThrough: 9, count: 9, offset: 0, range: 0), top)
+        XCTAssertEqual(ReadingWindow.scrollPosition(top: top, loadedThrough: 8, count: 8, offset: 700, range: 700), top)
+    }
+
     func testConnectedReadingDoesNotJumpOverAMissingPage() {
         var window = [0: Leaf.local("أ", page: 0), 2: Leaf.local("ج", page: 2)]
         XCTAssertEqual(ReadingWindow.pages(window, around: 0, continuous: true).map(\.id), [1])
@@ -171,6 +200,46 @@ final class ReaderTests: XCTestCase {
         XCTAssertEqual(store.sitting?.seconds, 1)
         newer.leave(store)
         XCTAssertNil(store.sitting)
+    }
+
+    @MainActor func testReadLinkKeepsReaderAndDoesNotDoubleCountClock() async {
+        let store = Store(sample: ["توقّفت هنا", "غدًا أتابع"])
+        let book = Book(id: "txt-preview", title: "كتاب")
+        store.open(book, at: Spot(page: 1))
+        let path = store.path
+        let reader = ReaderModel(ReadingRequest(book: book, spot: Spot(page: 1)))
+        reader.enter(store)
+        reader.active = true
+        defer { reader.leave(store) }
+        await reader.prepare(store)
+        reader.tick(store)
+        XCTAssertEqual(store.sitting?.seconds, 1)
+        store.visit("focus")
+        store.clock.start()
+        reader.tick(store)
+        XCTAssertEqual(store.sitting?.seconds, 1)
+        store.visit("read")
+        XCTAssertEqual(store.path, path)
+        XCTAssertFalse(store.focusVisible)
+        XCTAssertFalse(store.clock.isRunning)
+        reader.tick(store)
+        XCTAssertEqual(store.sitting?.seconds, 2)
+    }
+
+    @MainActor func testWidgetLinksHandleEmptyShelfAndUnknownDestinations() {
+        let store = Store(sample: [])
+        store.visit("read")
+        XCTAssertEqual(store.tab, .library)
+        store.visit("focus")
+        store.visit("unknown")
+        XCTAssertTrue(store.focusVisible)
+        store.visit("council")
+        store.visit("council")
+        XCTAssertFalse(store.focusVisible)
+        XCTAssertEqual(store.path, [.council])
+        store.visit("ask")
+        XCTAssertEqual(store.tab, .ask)
+        XCTAssertTrue(store.path.isEmpty)
     }
 
     func testParagraphPositionRoundTrip() {

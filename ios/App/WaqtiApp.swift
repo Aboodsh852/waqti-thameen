@@ -11,7 +11,7 @@ struct WaqtiApp: App {
     @MainActor private static func makeStore() -> Store {
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
-        if environment["WAQTI_OFFLINE_TESTS"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
+        if Web.isSampleRun {
             return AppSamples.makeStore(reader: environment["WAQTI_READER_SAMPLE"] == "1")
         }
         #endif
@@ -80,7 +80,8 @@ struct Root: View {
     var body: some View {
         ZStack {
             NavigationStack(path: $store.path) {
-                tabs
+                MainTabs()
+                    .id(store.owner)
                     .safeAreaInset(edge: .bottom, spacing: 0) { Dock() }
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { route in
@@ -166,7 +167,7 @@ struct Root: View {
             if store.isPreview { opening = false }
             await store.loadCatalog()
             #if DEBUG
-            if store.isPreview && !store.samplePages.isEmpty && store.path.isEmpty {
+            if store.isPreview && store.data.flag("showSampleReader") && store.path.isEmpty {
                 store.open(AppSamples.book)
             }
             #endif
@@ -177,28 +178,9 @@ struct Root: View {
         }
     }
 
-    @ViewBuilder private var tabs: some View {
-        switch store.tab {
-        case .today: TodayView()
-        case .library: LibraryView()
-        case .focus: TodayView()
-        case .ask: AskView()
-        case .account: AccountView()
-        }
-    }
-
     private func deliver() {
-        guard !opening, !welcome, store.ready, !delegate.destination.isEmpty else { return }
-        switch delegate.destination {
-        case "focus": store.focusVisible = true
-        case "read":
-            store.select(.today)
-            if let book = store.current { store.open(book) } else { store.select(.library) }
-        case "library": store.select(.library)
-        case "ask": store.select(.ask)
-        case "council": store.push(.council)
-        default: break
-        }
+        guard !opening, !welcome, initialized, !delegate.destination.isEmpty else { return }
+        store.visit(delegate.destination)
         delegate.destination = ""
     }
 
@@ -213,8 +195,26 @@ struct Root: View {
     }
 }
 
+// Keep unfinished input in memory when switching tabs. A new reader gets a
+// fresh identity, and neither draft is part of the synced library or backup.
+private struct MainTabs: View {
+    @EnvironmentObject private var store: Store
+    @State private var library = LibraryDraft()
+    @State private var question = QuestionDraft()
+
+    @ViewBuilder var body: some View {
+        switch store.tab {
+        case .today, .focus: TodayView()
+        case .library: LibraryView(draft: $library)
+        case .ask: AskView(draft: $question)
+        case .account: AccountView()
+        }
+    }
+}
+
 struct Destination: View {
     let route: Route
+    @State private var question = QuestionDraft()
 
     @ViewBuilder var body: some View {
         switch route {
@@ -228,8 +228,8 @@ struct Destination: View {
         case .centuries: CenturiesView()
         case .browse(let label, let cats, let century): BrowseView(title: label, categories: cats, century: century)
         case .shelf: ShelfView()
-        case .ask(let q): AnswerView(prompt: q).id(q)
-        case .askBook(let b): AskView(only: b, inner: true)
+        case .ask(let q, let approved): AnswerView(prompt: q, localApproved: approved).id(route)
+        case .askBook(let b): AskView(draft: $question, only: b, inner: true)
         case .history: HistoryView()
         case .savedAnswer(let id): SavedAnswerView(id: id)
         case .fullText(let text, let cats): FullTextView(term: text, categories: cats)
