@@ -91,14 +91,14 @@ struct Root: View {
                     }
             }
             .accessibilityHidden(opening || welcome || store.harvest != nil)
-            if welcome {
-                Welcome {
-                    withAnimation(.easeOut(duration: 0.3)) { welcomed = true }
+            if (opening && !store.isPreview) || welcome {
+                Opening(opening: opening && !store.isPreview, done: {
+                    opening = false
                     deliver()
-                }.transition(.opacity)
-            }
-            if opening && !store.isPreview {
-                Opening { opening = false; deliver() }.transition(.opacity).zIndex(4)
+                }, begin: {
+                    withAnimation(.easeOut(duration: 0.26)) { welcomed = true }
+                    deliver()
+                }).transition(.opacity).zIndex(4)
             }
             if let harvest = store.harvest, !store.focusVisible {
                 HarvestView(harvest: harvest) { store.harvest = nil }

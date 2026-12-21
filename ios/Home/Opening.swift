@@ -1,178 +1,162 @@
 import SwiftUI
 
-private struct LetterGrain {
-    let x: CGFloat
-    let y: CGFloat
-    let bearing: CGFloat
-    let distance: CGFloat
-    let delay: Double
+/// Values are measured in the safe area, in points. Only the controls may scroll.
+struct OpeningLayout {
+    let wide: Bool
+    let side, word, gap, shift, top, controlsTop, controlsWidth, creditMargin: CGFloat
+    let showCredit: Bool
 
-    static let all: [LetterGrain] = Assets.text("points", "tsv", folder: "Brand")
-        .split(whereSeparator: \.isNewline).compactMap { row -> LetterGrain? in
-            let values = row.split(separator: "\t").compactMap { Int($0) }
-            guard values.count == 5 else { return nil }
-            let x = CGFloat(values[0]) / 1050
-            let y = CGFloat(values[1]) / 582
-            let bearing = CGFloat(values[2]) * 2 * .pi / 1000
-            let distance = 0.4 + CGFloat(values[3]) * 0.00030
-            let delay = 0.55 + Double(1 - x) * 0.62 + Double(values[4]) * 0.00016
-            return LetterGrain(x: x, y: y, bearing: bearing, distance: distance, delay: delay)
-        }
+    init(size: CGSize, fontScale: CGFloat, setup: Bool) {
+        let w = size.width
+        let h = size.height
+        wide = w >= 540 && w > h * 1.12
+        let first = min(266, w * 0.56, h * 0.355)
+        let extra = (fontScale - 1).bounded(0...1.2) * 166
+        let controls = 257 + extra
+        let room = max(104, (h - controls - 56) / 1.52)
+        let last = wide ? min(244, w * 0.33, h * 0.51) : min(234, w * 0.51, room, h * 0.37)
+        side = setup ? last : first
+        word = side * 0.77
+        gap = side * 0.075
+        shift = wide && setup ? min(236, w * 0.234) : 0
+        let spacing = min(34, h * 0.036)
+        let lastTop = wide ? (h - last * 1.502) * 0.5 : max(10, (h - last * 1.502 - spacing - controls) * 0.5)
+        top = setup ? lastTop : h * 0.458 - first * 0.751
+        controlsTop = wide ? max(8, (h - controls) / 2) : top + side + gap + word * 582 / 1050 + spacing
+        controlsWidth = min(402, wide ? w * 0.414 : max(0, w - 48))
+        creditMargin = min(54, h * 0.054)
+        showCredit = h >= 226 && w >= 215
+    }
+
+    static func turn(_ elapsed: Double) -> Double {
+        let x = ((elapsed - 0.10) / 0.96).bounded(0...1)
+        return x * x * (3 - 2 * x)
+    }
 }
-
-private func ramp(_ time: Double, _ from: Double, _ to: Double) -> Double {
-    ((time - from) / (to - from)).bounded(0...1)
-}
-
-private func ease(_ p: Double) -> Double { p * p * (3 - 2 * p) }
 
 struct Opening: View {
     @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.displayScale) private var scale
+    @ScaledMetric(relativeTo: .body) private var fontScale: CGFloat = 1
     @State private var start = Date()
     @State private var full = UserDefaults.standard.string(forKey: "opening.day") != Day.key()
     @State private var finished = false
+    @State private var goal: Double = 20
+    var opening: Bool
     var done: () -> Void
-
-    private var length: Double { reduce ? 0.2 : full ? 2.75 : 0.62 }
+    var begin: () -> Void
 
     var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let diameter = min(360, size.width * 0.96, size.height * 0.46)
-            let mid = size.height * 0.375
-            let width = min(220, size.width * 0.55, size.height * 0.29)
-            let top = mid + diameter * 0.55 + min(24, size.height * 0.023)
-            ZStack {
-                NightSky(style: store.sky)
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduce)) { tick in
-                    let t = tick.date.timeIntervalSince(start).bounded(0...length)
-                    let long = full && !reduce
-                    let turn = long ? ease(ramp(t, 0.05, 1.15)) : 1
-                    let progress = long ? ease(ramp(t, 0.1, 2.36)) : 1
-                    let opacity = long ? ease(ramp(t, 1.83, 2.33)) : 1
-                    let reveal = long ? 0.12 + 0.88 * ease(ramp(t, 0, 1.24)) : 1
-                    GlassDial(kind: store.glass, material: store.readingSand, progress: progress, sand: 0,
-                              flowing: turn >= 1, angle: turn < 1 ? turn * 180 : nil,
-                              reveal: reveal, start: long ? start.addingTimeInterval(1.15) : nil)
-                        .frame(width: diameter, height: diameter)
-                        .position(x: size.width / 2, y: mid)
-                    if long && t >= 0.55 && t < 2.36 {
-                        Letters(time: t, center: CGPoint(x: size.width / 2, y: mid),
-                                height: diameter * 0.83, top: top, width: width)
-                    }
-                    Wordmark()
-                        .frame(width: width)
-                        .overlay {
-                            if long {
-                                Rectangle().fill(.linearGradient(colors: [.clear, Ink.honey, .clear],
-                                                                  startPoint: .leading, endPoint: .trailing))
-                                    .frame(width: width * 0.45).rotationEffect(.degrees(-20))
-                                    .offset(x: width * (1 - CGFloat(ramp(t, 2.1, 2.7)) * 2))
-                                    .mask(Wordmark().frame(width: width))
-                            }
+        GeometryReader { geo in
+            let frame = OpeningLayout(size: geo.size, fontScale: fontScale, setup: !opening)
+            ZStack(alignment: .bottom) {
+                OpeningSky(style: store.sky).ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    ZStack(alignment: .top) {
+                        mark(frame).padding(.top, frame.top).offset(x: frame.shift)
+                        if !opening {
+                            controls
+                                .frame(width: frame.controlsWidth)
+                                .padding(.top, frame.controlsTop).padding(.bottom, 12)
+                                .offset(x: -frame.shift)
+                                .environment(\.layoutDirection, .rightToLeft)
+                                .transition(.opacity)
                         }
-                        .opacity(opacity)
-                        .position(x: size.width / 2, y: top + width * 291 / 1050)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                }
+                .scrollDisabled(opening)
+                if opening && frame.showCredit {
+                    credit.padding(.bottom, frame.creditMargin).transition(.opacity)
+                }
+                if opening {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { finish() }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("وقتي ثمين، من مشاريع جمعية الارتقاء الخيرية")
+                        .accessibilityHint("تخطَّ الافتتاحية")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { finish() }
                 }
             }
             .onAppear {
-                GlassImages.shared.warm(kind: store.glass, pixels: diameter * 0.817 * scale, turn: full && !reduce)
                 start = Date()
-                UserDefaults.standard.set(Day.key(), forKey: "opening.day")
+                GlassImages.shared.warm(kind: store.glass, pixels: frame.side * 0.78 * scale, turn: opening && full && !reduce)
+                if opening && full { UserDefaults.standard.set(Day.key(), forKey: "opening.day") }
             }
         }
-        .ignoresSafeArea()
         .environment(\.layoutDirection, .leftToRight)
-        .contentShape(Rectangle())
-        .onTapGesture { finish() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("وقتي ثمين، تخطَّ الافتتاحية")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { finish() }
-        .task {
-            do { try await Task.sleep(for: .seconds(length)) } catch { return }
+        .task(id: opening) {
+            guard opening else { return }
+            if !reduce {
+                do { try await Task.sleep(for: .milliseconds(full ? 1840 : 380)) } catch { return }
+            }
             finish()
         }
     }
 
-    private func finish() {
-        guard !finished else { return }
-        finished = true
-        withAnimation(.easeOut(duration: reduce ? 0 : 0.32)) { done() }
-    }
-}
-
-private struct Letters: View {
-    let time: Double
-    let center: CGPoint
-    let height: CGFloat
-    let top: CGFloat
-    let width: CGFloat
-
-    var body: some View {
-        Canvas { ctx, _ in
-            let colors = [Color(rgb: 0xF7E2A6), Color(rgb: 0xDDB152), Color(rgb: 0xF0CC78)]
-            ctx.opacity = 1 - ease(ramp(time, 1.95, 2.35))
-            var layers = [Path(), Path(), Path()]
-            for (i, dot) in LetterGrain.all.enumerated() where time > dot.delay {
-                let p = ramp(time, dot.delay, dot.delay + 0.72)
-                let e = CGFloat(1 - pow(1 - p, 3))
-                let angle = dot.bearing + e * 2.4
-                let distance = height * dot.distance
-                let x0 = center.x + cos(angle) * distance
-                let y0 = center.y + sin(angle) * distance * 0.92
-                let x = x0 + (center.x + width * (dot.x - 0.5) - x0) * e
-                let y = y0 + (top + dot.y * width * 582 / 1050 - y0) * pow(e, 1.35)
-                let side = min(1, width / 190) * (1.5 + 0.3 * CGFloat(i % 3))
-                layers[i % 3].addEllipse(in: CGRect(x: x, y: y, width: side, height: side))
-            }
-            for i in layers.indices { ctx.fill(layers[i], with: .color(colors[i])) }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-struct Welcome: View {
-    @EnvironmentObject private var store: Store
-    @State private var goal: Double = 20
-    let finish: () -> Void
-
-    var body: some View {
-        GeometryReader { geo in
-            let diameter = max(132, min(320, geo.size.width * 0.85, geo.size.height * 0.39))
-            ZStack {
-                NightSky(glowY: 0.37, style: store.sky).ignoresSafeArea()
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        Wordmark().frame(height: min(88, geo.size.height * 0.096))
-                        GlassDial(kind: store.glass, material: store.readingSand, progress: goal / 120, sand: goal / 120, flowing: true)
-                            .frame(width: diameter, height: diameter)
-                        VStack(spacing: 8) {
-                            Text("كم من الوقت تريد أن تقرأ كل يوم؟")
-                                .font(.waqti(17, bold: true)).foregroundColor(.white)
-                            Text("\(ar(Int(goal))) دقيقة").font(.titleInk(32)).foregroundColor(Ink.honey)
-                                .accessibilityAddTraits(.updatesFrequently)
-                            Slider(value: $goal, in: 5...120, step: 5)
-                                .tint(Ink.gold).accessibilityLabel("هدف القراءة اليومي بالدقائق")
-                            HStack {
-                                Text("٥ دقائق")
-                                Spacer()
-                                Text("ساعتان")
-                            }.font(.waqti(13)).foregroundColor(.white.opacity(0.8))
-                        }
-                        ActionButton("ابدأ", tint: .gilded) {
-                            store.edit { $0["goal"] = Int(goal); $0["hello"] = true }
-                            store.flush()
-                            finish()
-                        }
-                        Text("يمكنك تغيير هدفك في أي وقت").font(.waqti(13)).foregroundColor(.white.opacity(0.77))
-                    }
-                    .padding(.horizontal, 24).padding(.vertical, 16)
-                    .frame(minHeight: geo.size.height).readingWidth(520)
+    private func mark(_ frame: OpeningLayout) -> some View {
+        VStack(spacing: frame.gap) {
+            let turn = opening && full && !reduce && !finished
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !turn)) { tick in
+                let t = tick.date.timeIntervalSince(start)
+                let p = turn ? OpeningLayout.turn(t) : 1
+                let light = turn ? ((t - 0.87) / 0.48).bounded(0...1) : 1
+                ZStack(alignment: .top) {
+                    OpeningBook(reveal: light)
+                    Hourglass(kind: store.glass, material: store.readingSand, fraction: opening ? 0 : goal / 120,
+                              running: p >= 1, angle: p < 1 ? p * 180 : nil,
+                              start: turn ? start.addingTimeInterval(1.06) : nil)
+                        .frame(width: frame.side, height: frame.side * 0.78)
                 }
             }
+            .frame(width: frame.side, height: frame.side)
+            Wordmark().frame(width: frame.word, height: frame.word * 582 / 1050)
         }
+        .accessibilityHidden(true)
+    }
+
+    private var credit: some View {
+        HStack(spacing: 12) {
+            if let logo = Brand.charity {
+                Image(uiImage: logo).renderingMode(.template).resizable().scaledToFit().frame(width: 52, height: 29)
+                Rectangle().fill(Ink.honey.opacity(0.43)).frame(width: 1, height: 19)
+            }
+            Text("من مشاريع جمعية الارتقاء الخيرية").font(.waqti(13)).multilineTextAlignment(.center).lineLimit(2)
+        }
+        .padding(.horizontal, 10)
+        .foregroundColor(Color(rgb: 0xE1EDEB))
+        .environment(\.layoutDirection, .rightToLeft)
+        .accessibilityHidden(true)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 6) {
+            Text("كم من الوقت تريد أن تقرأ كل يوم؟")
+                .font(.waqti(17)).multilineTextAlignment(.center).foregroundColor(.white)
+            Text(minutesName(Int(goal))).font(.titleInk(32)).foregroundColor(Ink.honey)
+                .accessibilityAddTraits(.updatesFrequently)
+            Slider(value: $goal, in: 5...120, step: 5)
+                .tint(Ink.gold).accessibilityLabel("هدف القراءة اليومي بالدقائق")
+                .accessibilityValue(minutesName(Int(goal)))
+            HStack {
+                Text("٥ دقائق")
+                Spacer()
+                Text("ساعتان")
+            }.font(.waqti(13)).foregroundColor(.white.opacity(0.83))
+            ActionButton("ابدأ", tint: .gilded) {
+                store.edit { $0["goal"] = Int(goal); $0["hello"] = true }
+                store.flush()
+                begin()
+            }.padding(.top, 14)
+            Text("يمكنك تغيير هدفك في أي وقت").font(.waqti(13)).foregroundColor(.white.opacity(0.8))
+        }
+    }
+
+    private func finish() {
+        guard opening && !finished else { return }
+        finished = true
+        withAnimation(.easeInOut(duration: reduce ? 0 : 0.46)) { done() }
     }
 }

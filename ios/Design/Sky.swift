@@ -26,6 +26,125 @@ private struct SkyTones {
     ]
 }
 
+/// The sky is separate from the ticking glass. Keep the middle free of stars and moonlight.
+struct OpeningSky: View {
+    var style: Int
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+            guard min(w, h) > 0 else { return }
+            let s = SkyTones.all[style.bounded(0...3)]
+            let gold = Color(rgb: 0xFFDB94)
+            let rect = Path(CGRect(origin: .zero, size: size))
+            let sky = Gradient(stops: [
+                .init(color: s.top, location: 0), .init(color: s.mid, location: 0.42),
+                .init(color: s.lit, location: 0.79), .init(color: s.ink, location: 1)
+            ])
+            ctx.fill(rect, with: .linearGradient(sky, startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+            let light = Gradient(colors: [s.mist.opacity(0.22), s.mist.opacity(0)])
+            ctx.fill(rect, with: .radialGradient(light, center: CGPoint(x: w / 2, y: h * 0.38),
+                                                startRadius: 0, endRadius: min(w, h) * 0.76))
+            var seed: UInt64 = 613
+            func random() -> CGFloat {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return CGFloat(seed >> 40) / 16_777_216
+            }
+            let hair = min(0.78, min(w, h) * 0.0025)
+            var index = 0
+            for _ in 0..<68 {
+                let p = CGPoint(x: random() * w, y: random() * h * 0.82)
+                guard p.y < h * 0.16 || abs(p.x - w * 0.5) > w * 0.35 else { continue }
+                if index.isMultiple(of: 13) {
+                    ctx.fill(skyStar(p, hair * 2.7), with: .color(gold.opacity(0.68)))
+                } else {
+                    let r = hair * (0.64 + CGFloat(index % 4) * 0.21)
+                    let dot = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+                    ctx.fill(Path(ellipseIn: dot), with: .color(.white.opacity(0.19 + Double(index % 5) * 0.07)))
+                }
+                index += 1
+            }
+            for layer in 0..<4 {
+                let k = CGFloat(layer)
+                var ridge = Path()
+                ridge.move(to: CGPoint(x: 0, y: h))
+                for i in 0...144 {
+                    let u = CGFloat(i) / 144
+                    let major = 0.035 * sin(7 * u + 2.45 * k) + 0.012 * cos(16 * u - 1.4 * k)
+                    let fine = 0.005 * sin(40 * u + k) + 0.002 * sin(81 * u)
+                    let y = 0.777 + 0.046 * k - 0.081 * abs(u - 0.5) + major + fine
+                    ridge.addLine(to: CGPoint(x: u * w, y: y * h))
+                }
+                ridge.addLine(to: CGPoint(x: w, y: h))
+                ridge.closeSubpath()
+                ctx.fill(ridge, with: .color(s.mist))
+                ctx.fill(ridge, with: .color(s.ink.opacity(0.57 + 0.122 * Double(layer))))
+                if layer < 3 {
+                    ctx.stroke(ridge, with: .color(gold.opacity(0.21 - 0.05 * Double(layer))), lineWidth: hair)
+                }
+            }
+            let shade = Gradient(colors: [s.ink.opacity(0), s.ink.opacity(0.4), s.ink])
+            ctx.fill(rect, with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: h * 0.54), endPoint: CGPoint(x: 0, y: h)))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Curves follow the two pages and the small rays of the initiative emblem.
+struct OpeningBook: View {
+    let reveal: Double
+
+    var body: some View {
+        Canvas { ctx, size in
+            let d = min(size.width, size.height)
+            guard d > 0 else { return }
+            let line = d * 0.0048
+            let gold = Color(rgb: 0xFFDA8C)
+            let center = CGPoint(x: d * 0.5, y: d * 0.39)
+            let glow = Gradient(colors: [Color(rgb: 0xF4D38C).opacity(0.14), gold.opacity(0)])
+            let rect = Path(CGRect(origin: .zero, size: size))
+            ctx.fill(rect, with: .radialGradient(glow, center: center, startRadius: 0, endRadius: d * 0.52))
+            var leaf = Path()
+            var edge = Path()
+            var cover = Path()
+            var rays = Path()
+            var arc = Path()
+            for sign in [CGFloat(-1), CGFloat(1)] {
+                func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: d * (0.5 + sign * x), y: d * y) }
+                leaf.move(to: p(0, 0.941))
+                leaf.addCurve(to: p(0.359, 0.786), control1: p(0.074, 0.802), control2: p(0.228, 0.845))
+                leaf.addLine(to: p(0.46, 0.852))
+                leaf.addCurve(to: p(0, 0.941), control1: p(0.271, 0.846), control2: p(0.10, 0.896))
+                leaf.closeSubpath()
+                edge.move(to: p(0, 0.956))
+                edge.addCurve(to: p(0.473, 0.872), control1: p(0.162, 0.890), control2: p(0.335, 0.866))
+                cover.move(to: p(0, 0.985))
+                cover.addCurve(to: p(0.492, 0.902), control1: p(0.142, 0.930), control2: p(0.357, 0.888))
+                for i in -2...2 {
+                    let angle = CGFloat(i) * 0.32
+                    let r: CGFloat = i == 0 ? 0.437 : abs(i) == 2 ? 0.411 : 0.395
+                    rays.move(to: p(0.356 * cos(angle), 0.39 + 0.356 * sin(angle)))
+                    rays.addLine(to: p(r * cos(angle), 0.39 + r * sin(angle)))
+                }
+                for i in -24...24 {
+                    let angle = CGFloat(i) * .pi / 90
+                    let point = p(0.316 * cos(angle), 0.39 + 0.316 * sin(angle))
+                    if i == -24 { arc.move(to: point) } else { arc.addLine(to: point) }
+                }
+            }
+            ctx.stroke(arc, with: .color(gold.opacity(0.64 * reveal)), lineWidth: line)
+            ctx.stroke(rays, with: .color(gold.opacity(0.94 * reveal)), lineWidth: line * 1.46)
+            let paper = Gradient(colors: [Color(rgb: 0xFFE9B2), Color(rgb: 0xD9A752)])
+            ctx.fill(leaf, with: .linearGradient(paper, startPoint: CGPoint(x: 0, y: d * 0.79),
+                                                endPoint: CGPoint(x: 0, y: d * 0.965)))
+            ctx.stroke(edge, with: .color(gold.opacity(0.80)), lineWidth: line)
+            ctx.stroke(cover, with: .color(Color(rgb: 0x6ECBC1)), lineWidth: line * 2.45)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct NightSky: View {
     var horizon: CGFloat = 0.72
     var glowX: CGFloat = 0.5

@@ -2,6 +2,35 @@ import XCTest
 @testable import Waqti
 
 final class OrbitAndRecallTests: XCTestCase {
+    func testOpeningFitsSafeAreasAndKeepsTheGoalClear() {
+        for w: CGFloat in [296, 320, 375, 411, 580, 744, 852, 1024, 1366] {
+            for h: CGFloat in [231, 312, 480, 540, 765, 810, 1130, 1280] {
+                let size = CGSize(width: w, height: h)
+                let title = OpeningLayout(size: size, fontScale: 1, setup: false)
+                let end = title.top + title.side + title.gap + title.word * 582 / 1050
+                XCTAssertLessThan(end, h - title.creditMargin - 32)
+                for scale: CGFloat in [1, 1.4, 2] {
+                    let setup = OpeningLayout(size: size, fontScale: scale, setup: true)
+                    XCTAssertLessThanOrEqual(setup.shift + setup.side / 2, w / 2)
+                    XCTAssertLessThanOrEqual(setup.shift + setup.controlsWidth / 2, w / 2)
+                    if setup.wide {
+                        XCTAssertGreaterThan(2 * setup.shift, (setup.side + setup.controlsWidth) / 2)
+                    } else {
+                        let bottom = setup.top + setup.side + setup.gap + setup.word * 582 / 1050
+                        XCTAssertGreaterThan(setup.controlsTop, bottom)
+                    }
+                }
+            }
+        }
+    }
+
+    func testOpeningHourglassSettlesBeforeTheStreamStarts() {
+        XCTAssertEqual(OpeningLayout.turn(-0.25), 0)
+        XCTAssertEqual(OpeningLayout.turn(0.58), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(OpeningLayout.turn(1.06), 1, accuracy: 0.0001)
+        XCTAssertEqual(OpeningLayout.turn(1.84), 1)
+    }
+
     func testTimebaseAtLastMillisecondAndAfterPause() {
         for target in [1, 25, 180] {
             let end = Double(target) * 60
