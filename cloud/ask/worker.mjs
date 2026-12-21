@@ -1,8 +1,9 @@
 // «اسأل الكتب»: answers made only of passages that exist, each one checked against its page.
 import { call, chapter, gather, kindOf, open } from './shamela.mjs';
-import { core, fold, light, locate, merge, passages, tidy } from './text.mjs';
+import { compactSource, core, fold, light, locate, merge, passages, tidy } from './text.mjs';
 import { AROUND, FAIR, FAITHFUL, GIST, JUDGE, MEND, MODES, PLAN, SECOND, SOUND, WEIGH, WIDE, probe, readAnswer, readCite, readMended, readPairs, readPlan, readVerdicts, readWeights, think } from './think.mjs';
 
+const RELEASE = '2.5.0'; // Independent of the answer cache schema.
 const VERSION = 11, DAY = 86400, MODE = new Set(Object.keys(MODES)), PAGE = new Set(['page', 'explain', 'summary', 'words', 'compare', 'people', 'hadith', 'quiz']);
 const cut = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const int = v => Number.isInteger(v) && v > 0 && v < 1e9 ? v : 0;
@@ -53,12 +54,56 @@ const join = (a, b) => {
   return { pages: [...a.pages, ...b.pages.filter(p => !seen.has(p.b + '/' + p.p))], books: [...a.books, ...b.books] };
 };
 
-export function pageWindow(here, pick, deep) {
+// Verify only inside the window supplied to the writer. The unmodified text carries
+// the author's vowels and punctuation. Never silently substitute a different book.
+function proof(window, quote) {
+  if (!window) return null;
+  const memo = window.matches ||= new Map();
+  if (memo.has(quote)) return memo.get(quote);
+  const hit = locate(window, quote);
+  memo.set(quote, hit);
+  return hit;
+}
+
+function uniqueClaims(points) {
+  const seen = new Map(), out = [];
+  for (const p of points) {
+    if (!p.text) continue;
+    const key = p.text.normalize('NFC').replace(/[.،؟!]+$/u, '').trim();
+    const twin = seen.get(key);
+    if (!twin) { seen.set(key, p); out.push(p); continue; }
+    for (const c of p.cites) {
+      if (twin.cites.length < 4 && !twin.cites.some(d => d.b === c.b && d.p === c.p && d.quote === c.quote)) twin.cites.push(c);
+    }
+  }
+  return out;
+}
+
+function quizKey(t) {
+  return light(t).normalize('NFC').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace(/[\s،,.؟?:!؛'"«»]+/gu, ' ').trim().toLowerCase();
+}
+
+export function pageWindow(here, pick, deep, narrow = false) {
   const full = here.text, max = deep ? 7000 : pick ? 1800 : 5200;
   if (full.length <= max) return full;
   const hit = pick && (full.includes(pick) ? { a: full.indexOf(pick) } : locate(here, pick));
-  const left = hit ? Math.max(0, Math.min(full.length - max, hit.a - Math.floor((max - pick.length) / 2))) : 0;
-  return full.slice(left, left + max);
+  const width = !deep && narrow && hit ? Math.min(max, Math.max(900, pick.length + 820)) : max;
+  let left = hit ? Math.max(0, Math.min(full.length - width, hit.a - Math.floor((width - pick.length) / 2))) : 0;
+  let right = left + width;
+  if (left) {
+    const seam = full.slice(left, left + 145).search(/[.؟!؛\n]\s*/);
+    if (seam >= 0) left += seam + 1;
+    else while (left + 1 < hit.a && !/\s/.test(full[left])) left++;
+  }
+  if (right < full.length) {
+    const end = Math.max(left, right - 145);
+    const seam = full.slice(end, right).search(/[.؟!؛\n]/);
+    if (seam >= 0) right = end + seam + 1;
+    else while (right > end && !/\s/.test(full[right])) right--;
+    if (right === end && seam < 0) right = Math.min(full.length, end + 145);
+  }
+  return full.slice(left, right).trim();
 }
 
 // Share a single meter across every stage, including fallback models and empty responses.
@@ -76,9 +121,9 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
   if (PAGE.has(r.mode)) {
     here = r.own ? { b: r.page?.book || 0, p: r.page?.page || 0, title: r.title, author: r.author, at: '', text: r.own, main: true, here: true } : await open(r.page.book, r.page.page);
     here.author ||= r.author; if (!here.text) throw fail('page', 404);
-    pageText = pageWindow(here, r.pick, r.deep);
+    pageText = pageWindow(here, r.pick, r.deep, r.mode === 'explain' || r.mode === 'page');
     say({ t: 'stage', s: 'page' });
-    const body = r.mode === 'words' ? pageText : light(r.pick ? `العبارة التي حددها القارئ: ${r.pick}\n\nالصفحة:\n${pageText}` : pageText);
+    const body = r.mode === 'words' ? pageText : light(r.pick ? `العبارة التي حددها القارئ: ${r.pick}\n\nالصفحة:\n${compactSource(pageText)}` : compactSource(pageText));
     if (AROUND[r.mode]) {
       const selectedWord = r.mode === 'words' && r.pick && r.pick.split(/\s+/).length < 3;
       const raw = selectedWord ? '' : await ask('quick', AROUND[r.mode], (r.mode === 'page' ? `السؤال: ${r.q}\n\n` : '') + body, 220);
@@ -133,7 +178,8 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
   const books = new Set(found.pages.map(p => p.b));
   say({ t: 'stage', s: 'read', pages: found.pages.length + (here ? 1 : 0), books: books.size + (here ? 1 : 0), list: [...new Map(picks.map(w => [w.src.b, { b: w.src.b, p: w.src.p, title: w.src.title, author: w.src.author }])).values()].slice(0, 12) });
 
-  const sheet = texts.map((w, i) => `[${i + 1}] ${w.src.here ? 'الصفحة المفتوحة، ' : ''}${w.src.title}${w.src.editor ? ' — من مقدمة المحقق، وليس من كلام المؤلف' : (w.src.author ? ' — ' + w.src.author : '') + (w.src.died ? ' (ت ' + w.src.died + 'هـ)' : '') + (SCHOOL[w.src.cat] ? ' — ' + SCHOOL[w.src.cat] : '')}${w.src.here && w.src.head ? ' — ' + w.src.head : ''}\n${lexicon ? w.text : light(w.text)}`).join('\n\n');
+  const teachingPage = here ? light(compactSource(pageText)) : '';
+  const sheet = texts.map((w, i) => `[${i + 1}] ${w.src.here ? 'الصفحة المفتوحة، ' : ''}${w.src.title}${w.src.editor ? ' — من مقدمة المحقق، وليس من كلام المؤلف' : (w.src.author ? ' — ' + w.src.author : '') + (w.src.died ? ' (ت ' + w.src.died + 'هـ)' : '') + (SCHOOL[w.src.cat] ? ' — ' + SCHOOL[w.src.cat] : '')}${w.src.here && w.src.head ? ' — ' + w.src.head : ''}\n${lexicon ? w.text : w.src.here ? teachingPage : light(compactSource(w.text))}`).join('\n\n');
   const want = r.q || ({ explain: 'اشرح هذه الصفحة', summary: 'لخّص هذه الصفحة', words: 'ما معاني الكلمات الغريبة هنا؟', compare: issue ? issue.replace(/[؟?]*$/, '؟') : 'ماذا قال العلماء في هذه المسألة؟', people: 'من الأعلام المذكورون هنا؟', hadith: 'ما تخريج ما ورد هنا؟', quiz: 'اختبر فهمي لهذه الصفحة' })[r.mode];
   const context = lexicon ? 'الكلمات وسياقها في الصفحة:\n' + terms.map(([w]) => { const i = here.text.indexOf(w); return `- ${w}: ${i < 0 ? '' : '…' + here.text.slice(Math.max(0, i - 60), i + 70).replace(/\s+/g, ' ') + '…'}`; }).join('\n') + '\n\n' : '';
   say({ t: 'stage', s: 'write' });
@@ -142,7 +188,7 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
   const tell = r.mode === 'quiz' ? null : full => {
     const done = full.split('\n').slice(0, -1); if (done.length < line) line = 0;
     for (; line < done.length; line++) {
-      const c = shown.size < 4 && readCite(done[line]), w = c && texts[c.n - 1], hit = w && locate(w.src, c.quote);
+      const c = shown.size < 4 && readCite(done[line]), w = c && texts[c.n - 1], hit = w && proof(w, c.quote);
       if (hit && !shown.has(hit.text)) { shown.add(hit.text); say({ t: 'quote', b: w.src.b, p: w.src.p, title: w.src.title, author: w.src.author, at: w.src.at, quote: hit.text, here: !!w.src.here }); }
     }
   };
@@ -160,8 +206,12 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
     const ok = [];
     for (const c of pt.cites.slice(0, 4)) {
       asked++;
-      let w = texts[c.n - 1], hit = w && locate(w.src, c.quote);
-      if (!hit) for (const o of texts) if ((hit = o !== w && locate(o.src, c.quote))) { w = o; break; }
+      let w = texts[c.n - 1], hit = proof(w, c.quote);
+      // Some providers omit the number. Only an unambiguous, verbatim match can repair it.
+      if (!c.n && !hit) {
+        const matches = texts.map(t => ({ t, found: proof(t, c.quote) })).filter(x => x.found?.exact);
+        if (matches.length === 1) { w = matches[0].t; hit = matches[0].found; }
+      }
       if (!hit || ok.some(o => o.quote === hit.text) || (r.mode === 'people' && w.src.here)) continue;
       kept++; ok.push({ b: w.src.b, p: w.src.p, title: w.src.title, author: w.src.author, at: w.src.at, quote: hit.text, here: !!w.src.here, cat: w.src.editor ? 0 : w.src.cat });
     }
@@ -169,17 +219,26 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
   }
   if (r.mode === 'quiz') {
     let quiz = draft.points.filter(p => p.cites.length && p.right && p.wrong.length >= 2).map(p => ({ q: tidy(p.text), right: tidy(p.right), wrong: p.wrong.slice(0, 3).map(tidy), cite: p.cites[0] }));
-    if (quiz.length) { const v = readVerdicts(await ask('quick', FAIR, `الصفحة:\n${light(pageText)}\n\n${quiz.map((x, i) => `${i + 1}) السؤال: ${x.q}\nالجواب: ${x.right}\nالخيارات الأخرى: ${x.wrong.join('، ')}`).join('\n\n')}`, 120)); quiz = quiz.filter((x, i) => v.get(i + 1) === true && new Set([x.right, ...x.wrong].map(light)).size === x.wrong.length + 1).slice(0, 4); }
+    const seenQuestions = new Set();
+    quiz = quiz.filter(x => {
+      const id = quizKey(x.q), options = [x.right, ...x.wrong].map(quizKey);
+      if (!id || seenQuestions.has(id) || options.some(y => !y) || new Set(options).size !== options.length) return false;
+      seenQuestions.add(id);
+      return true;
+    });
+    if (quiz.length) { const v = readVerdicts(await ask('quick', FAIR, `الصفحة:\n${teachingPage}\n\n${quiz.map((x, i) => `${i + 1}) السؤال: ${x.q}\nالجواب: ${x.right}\nالخيارات الأخرى: ${x.wrong.join('، ')}`).join('\n\n')}`, 120)); quiz = quiz.filter((x, i) => v.get(i + 1) === true && new Set([x.right, ...x.wrong].map(light)).size === x.wrong.length + 1).slice(0, 4); }
     return quiz.length ? { quiz, stats: { asked, kept }, cost } : { none: true, cost };
   }
-  let points = draft.points.filter(p => p.cites.length).map(p => ({ text: tidy(p.text), cites: p.cites }));
+  const linked = draft.points.filter(p => p.cites.length && tidy(p.text));
+  let points = uniqueClaims(linked.map(p => ({ text: tidy(p.text), cites: p.cites })));
+  const duplicateCount = linked.length - points.length;
   // an explanation stands on the page itself, and a short answer stays short
   if (r.mode === 'explain') points = points.filter(p => p.cites.some(c => c.here));
   if (!r.deep) points = points.slice(0, 6);
   // what is explained must be on the page: the word, the man, the opening of the saying
   if (['words', 'people', 'hadith'].includes(r.mode)) { const page = ' ' + fold(here.text) + ' '; points = points.filter(p => { const head = fold(p.text.split(/[:：]/)[0]).split(' ').slice(0, 3), two = head.slice(0, 2).join(' '); return /[:：]/.test(p.text) && two.length > 1 && page.includes(r.mode === 'words' ? ' ' + two : two); }); }
   // 2. and it must really say what the sentence claims
-  let dropped = draft.points.length - points.length;
+  let dropped = draft.points.length - points.length - duplicateCount;
   if (points.length) {
     const taught = r.mode === 'explain' || r.mode === 'summary', named = ['words', 'people', 'hadith'].includes(r.mode), count = points.length;
     const by = a => !a ? '' : a === 'من مقدمة التحقيق' ? ' (كلام محقق الكتاب)' : ' (مؤلفه ' + a + ')', from = c => `الاقتباس من ${c.title}${by(c.author)}: «${light(c.quote)}»`;
@@ -192,7 +251,7 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
       if (taught) {
         const lines = list.map(p => p.text);
         if (summary) lines.push(summary);
-        const v = await ask('quick', FAITHFUL, `الصفحة من ${here.title}${by(here.author)}:\n${light(pageText)}\n\nالنقاط:\n${lines.map((text, i) => `${i + 1}) ${text}`).join('\n')}`, 120).then(readVerdicts);
+        const v = await ask('quick', FAITHFUL, `الصفحة من ${here.title}${by(here.author)}:\n${teachingPage}\n\nالنقاط:\n${lines.map((text, i) => `${i + 1}) ${text}`).join('\n')}`, 120).then(readVerdicts);
         if (summary) leads = v.get(lines.length) === true;
         return list.map((p, i) => ({ p, ok: v.get(i + 1) === true }));
       }
@@ -208,8 +267,8 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
         return { p: cites.length ? { ...p, cites } : p, ok: mine.some(x => x.v === 'نعم') };
       });
     };
-    const sound = (lead, list) => ask('quick', SOUND, `السؤال: ${want}\n\nالجواب القصير: ${lead}\n\n${taught ? 'الصفحة:\n' + light(pageText) : 'النقاط:\n' + list.map(p => `- ${p.text} («${light(p.cites[0].quote)}»)`).join('\n')}`, 12).then(t => t.trim() === 'نعم', () => false);
-    const weigh = list => ask('quick', WEIGH, `ما في الصفحة (${here.title}${here.author ? '، ' + here.author : ''}):\n${(r.pick ? r.pick + '\n' : '') + light(pageText).slice(0, 2600)}\n\nالنقاط من الكتب الأخرى:\n${list.map((p, i) => `${i + 1}) ${p.text}`).join('\n')}`, 260).then(readWeights);
+    const sound = (lead, list) => ask('quick', SOUND, `السؤال: ${want}\n\nالجواب القصير: ${lead}\n\n${taught ? 'الصفحة:\n' + teachingPage : 'النقاط:\n' + list.map(p => `- ${p.text} («${light(p.cites[0].quote)}»)`).join('\n')}`, 12).then(t => t.trim() === 'نعم', () => false);
+    const weigh = list => ask('quick', WEIGH, `ما في الصفحة (${here.title}${here.author ? '، ' + here.author : ''}):\n${(r.pick ? r.pick + '\n' : '') + teachingPage.slice(0, 2600)}\n\nالنقاط من الكتب الأخرى:\n${list.map((p, i) => `${i + 1}) ${p.text}`).join('\n')}`, 260).then(readWeights);
     // Only compare verified points. Weighing a discarded draft would repeat the open page.
     const verdict = await judge(points, lead);
     let scale;
@@ -242,7 +301,7 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }) {
     return { none: true, outside, cost, seen: outside ? [] : sources(picks) };
   }
   const order = new Map(); for (const p of points) for (const c of p.cites) { const id = c.b + '/' + c.p; if (!order.has(id)) order.set(id, order.size + 1); c.n = order.get(id); delete c.cat; }
-  return { lead: tidy(draft.lead), points, follow: draft.follow.slice(0, 3).map(tidy), stats: { pages: found.pages.length + (here ? 1 : 0), books: books.size + (here ? 1 : 0), quotes: points.reduce((n, p) => n + p.cites.length, 0), asked, kept, dropped }, seen: sources(picks).filter(s => !order.has(s.b + '/' + s.p)).slice(0, 8), cost };
+  return { lead: tidy(draft.lead), points, follow: [...new Set(draft.follow.map(tidy).filter(x => x && x.length <= 180 && quizKey(x) !== quizKey(want)))].slice(0, 3), stats: { pages: found.pages.length + (here ? 1 : 0), books: books.size + (here ? 1 : 0), quotes: points.reduce((n, p) => n + p.cites.length, 0), asked, kept, dropped }, seen: sources(picks).filter(s => !order.has(s.b + '/' + s.p)).slice(0, 8), cost };
 }
 const sources = picks => [...new Map(picks.map(w => [w.src.b + '/' + w.src.p, { b: w.src.b, p: w.src.p, title: w.src.title, author: w.src.author, at: w.src.at, text: w.text.slice(0, 320) }])).values()].slice(0, 10);
 
@@ -271,7 +330,7 @@ const keep = (env, id, r, a) => env.DB.prepare('INSERT INTO answers(id,made,body
 
 let strong = null;
 export async function handle(req, env, ctx) {
-  const url = new URL(req.url), json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
+  const url = new URL(req.url), json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'X-Waqti-Version': RELEASE } });
   if (req.method === 'GET' && url.pathname === '/v1/ask') {
     // after the shared key is set, this tells which of Google's models answer to it
     if (env.GEMINI_KEY && !(strong?.until > Date.now())) strong = { until: Date.now() + 600000, say: await probe(env.GEMINI_KEY).then(m => [...m.deep, ...m.write], e => e.code || 'busy') };
@@ -307,7 +366,7 @@ export async function handle(req, env, ctx) {
       await say({ t: 'error', code: e.code || (/^shamela/.test(e.message) ? 'books' : /^think/.test(e.message) ? 'busy' : 'broken') });
     } finally { await w.close().catch(() => {}); }
   })());
-  return new Response(readable, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+  return new Response(readable, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'X-Waqti-Version': RELEASE, 'x-accel-buffering': 'no' } });
 }
 
 // at night what is left of the free allowance rewrites the most asked answers with the strongest model
