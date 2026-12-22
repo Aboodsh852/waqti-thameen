@@ -1,0 +1,53 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "x86_64",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "modelName" : "iPhone 16 Plus",
+        "osBuildNumber" : "23C54",
+        "osVersion" : "26.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 1,
+      "passedTests" : 67,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "Waqti · Built with macOS 15.8.3",
+  "expectedFailures" : 0,
+  "failedTests" : 1,
+  "finishTime" : 1797968884.709,
+  "passedTests" : 67,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1797967557.17,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "WaqtiUITests",
+      "testIdentifier" : 61,
+      "testIdentifierString" : "AppFlowTests/testChangeSandWithoutStartingClock()",
+      "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testChangeSandWithoutStartingClock",
+      "testName" : "testChangeSandWithoutStartingClock()"
+    }
+  ],
+  "title" : "Test - Waqti",
+  "topInsights" : [
+    {
+      "category" : "Longest Test Runs",
+      "impact" : "69% of duration",
+      "text" : "1 longest test run with outlier durations exceeding 10.58s (three standard deviations)"
+    }
+  ],
+  "totalTestCount" : 68
+}

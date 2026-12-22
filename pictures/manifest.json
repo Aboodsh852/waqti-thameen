@@ -1,0 +1,266 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "A826D77E-D929-4E5B-B16B-15634F494257.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for app.waqti_0_E7B8142E-75A9-4139-83BE-E95EB7335F81.thameen",
+        "timestamp" : 1797968141.052
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "1F3E5F3F-9076-446E-B10C-CB9BB1CE03BF",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-22 at 07.35.41 PM",
+        "timestamp" : 1797968141.053
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "B7F2E5BD-F006-4C9B-AF66-1F6BCD7FC5DA.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_C3D97763-4AD7-4BEC-A329-EC6E81F42893.txt",
+        "timestamp" : 1797968117.277
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "E49C60B0-A7B5-4AF4-8C14-59CDDC80E56F.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_4455F56E-8DD1-4B5B-B834-64A693F2B324.txt",
+        "timestamp" : 1797968098.172
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "DC6A5D5B-8FD6-4D3E-AA92-EF4461E2AA8A.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_4CE3C1C3-37DC-4592-B15F-DB14BAF2BAA0.txt",
+        "timestamp" : 1797968096.035
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "F41652E1-5A73-4260-948B-45153E52AC89.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_096138E1-918A-4329-A668-C02187D7B83E.txt",
+        "timestamp" : 1797968094.93
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "508A2482-FDA7-46B1-AB90-0AF2FD01ADC9.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_906DFF94-DA73-4DC3-BA09-19CDCA57C7CD.txt",
+        "timestamp" : 1797968093.031
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "A140D7CD-D6CF-4DD2-A870-42A321D75666.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_8B7797BC-0ACF-4311-B144-C2D5122AFBB7.txt",
+        "timestamp" : 1797968091.859
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "7CF03912-62B5-443D-A975-4C02094CCA26.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_58D4EDB2-344D-494D-A776-9934D3FEDCE8.txt",
+        "timestamp" : 1797968090.254
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "076A9FDE-98EF-4B7B-89EA-0AF623D495C6.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_958079F5-134F-434A-AD9F-2FBF121F5A78.txt",
+        "timestamp" : 1797968088.669
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "A8C312B8-7AB3-4420-992B-D26665AC40CC.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_7D87AAAD-2F6D-4C8F-B8D4-E593AF3B7AAC.txt",
+        "timestamp" : 1797968085.54
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "66668578-53E6-4D45-A146-DCE71629E076.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_BEB9A545-61C2-4DF6-8928-648A04D12DF4.txt",
+        "timestamp" : 1797968082.238
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "123911AF-862F-442B-BBDF-6C45299C39F3.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"studio.sand.1\" Button`_0_2D9FEF00-EF64-45B2-AE85-C200107F6C4A.txt",
+        "timestamp" : 1797968079.538
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "8440BB4F-D069-49C5-81CC-F17EDEDE929C",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-22 at 07.34.36 PM",
+        "timestamp" : 1797968076.901
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "87C46131-B77B-45EA-BCC9-8909D94FDED9",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-22 at 07.34.24 PM",
+        "timestamp" : 1797968064.33
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "91135F07-44C8-4F3D-842B-47C665E2416D.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"focus.studio\" Button`_0_FE92E1E1-5D48-4AF1-9BEF-D3F1E27880DA.txt",
+        "timestamp" : 1797968051.303
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "8DE6B806-95DF-4DD8-AFE2-4376C11B6D3E",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-22 at 07.34.03 PM",
+        "timestamp" : 1797968043.265
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "2FA952A4-1C7D-4141-9077-7811451BAB43.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-22 at 07.33.14 PM.mp4",
+        "timestamp" : 1797967994.335
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testChangeSandWithoutStartingClock()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testChangeSandWithoutStartingClock"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "0A71ECEA-4B94-4A07-A1F9-CF1573F9118B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "10-reader-page_0_337FA104-E691-46CA-9F86-9321837E9789.png",
+        "timestamp" : 1797968395.712
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "9082C096-ADF7-41D5-88D0-8E654E2BA3B6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "09-reader-tools_0_81AD5D82-6CE8-4BAB-B6A6-8C2721019EB4.png",
+        "timestamp" : 1797968386.73
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "8EAA21D4-698D-49FE-AB61-F5AB251E7006.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "08-studio_0_ED90A7D5-A058-49E1-BB3F-CDCF509C96C8.png",
+        "timestamp" : 1797968343.805
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "3821ED20-8288-4454-B307-ED136AA4D28A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "07-focus_0_40545E2E-CF41-4F56-95BC-905733A64156.png",
+        "timestamp" : 1797968333.013
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "8ABAC862-1DB0-4D10-9B6D-8545AB0AFE22.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "06-account_0_017D49B7-FF2E-449C-A9BB-C2795BC74DFD.png",
+        "timestamp" : 1797968324.436
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "CEEDD299-321C-46FF-BB92-2EC5BD5A27F6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-ask_0_4277DF66-C85E-45C6-AE22-FD194DB8F8FB.png",
+        "timestamp" : 1797968317.847
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "140584A8-AF5D-4355-AB8A-7C788982E29A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-library-more_0_FC704631-24E3-4E5C-845B-75D573E65AA2.png",
+        "timestamp" : 1797968305.987
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "7E29E136-F84D-4169-9C89-C21EBAA18168.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-library_0_5F73E410-51BF-4204-89BA-01F89EA01D0E.png",
+        "timestamp" : 1797968299.074
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "5231AD29-3260-448B-A2AB-9D225DB5F43D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-today-more_0_9D077064-9ABF-4C43-8E87-E5B84CCEB040.png",
+        "timestamp" : 1797968270.884
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "B80AF819-D454-494D-9384-E60755EC20C9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-today_0_AF29D491-9202-4A31-959D-309220C157D0.png",
+        "timestamp" : 1797968251.399
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testGallery()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testGallery"
+  }
+]

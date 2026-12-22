@@ -1,0 +1,212 @@
+Application, 0x10833ea80, pid: 20111, label: 'وقتي ثمين' <App element pid: 20111>
+  Window (Main), 0x10833e820, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4486042976.3>
+    Other, 0x10833f120, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4496437120.4>
+      Other, 0x10833f240, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4497473056.5>
+        Other, 0x10833ee80, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4498421264.6>
+          Other, 0x10833efa0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4497659360.7>
+            Other, 0x10833f360, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4498615008.8>
+              Other, 0x10833f480, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4498617136.9>
+                Other, 0x10833f5a0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4497697840.10>
+                  Other, 0x10833f6c0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4498528496.11>
+                    Other, 0x10833f7e0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4496760080.12>
+                      ScrollView, 0x10833f900, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4556113920.13>
+                        Other, 0x10833fa20, {{0.0, 0.0}, {430.0, 2041.0}} <AX element pid: 20111, elementOrHash.elementID: 4496335776.19>
+                          Other, 0x107e4ac40, {{0.0, 0.0}, {704.0, 1788.3}} <AX element pid: 20111, elementOrHash.elementID: 4486563152.31>
+                            Other, 0x107e4b6b0, {{0.0, 0.0}, {430.0, 401.0}} <AX element pid: 20111, elementOrHash.elementID: 4486541840.32>
+                            Image, 0x107e4c130, {{324.0, 73.0}, {86.0, 47.7}}, label: 'وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4486542320.33>
+                            Button, 0x107e4ba40, {{19.5, 78.5}, {126.3, 36.7}}, label: 'رحلتي، ٥ أيام متتابعة' <AX element pid: 20111, elementOrHash.elementID: 4486546736.34>
+                              Image, 0x107e4cba0, {{121.3, 89.7}, {11.0, 14.3}}, identifier: 'flame.fill', label: 'لهب' <AX element pid: 20111, elementOrHash.elementID: 4486543424.42>
+                              StaticText, 0x107e4c4b0, {{47.0, 87.0}, {67.3, 19.7}}, label: '٥ أيام متتابعة' <AX element pid: 20111, elementOrHash.elementID: 4486543856.43>
+                              Image, 0x107e4b330, {{32.7, 91.7}, {6.0, 10.3}}, identifier: 'chevron.forward', label: 'الأمام' <AX element pid: 20111, elementOrHash.elementID: 4486544288.44>
+                            Button, 0x107e4c840, {{278.3, 161.7}, {132.0, 99.3}}, label: 'وِرد اليوم‏، بقيت ٨ دقائق‏، قرأت ⁨١٢⁩ من ⁨٢٠ دقيقة⁩' <AX element pid: 20111, elementOrHash.elementID: 4498948624.35>
+                              Image, 0x107e4d610, {{394.0, 163.3}, {16.3, 16.3}}, identifier: 'square.and.pencil', label: 'كتابة' <AX element pid: 20111, elementOrHash.elementID: 4498808544.45>
+                              StaticText, 0x107e4cf10, {{332.0, 161.7}, {78.3, 22.7}}, label: 'وِرد اليوم' <AX element pid: 20111, elementOrHash.elementID: 4498849264.46>
+                              StaticText, 0x107e4d980, {{278.3, 189.3}, {131.7, 47.0}}, label: 'بقيت ٨ دقائق' <AX element pid: 20111, elementOrHash.elementID: 4498730656.47>
+                              StaticText, 0x107e4d280, {{310.7, 241.3}, {99.3, 19.7}}, label: 'قرأت ⁨١٢⁩ من ⁨٢٠ دقيقة⁩' <AX element pid: 20111, elementOrHash.elementID: 4498874992.48>
+                            Button, 0x107e4e070, {{305.0, 271.0}, {105.0, 46.0}}, identifier: 'today.session', label: 'جلسة ⁨٨⁩ د' <AX element pid: 20111, elementOrHash.elementID: 4498956688.36>
+                              Image, 0x107e4dd00, {{382.7, 288.0}, {11.0, 12.3}}, identifier: 'play.fill', label: 'تشغيل' <AX element pid: 20111, elementOrHash.elementID: 4498953376.49>
+                              StaticText, 0x107e4e3d0, {{321.0, 283.5}, {54.0, 21.0}}, label: 'جلسة ⁨٨⁩ د' <AX element pid: 20111, elementOrHash.elementID: 4498954560.50>
+                            Button, 0x107e4e720, {{8.0, 129.7}, {219.3, 219.3}}, label: 'ساعة القراءة', value: قرأت ⁨١٢⁩ من ⁨٢٠⁩ ... <AX element pid: 20111, elementOrHash.elementID: 4498959280.37>
+                              Other, 0x107e4eaa0, {{8.0, 129.7}, {219.3, 219.3}} <AX element pid: 20111, elementOrHash.elementID: 4498958416.51>
+                              Other, 0x107e4ee20, {{18.0, 154.7}, {199.3, 169.3}}, label: 'سكينة، رمل الكهرمان', value: ٦٠٪ <AX element pid: 20111, elementOrHash.elementID: 4498958848.52>
+                            Button, 0x107e4f170, {{223.7, 390.6}, {168.3, 22.7}}, label: 'اسأل الكتب، أو ابحث عن كتاب' <AX element pid: 20111, elementOrHash.elementID: 4498960880.38>
+                            Button, 0x107e4f4e0, {{76.0, 380.0}, {44.0, 44.0}}, identifier: 'mic.fill', label: 'أملِ سؤالك' <AX element pid: 20111, elementOrHash.elementID: 4498961312.39>
+                            Button, 0x107e4f850, {{26.0, 380.0}, {44.0, 44.0}}, identifier: 'arrow.up', label: 'اسأل الكتب' <AX element pid: 20111, elementOrHash.elementID: 4498963120.40>
+                            Other, 0x107e4fbb0, {{20.0, 463.0}, {684.0, 1325.4}} <AX element pid: 20111, elementOrHash.elementID: 4486562208.41>
+                              Button, 0x107e4ff10, {{314.0, 463.0}, {80.0, 116.7}}, label: 'وقت للقراءة، من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4498965440.53>
+                                StaticText, 0x107e50280, {{332.1, 519.5}, {48.7, 21.3}}, label: 'وقت للقراءة' <AX element pid: 20111, elementOrHash.elementID: 4498964224.96>
+                                StaticText, 0x107e505d0, {{335.4, 556.2}, {42.0, 8.3}}, label: 'من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4498964656.97>
+                              StaticText, 0x107e50940, {{237.0, 463.0}, {63.0, 19.7}}, label: 'حيث توقّفت' <AX element pid: 20111, elementOrHash.elementID: 4498965872.54>
+                              StaticText, 0x107e50ce0, {{217.0, 488.6}, {83.0, 34.0}}, label: 'وقت للقراءة' <AX element pid: 20111, elementOrHash.elementID: 4498966896.55>
+                              StaticText, 0x107e51040, {{37.0, 528.6}, {263.0, 102.3}}, label: 'اختر كتابًا يشدّك، وضعه قريبًا من المكان الذي تجلس فيه كل يوم. يكفي في البداية أن تقرأ صفحة واحدة.' <AX element pid: 20111, elementOrHash.elementID: 4498967680.56>
+                              Other, 0x107e513c0, {{96.7, 651.3}, {297.3, 5.0}}, label: 'التقدّم', value: ٣٣٪ <AX element pid: 20111, elementOrHash.elementID: 4498968464.57>
+                              StaticText, 0x107e51750, {{36.0, 644.0}, {52.7, 19.7}}, label: 'ص ١ من ٣' <AX element pid: 20111, elementOrHash.elementID: 4498969920.58>
+                              Button, 0x107e51af0, {{219.3, 676.7}, {174.7, 48.0}}, identifier: 'today.resume', label: 'أكمل' <AX element pid: 20111, elementOrHash.elementID: 4498973264.59>
+                                Image, 0x107e51e70, {{317.7, 692.7}, {19.0, 16.0}}, identifier: 'book', label: 'إشارة مرجعية' <AX element pid: 20111, elementOrHash.elementID: 4498970352.98>
+                                StaticText, 0x107e52210, {{274.7, 688.7}, {33.0, 24.0}}, label: 'أكمل' <AX element pid: 20111, elementOrHash.elementID: 4498971136.99>
+                              Button, 0x107e52570, {{36.0, 676.7}, {174.3, 48.0}}, label: 'دفتر الكتاب' <AX element pid: 20111, elementOrHash.elementID: 4498977200.60>
+                                Image, 0x107e528f0, {{154.3, 691.7}, {18.0, 18.0}}, identifier: 'square.and.pencil', label: 'كتابة' <AX element pid: 20111, elementOrHash.elementID: 4498974992.100>
+                                StaticText, 0x1084147c0, {{74.2, 688.7}, {69.0, 24.0}}, label: 'دفتر الكتاب' <AX element pid: 20111, elementOrHash.elementID: 4498975424.101>
+                              Button, 0x1084670b0, {{20.0, 764.7}, {390.0, 92.7}}, label: 'مجلس القراءة‏، كتاب واحد نقرؤه معًا' <AX element pid: 20111, elementOrHash.elementID: 4498984512.61>
+                                Other, 0x108467770, {{20.0, 764.7}, {390.0, 92.7}} <AX element pid: 20111, elementOrHash.elementID: 4498978256.102>
+                                Image, 0x108464700, {{339.0, 797.7}, {51.7, 26.7}}, identifier: 'person.3.fill', label: 'person.3.fill' <AX element pid: 20111, elementOrHash.elementID: 4498978688.103>
+                                StaticText, 0x108467e90, {{227.0, 780.7}, {94.7, 34.0}}, label: 'مجلس القراءة' <AX element pid: 20111, elementOrHash.elementID: 4498979472.104>
+                                StaticText, 0x108466d20, {{209.7, 818.7}, {112.0, 22.7}}, label: 'كتاب واحد نقرؤه معًا' <AX element pid: 20111, elementOrHash.elementID: 4498980256.105>
+                                Image, 0x108468200, {{37.0, 804.3}, {7.7, 13.7}}, identifier: 'chevron.forward', label: 'الأمام' <AX element pid: 20111, elementOrHash.elementID: 4498981040.106>
+                              Other, 0x108467b00, {{20.0, 881.3}, {390.0, 194.7}} <AX element pid: 20111, elementOrHash.elementID: 4498985408.62>
+                              Button, 0x108468560, {{38.0, 895.3}, {355.0, 34.0}}, label: 'نجوم أسبوعك‏، ١ س و٤١ د' <AX element pid: 20111, elementOrHash.elementID: 4498989712.63>
+                                StaticText, 0x1084688b0, {{298.3, 895.3}, {94.7, 34.0}}, label: 'نجوم أسبوعك' <AX element pid: 20111, elementOrHash.elementID: 4498985840.107>
+                                StaticText, 0x108468c40, {{56.7, 901.8}, {54.7, 21.0}}, label: '١ س و٤١ د' <AX element pid: 20111, elementOrHash.elementID: 4498986480.108>
+                                Image, 0x108468fb0, {{38.0, 905.7}, {7.7, 13.7}}, identifier: 'chevron.forward', label: 'الأمام' <AX element pid: 20111, elementOrHash.elementID: 4498986912.109>
+                              Other, 0x108469310, {{34.0, 938.3}, {362.0, 56.0}} <AX element pid: 20111, elementOrHash.elementID: 4498990768.64>
+                              Button, 0x108469670, {{344.3, 938.3}, {51.7, 75.7}}, label: 'الأربعاء، ٠ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498991200.65>
+                              Button, 0x108469a00, {{292.7, 938.3}, {51.7, 75.7}}, label: 'الخميس، ١٢ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498992304.66>
+                              Button, 0x10846a540, {{241.0, 938.3}, {51.7, 75.7}}, label: 'الجمعة، ٠ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498993408.67>
+                              Button, 0x10846a890, {{189.0, 938.3}, {52.0, 75.7}}, label: 'السبت، ١٨ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498994512.68>
+                              Button, 0x10833fb40, {{137.3, 938.3}, {51.7, 75.7}}, label: 'الأحد، ٣٤ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498995616.69>
+                              Button, 0x10833fc60, {{85.7, 938.3}, {51.7, 75.7}}, label: 'الاثنين، ٢٥ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498996720.70>
+                              Button, 0x10833fd80, {{34.0, 938.3}, {51.7, 75.7}}, label: 'اليوم، ١٢ دقيقة', Selected <AX element pid: 20111, elementOrHash.elementID: 4498997824.71>
+                              StaticText, 0x10833fea0, {{293.7, 1032.0}, {91.3, 21.0}}, label: 'اليوم  ·  ١٢ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498998928.72>
+                              Image, 0x10833ffc0, {{368.3, 1126.3}, {23.3, 14.3}}, identifier: 'quote.opening', label: 'quote.opening' <AX element pid: 20111, elementOrHash.elementID: 4498999648.73>
+                              StaticText, 0x1083400e0, {{289.0, 1121.8}, {102.7, 32.3}}, label: 'فائدة اليوم' <AX element pid: 20111, elementOrHash.elementID: 4499001104.74>
+                              Button, 0x108340200, {{88.0, 1116.0}, {44.0, 44.0}}, identifier: 'square.and.arrow.up', label: 'شارك الفائدة' <AX element pid: 20111, elementOrHash.elementID: 4499002208.75>
+                              Button, 0x108340320, {{36.0, 1116.0}, {44.0, 44.0}}, identifier: 'arrow.clockwise', label: 'فائدة أخرى' <AX element pid: 20111, elementOrHash.elementID: 4499003776.76>
+                              StaticText, 0x108340440, {{153.0, 1169.0}, {241.0, 39.0}}, label: '«⁨من علامة كمال العقل علو الهمة⁩»' <AX element pid: 20111, elementOrHash.elementID: 4496741360.77>
+                              Button, 0x108340560, {{36.0, 1217.0}, {358.0, 31.0}}, label: 'صيد الخاطر • ص ٢٨' <AX element pid: 20111, elementOrHash.elementID: 4497969840.78>
+                                StaticText, 0x108340680, {{282.0, 1222.0}, {112.0, 21.0}}, label: 'صيد الخاطر • ص ٢٨' <AX element pid: 20111, elementOrHash.elementID: 4497967696.110>
+                                Image, 0x1083407a0, {{37.7, 1227.7}, {9.7, 9.7}}, identifier: 'arrow.up.left', label: 'arrow.up.left' <AX element pid: 20111, elementOrHash.elementID: 4497670720.111>
+                              StaticText, 0x1083408c0, {{307.3, 1288.0}, {102.7, 37.3}}, label: 'تحدّيات اليوم' <AX element pid: 20111, elementOrHash.elementID: 4497970896.79>
+                              Button, 0x108340b30, {{20.7, 1298.0}, {43.3, 21.0}}, label: 'رحلتي' <AX element pid: 20111, elementOrHash.elementID: 4497974672.80>
+                                StaticText, 0x108340c50, {{33.0, 1298.0}, {31.0, 21.0}}, label: 'رحلتي' <AX element pid: 20111, elementOrHash.elementID: 4497972000.112>
+                                Image, 0x108340d70, {{20.7, 1303.3}, {6.0, 10.3}}, identifier: 'chevron.forward', label: 'الأمام' <AX element pid: 20111, elementOrHash.elementID: 4497972432.113>
+                              StaticText, 0x108340e90, {{373.2, 1356.8}, {5.7, 29.3}}, label: '١' <AX element pid: 20111, elementOrHash.elementID: 4497975728.81>
+                              StaticText, 0x10854ffa0, {{268.7, 1349.3}, {73.3, 22.7}}, label: 'أتمّ وِرد اليوم' <AX element pid: 20111, elementOrHash.elementID: 4497976160.82>
+                              StaticText, 0x10854b670, {{291.3, 1374.0}, {50.7, 19.7}}, label: '⁨١٢⁩ من ⁨٢٠⁩ ⁨د⁩' <AX element pid: 20111, elementOrHash.elementID: 4497976592.83>
+                              StaticText, 0x10854e860, {{33.0, 1361.0}, {16.7, 21.0}}, label: '+١٠' <AX element pid: 20111, elementOrHash.elementID: 4497977024.84>
+                              StaticText, 0x10854e440, {{372.0, 1438.1}, {8.0, 29.3}}, label: '٢' <AX element pid: 20111, elementOrHash.elementID: 4497977456.85>
+                              StaticText, 0x107e52c70, {{191.3, 1430.6}, {150.7, 22.7}}, label: 'جلسة واحدة من ١٥ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4497978240.86>
+                              StaticText, 0x107e52fe0, {{297.0, 1455.3}, {45.0, 19.7}}, label: '⁨٠⁩ من ⁨١٥⁩ ⁨د⁩' <AX element pid: 20111, elementOrHash.elementID: 4497979024.87>
+                              StaticText, 0x107e53380, {{33.0, 1442.3}, {19.3, 21.0}}, label: '+١٢' <AX element pid: 20111, elementOrHash.elementID: 4497979808.88>
+                              StaticText, 0x107e53700, {{371.0, 1519.5}, {10.0, 29.3}}, label: '٣' <AX element pid: 20111, elementOrHash.elementID: 4497980592.89>
+                              StaticText, 0x107e53a60, {{190.3, 1512.0}, {151.7, 22.7}}, label: 'زِد خمس دقائق على وِردك' <AX element pid: 20111, elementOrHash.elementID: 4497981376.90>
+                              StaticText, 0x107e53db0, {{288.0, 1536.6}, {54.0, 19.7}}, label: '⁨١٢⁩ من ⁨٢٥⁩ ⁨د⁩' <AX element pid: 20111, elementOrHash.elementID: 4497982160.91>
+                              StaticText, 0x107e548c0, {{33.0, 1523.6}, {16.7, 21.0}}, label: '+١٠' <AX element pid: 20111, elementOrHash.elementID: 4497982944.92>
+                              StaticText, 0x107e54c10, {{339.7, 1593.3}, {70.3, 37.3}}, label: 'على رفّك' <AX element pid: 20111, elementOrHash.elementID: 4497984272.93>
+                              Button, 0x107e54f80, {{20.7, 1603.3}, {63.0, 21.0}}, label: 'كل الكتب' <AX element pid: 20111, elementOrHash.elementID: 4497989072.94>
+                                StaticText, 0x107e552c0, {{33.0, 1603.3}, {50.7, 21.0}}, label: 'كل الكتب' <AX element pid: 20111, elementOrHash.elementID: 4497985728.114>
+                                Image, 0x107e55610, {{20.7, 1608.7}, {6.0, 10.3}}, identifier: 'chevron.forward', label: 'الأمام' <AX element pid: 20111, elementOrHash.elementID: 4497986160.115>
+                              ScrollView, 0x107e55980, {{20.0, 1640.7}, {390.0, 147.7}} <AX element pid: 20111, elementOrHash.elementID: 4488151552.95>
+                                Other, 0x107e55cf0, {{314.0, 1640.7}, {96.0, 147.7}} <AX element pid: 20111, elementOrHash.elementID: 4486550240.116>
+                                  Other, 0x107e56040, {{320.0, 1646.7}, {84.0, 135.7}} <AX element pid: 20111, elementOrHash.elementID: 4486371536.117>
+                                    Button, 0x107e563a0, {{320.0, 1646.7}, {84.0, 135.7}}, label: 'وقت للقراءة، من مبادرة وقتي ثمين‏، التقدّم', value: ٣٣٪ <AX element pid: 20111, elementOrHash.elementID: 4497989504.118>
+                                      Other, 0x107e56700, {{320.0, 1646.7}, {84.0, 122.7}}, label: 'وقت للقراءة، من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4486547168.119>
+                                        StaticText, 0x107e56a60, {{338.9, 1706.2}, {51.3, 22.3}}, label: 'وقت للقراءة' <AX element pid: 20111, elementOrHash.elementID: 4499006048.121>
+                                        StaticText, 0x107e56dc0, {{342.5, 1744.6}, {44.0, 8.7}}, label: 'من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4486541376.122>
+                                      Other, 0x10846ac10, {{320.0, 1779.3}, {84.0, 3.0}}, label: 'التقدّم', value: ٣٣٪ <AX element pid: 20111, elementOrHash.elementID: 4486547792.120>
+                      Button, 0x10846af80, {{340.7, 839.0}, {81.3, 54.0}}, identifier: 'dock.today', label: 'اليوم', Selected <AX element pid: 20111, elementOrHash.elementID: 4497992400.14>
+                        Image, 0x10846b2e0, {{369.3, 844.3}, {24.0, 21.0}}, identifier: 'house.fill', label: 'منزل' <AX element pid: 20111, elementOrHash.elementID: 4497984704.20>
+                        StaticText, 0x10846b640, {{369.7, 870.5}, {23.3, 18.0}}, label: 'اليوم' <AX element pid: 20111, elementOrHash.elementID: 4497985136.21>
+                      Button, 0x10846c1a0, {{257.7, 839.0}, {81.0, 54.0}}, identifier: 'dock.library', label: 'المكتبة' <AX element pid: 20111, elementOrHash.elementID: 4496746560.15>
+                        Image, 0x10846c530, {{285.7, 844.0}, {25.3, 22.0}}, identifier: 'books.vertical', label: 'books.vertical' <AX element pid: 20111, elementOrHash.elementID: 4496744352.22>
+                        StaticText, 0x10846c880, {{282.7, 870.5}, {31.0, 18.0}}, label: 'المكتبة' <AX element pid: 20111, elementOrHash.elementID: 4496744784.23>
+                      Button, 0x10846cbe0, {{180.7, 809.0}, {69.0, 84.0}}, identifier: 'dock.focus', label: 'ساعة القراءة', value: جاهزة للبدء <AX element pid: 20111, elementOrHash.elementID: 4496750256.16>
+                        Other, 0x10846cf40, {{184.7, 813.0}, {61.0, 61.0}} <AX element pid: 20111, elementOrHash.elementID: 4496748288.24>
+                        Other, 0x10846d2a0, {{198.0, 819.0}, {34.0, 49.0}}, label: 'سكينة، رمل الكهرمان', value: ٦٠٪ <AX element pid: 20111, elementOrHash.elementID: 4496748720.25>
+                        StaticText, 0x10846d610, {{198.7, 875.0}, {32.7, 18.0}}, label: 'الساعة' <AX element pid: 20111, elementOrHash.elementID: 4496749824.26>
+                      Button, 0x10846d960, {{91.3, 839.0}, {81.0, 54.0}}, identifier: 'dock.ask', label: 'اسأل' <AX element pid: 20111, elementOrHash.elementID: 4496754416.17>
+                        Image, 0x10846dcc0, {{121.0, 844.7}, {22.0, 20.7}}, identifier: 'questionmark.bubble', label: 'questionmark.bubble' <AX element pid: 20111, elementOrHash.elementID: 4496751152.27>
+                        StaticText, 0x10846e050, {{120.3, 870.5}, {23.0, 18.0}}, label: 'اسأل' <AX element pid: 20111, elementOrHash.elementID: 4496752288.28>
+                      Button, 0x10846e3b0, {{8.0, 839.0}, {81.3, 54.0}}, identifier: 'dock.account', label: 'حسابي' <AX element pid: 20111, elementOrHash.elementID: 4496758352.18>
+                        Image, 0x10846e740, {{40.0, 846.0}, {17.3, 18.3}}, identifier: 'person', label: 'person' <AX element pid: 20111, elementOrHash.elementID: 4496756144.29>
+                        StaticText, 0x10846eaa0, {{33.8, 870.5}, {29.7, 18.0}}, label: 'حسابي' <AX element pid: 20111, elementOrHash.elementID: 4496756576.30>
+    Other, 0x10846ee20, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4497929056.124>
+      Other, 0x10846f1a0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4496810640.125>
+        Other, 0x10846f500, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4486693984.126>
+          Other, 0x10846f8a0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4497767792.127>
+          ScrollView, 0x10846fc20, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4548511744.128>
+            Other, 0x10846ff80, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 20111, elementOrHash.elementID: 4498186256.129>
+              Button, 0x108470300, {{368.0, 71.3}, {44.0, 44.0}}, identifier: 'focus.close', label: 'رجوع' <AX element pid: 20111, elementOrHash.elementID: 4498004304.130>
+              StaticText, 0x108470650, {{228.7, 77.9}, {76.7, 30.7}}, label: 'ساعة القراءة' <AX element pid: 20111, elementOrHash.elementID: 4498120480.131>
+              Button, 0x1084709b0, {{122.0, 71.3}, {44.0, 44.0}}, identifier: 'focus.studio', label: 'الساعات والرمل' <AX element pid: 20111, elementOrHash.elementID: 4498043472.132>
+              Button, 0x108470d10, {{70.0, 71.3}, {44.0, 44.0}}, identifier: 'focus.sky', label: 'سماء القراءة' <AX element pid: 20111, elementOrHash.elementID: 4498047792.133>
+              Button, 0x108471080, {{18.0, 71.3}, {44.0, 44.0}}, identifier: 'slider.horizontal.3', label: 'خيارات الجلسة' <AX element pid: 20111, elementOrHash.elementID: 4498022960.134>
+              Button, 0x1084713f0, {{60.7, 126.7}, {309.0, 309.0}}, label: 'سكينة', value: ٢٥:٠٠، ٢ من أربع ن... <AX element pid: 20111, elementOrHash.elementID: 4498038192.135>
+                Other, 0x108471760, {{60.7, 126.7}, {309.0, 309.0}} <AX element pid: 20111, elementOrHash.elementID: 4498049568.150>
+                Other, 0x108471ac0, {{60.7, 126.7}, {309.0, 309.0}}, label: 'سكينة، رمل الكهرمان', value: ١٠٠٪ <AX element pid: 20111, elementOrHash.elementID: 4498039760.151>
+              StaticText, 0x108472500, {{162.8, 445.6}, {104.3, 112.7}}, label: 'الوقت ⁨٢٥:٠٠⁩' <AX element pid: 20111, elementOrHash.elementID: 4498198880.136>
+              StaticText, 0x108472880, {{112.7, 562.2}, {204.7, 22.7}}, label: 'اقلب الساعة بإصبعك أو المسها لتبدأ' <AX element pid: 20111, elementOrHash.elementID: 4498062720.137>
+              Button, 0x108472c20, {{340.3, 599.3}, {66.7, 40.0}}, label: '⁨١٥⁩ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498093904.138>
+              Button, 0x108472fb0, {{273.7, 599.3}, {66.7, 40.0}}, label: '⁨٢٥⁩ دقيقة', Selected <AX element pid: 20111, elementOrHash.elementID: 4498111456.139>
+              Button, 0x108473330, {{207.3, 599.3}, {66.3, 40.0}}, label: '⁨٤٥⁩ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498007472.140>
+              Button, 0x10854d9e0, {{140.7, 599.3}, {66.7, 40.0}}, label: '⁨٦٠⁩ دقيقة' <AX element pid: 20111, elementOrHash.elementID: 4498053792.141>
+              Button, 0x10854e020, {{74.0, 599.3}, {66.7, 40.0}}, label: 'وقت مفتوح' <AX element pid: 20111, elementOrHash.elementID: 4498041520.142>
+              Button, 0x10854d5c0, {{20.0, 597.3}, {44.0, 44.0}}, identifier: 'focus.duration', label: 'تحديد مدة الجلسة' <AX element pid: 20111, elementOrHash.elementID: 4497629456.143>
+              Button, 0x10854d1a0, {{20.0, 657.3}, {390.0, 46.0}}, identifier: 'focus.remaining', label: 'وِرد اليوم، ⁨١٢⁩ من ⁨٢٠ دقيقة⁩', value: أكمل في ٨ د <AX element pid: 20111, elementOrHash.elementID: 4498126256.144>
+                Image, 0x10854cd80, {{379.7, 672.3}, {16.0, 16.0}}, identifier: 'target', label: 'target' <AX element pid: 20111, elementOrHash.elementID: 4498129040.152>
+                StaticText, 0x1085490d0, {{277.7, 666.5}, {92.7, 19.7}}, label: 'وِرد اليوم  ١٢ / ٢٠ د' <AX element pid: 20111, elementOrHash.elementID: 4498131760.153>
+                Other, 0x1085072c0, {{309.0, 690.0}, {61.3, 4.0}}, label: 'التقدّم', value: ١٠٠٪ <AX element pid: 20111, elementOrHash.elementID: 4498124320.154>
+                Other, 0x10854ec80, {{245.0, 690.0}, {61.0, 4.0}}, label: 'التقدّم', value: ١٠٠٪ <AX element pid: 20111, elementOrHash.elementID: 4498013744.155>
+                Other, 0x10854eda0, {{180.7, 690.0}, {61.3, 4.0}}, label: 'التقدّم', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4498239248.156>
+                Other, 0x10854a3e0, {{116.3, 690.0}, {61.3, 4.0}}, label: 'التقدّم', value: ٠٪ <AX element pid: 20111, elementOrHash.elementID: 4498239680.157>
+                StaticText, 0x10854a500, {{37.0, 670.5}, {59.3, 19.7}}, label: 'أكمل في ٨ د' <AX element pid: 20111, elementOrHash.elementID: 4498220544.158>
+              Button, 0x10854a620, {{90.3, 730.3}, {307.7, 52.3}}, label: 'وقت للقراءة، من مبادرة وقتي ثمين‏، وقت للقراءة‏، من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4497957056.145>
+                Other, 0x10854a740, {{362.0, 730.3}, {36.0, 52.7}}, label: 'وقت للقراءة، من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4498222752.159>
+                  StaticText, 0x10854a860, {{370.1, 755.8}, {22.0, 9.7}}, label: 'وقت للقراءة' <AX element pid: 20111, elementOrHash.elementID: 4498222320.162>
+                StaticText, 0x10854a980, {{283.0, 731.9}, {67.0, 27.7}}, label: 'وقت للقراءة' <AX element pid: 20111, elementOrHash.elementID: 4498223856.160>
+                StaticText, 0x10854aaa0, {{250.0, 761.6}, {100.0, 19.7}}, label: 'من مبادرة وقتي ثمين' <AX element pid: 20111, elementOrHash.elementID: 4498193376.161>
+              Button, 0x10854abc0, {{48.0, 746.0}, {18.3, 21.0}}, label: 'اقرأ' <AX element pid: 20111, elementOrHash.elementID: 4497957952.146>
+              Button, 0x10854ace0, {{279.0, 821.7}, {52.0, 52.0}}, identifier: 'calendar.badge.plus', label: 'سجّل وقتًا مضى' <AX element pid: 20111, elementOrHash.elementID: 4498017632.147>
+              Button, 0x10854ae00, {{177.0, 809.7}, {76.0, 76.0}}, identifier: 'focus.play', label: 'ابدأ' <AX element pid: 20111, elementOrHash.elementID: 4498018528.148>
+              Button, 0x10854af20, {{99.0, 821.7}, {52.0, 52.0}}, identifier: 'speaker.slash', label: 'صوت الجلسة، صمت' <AX element pid: 20111, elementOrHash.elementID: 4498018960.149>
+    Other, 0x10854b040, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 20111, elementOrHash.elementID: 4498203248.163>
+      Other, 0x10854b160, {{-430.0, -932.0}, {1290.0, 2796.0}}, identifier: 'PopoverDismissRegion', label: 'استبعاد القائمة المنبثقة' <AX element pid: 20111, elementOrHash.elementID: 4499125584.164>
+      Other, 0x10854b280, {{0.0, 433.7}, {430.0, 498.3}} <AX element pid: 20111, elementOrHash.elementID: 4498046864.165>
+        Button, 0x108550c50, {{177.0, 428.7}, {76.0, 25.0}}, label: 'ملتقط الورقة', value: نصف الشاشة <AX element pid: 20111, elementOrHash.elementID: 4498247168.166>
+        Image, 0x108550d70, {{-150.0, 283.7}, {730.0, 798.3}} <AX element pid: 20111, elementOrHash.elementID: 4498143440.167>
+        Other, 0x108550e90, {{0.0, 433.7}, {430.0, 498.3}} <AX element pid: 20111, elementOrHash.elementID: 4498145408.168>
+          Other, 0x108550fb0, {{0.0, 433.7}, {430.0, 498.3}} <AX element pid: 20111, elementOrHash.elementID: 4498200784.169>
+            Other, 0x1085510d0, {{0.0, 433.7}, {430.0, 498.3}} <AX element pid: 20111, elementOrHash.elementID: 4496937792.170>
+              Other, 0x1085511f0, {{0.0, 433.7}, {430.0, 498.3}} <AX element pid: 20111, elementOrHash.elementID: 4497070128.171>
+                StaticText, 0x108551310, {{299.7, 455.8}, {112.3, 35.7}}, label: 'الساعات والرمل' <AX element pid: 20111, elementOrHash.elementID: 4497020576.172>
+                Button, 0x108551430, {{18.0, 451.7}, {44.0, 44.0}}, identifier: 'xmark', label: 'إغلاق' <AX element pid: 20111, elementOrHash.elementID: 4497021728.173>
+                ScrollView, 0x108551550, {{0.0, 502.7}, {430.0, 429.3}} <AX element pid: 20111, elementOrHash.elementID: 4540077568.174>
+                  Other, 0x108551670, {{0.0, 502.7}, {430.0, 614.0}} <AX element pid: 20111, elementOrHash.elementID: 4499251872.175>
+                    Other, 0x108551790, {{17.1, 514.7}, {395.4, 572.0}} <AX element pid: 20111, elementOrHash.elementID: 4496936688.177>
+                      Other, 0x1085518b0, {{18.0, 514.7}, {394.0, 210.0}} <AX element pid: 20111, elementOrHash.elementID: 4497012736.179>
+                      Other, 0x1085519d0, {{252.0, 524.7}, {150.0, 190.0}}, label: 'سكينة، رمل الكهرمان', value: ٢٠٪ <AX element pid: 20111, elementOrHash.elementID: 4496935824.180>
+                      StaticText, 0x108551af0, {{211.7, 551.3}, {31.3, 19.7}}, label: 'معاينة' <AX element pid: 20111, elementOrHash.elementID: 4496936256.181>
+                      StaticText, 0x108551c10, {{200.3, 577.0}, {42.7, 34.0}}, label: 'سكينة' <AX element pid: 20111, elementOrHash.elementID: 4496839312.182>
+                      StaticText, 0x108551d30, {{175.3, 617.0}, {67.7, 21.0}}, label: 'رمل الكهرمان' <AX element pid: 20111, elementOrHash.elementID: 4496840096.183>
+                      Button, 0x108551e50, {{199.0, 644.0}, {44.0, 44.0}}, identifier: 'pause.fill', label: 'إيقاف المعاينة' <AX element pid: 20111, elementOrHash.elementID: 4496840880.184>
+                      Button, 0x108551f70, {{288.5, 754.3}, {48.0, 22.7}}, identifier: 'studio.cases', label: 'الساعات' <AX element pid: 20111, elementOrHash.elementID: 4496841776.185>
+                      Button, 0x108552090, {{22.0, 743.7}, {191.0, 44.0}}, identifier: 'studio.sands', label: 'الرمل', Selected <AX element pid: 20111, elementOrHash.elementID: 4496842208.186>
+                      Other, 0x1085521b0, {{17.1, 806.2}, {395.4, 218.4}} <AX element pid: 20111, elementOrHash.elementID: 4497065888.187>
+                        Button, 0x1085522d0, {{286.2, 806.2}, {126.3, 105.0}}, identifier: 'studio.case.0', label: 'ساعة الفيروز', value: متاحة <AX element pid: 20111, elementOrHash.elementID: 4496994000.190>
+                          Other, 0x1085523f0, {{326.7, 813.0}, {45.3, 68.0}}, label: 'ساعة الفيروز، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4496989360.200>
+                          StaticText, 0x108552510, {{318.5, 884.8}, {61.7, 19.7}}, label: 'ساعة الفيروز' <AX element pid: 20111, elementOrHash.elementID: 4496989792.201>
+                        Button, 0x108552630, {{151.8, 806.2}, {126.3, 105.0}}, identifier: 'studio.case.1', label: 'ساعة العاج', value: للمعاينة، لم تفتح ... <AX element pid: 20111, elementOrHash.elementID: 4497006080.192>
+                          Other, 0x108552750, {{192.3, 813.0}, {45.3, 68.0}}, label: 'ساعة العاج، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4497004112.204>
+                          StaticText, 0x108552870, {{187.3, 884.8}, {55.3, 19.7}}, label: 'ساعة العاج' <AX element pid: 20111, elementOrHash.elementID: 4497004544.205>
+                          Image, 0x108552990, {{161.7, 814.7}, {10.7, 15.3}}, identifier: 'lock.fill', label: 'قفل' <AX element pid: 20111, elementOrHash.elementID: 4497004976.206>
+                        Button, 0x108552ab0, {{17.5, 806.2}, {126.3, 105.0}}, identifier: 'studio.case.2', label: 'ساعة الفضّة', value: للمعاينة، لم تفتح ... <AX element pid: 20111, elementOrHash.elementID: 4497061184.193>
+                          Other, 0x108552bd0, {{58.0, 813.0}, {45.3, 68.0}}, label: 'ساعة الفضّة، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4497058256.207>
+                          StaticText, 0x108552cf0, {{49.8, 884.8}, {61.7, 19.7}}, label: 'ساعة الفضّة' <AX element pid: 20111, elementOrHash.elementID: 4497058688.208>
+                          Image, 0x108552e10, {{27.3, 814.7}, {10.7, 15.3}}, identifier: 'lock.fill', label: 'قفل' <AX element pid: 20111, elementOrHash.elementID: 4497059408.209>
+                        Button, 0x108552f30, {{286.2, 919.2}, {126.3, 105.0}}, identifier: 'studio.case.3', label: 'ساعة الذهب', value: للمعاينة، لم تفتح ... <AX element pid: 20111, elementOrHash.elementID: 4497064992.194>
+                          Other, 0x108553050, {{326.7, 926.0}, {45.3, 68.0}}, label: 'ساعة الذهب، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4497062080.210>
+                          StaticText, 0x108553170, {{316.5, 997.8}, {65.7, 19.7}}, label: 'ساعة الذهب' <AX element pid: 20111, elementOrHash.elementID: 4497062512.211>
+                          Image, 0x108553290, {{296.0, 927.7}, {10.7, 15.3}}, identifier: 'lock.fill', label: 'قفل' <AX element pid: 20111, elementOrHash.elementID: 4497063216.212>
+                        Button, 0x1085533b0, {{151.8, 919.2}, {126.3, 105.0}}, identifier: 'studio.case.4', label: 'مدار القمر', value: متاحة <AX element pid: 20111, elementOrHash.elementID: 4497003216.191>
+                          Other, 0x1085534d0, {{192.3, 926.0}, {45.3, 68.0}}, label: 'مدار القمر، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4496994896.202>
+                          StaticText, 0x1085535f0, {{190.5, 997.8}, {49.0, 19.7}}, label: 'مدار القمر' <AX element pid: 20111, elementOrHash.elementID: 4497002112.203>
+                        Button, 0x108553710, {{17.1, 918.8}, {127.0, 105.7}}, identifier: 'studio.case.5', label: 'سكينة', value: متاحة, Selected <AX element pid: 20111, elementOrHash.elementID: 4496961584.189>
+                          Other, 0x108553830, {{58.0, 926.0}, {45.3, 68.0}}, label: 'سكينة، رمل الكهرمان', value: ٣٩٪ <AX element pid: 20111, elementOrHash.elementID: 4496809168.197>
+                          StaticText, 0x108553950, {{65.0, 997.8}, {31.3, 19.7}}, label: 'سكينة' <AX element pid: 20111, elementOrHash.elementID: 4496809600.198>
+                          Image, 0x108553a70, {{27.0, 927.7}, {13.7, 13.7}}, identifier: 'checkmark', label: 'محدد', Selected <AX element pid: 20111, elementOrHash.elementID: 4496961152.199>
+                      Button, 0x108553b90, {{18.0, 1038.7}, {394.0, 48.0}}, identifier: 'studio.apply', label: 'تمّ', Selected <AX element pid: 20111, elementOrHash.elementID: 4497068800.188>
+                        Image, 0x108553cb0, {{219.3, 1055.3}, {14.7, 14.7}}, identifier: 'checkmark', label: 'محدد', Selected <AX element pid: 20111, elementOrHash.elementID: 4497066320.195>
+                        StaticText, 0x108553dd0, {{193.8, 1050.7}, {15.7, 24.0}}, label: 'تمّ' <AX element pid: 20111, elementOrHash.elementID: 4497067024.196>
+                  Other, 0x108553ef0, {{-24.0, 502.7}, {30.0, 382.7}}, label: 'شريط تمرير رأسي, صفحتان', value: ‏٠٪؜ <AX element pid: 20111, elementOrHash.elementID: 4498294880.176>
+                    Other, 0x108554010, {{3.0, 505.7}, {3.0, 249.7}} <AX element pid: 20111, elementOrHash.elementID: 4498296960.178>
+                  Other, 0x108554130, {{-24.0, 502.7}, {30.0, 382.7}}, label: 'شريط تمرير رأسي, صفحتان', value: ‏٠٪؜ <AX element pid: 20111, elementOrHash.elementID: 4498294880.176>
+                    Other, 0x108554250, {{3.0, 505.7}, {3.0, 249.7}} <AX element pid: 20111, elementOrHash.elementID: 4498296960.178>
