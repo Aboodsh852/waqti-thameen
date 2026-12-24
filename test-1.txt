@@ -1,0 +1,31 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=5778AB22-157B-4E90-9DA5-9EEB111425FB "-only-testing:WaqtiUITests/AppFlowTests/testReaderRemembersBookmarkWhenPagingAndRotating" "-only-testing:WaqtiUITests/AppFlowTests/testTimerCanOpenAndClose" -test-iterations 4 -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Running tests repeatedly 4 times.
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-24 18:47:58.899750+0000 WaqtiUITests-Runner[13799:43881] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-24 18:47:58.911059+0000 WaqtiUITests-Runner[13799:43881] [Default] Running tests...
+2026-12-24 18:49:13.512206+0000 WaqtiUITests-Runner[13799:43881] [Default] Failed to initialize for UI testing: Error Domain=XCTDaemonErrorDomain Code=18 "Timed out waiting for AX loaded notification" UserInfo={NSLocalizedDescription=Timed out waiting for AX loaded notification}
+
+
+*** If you believe this error represents a bug, please attach the result bundle at /Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-24 18:52:51.516 xcodebuild[7872:27585] [MT] IDETestOperationsObserverDebug: 489.852 elapsed -- Testing started completed.
+2026-12-24 18:52:51.517 xcodebuild[7872:27585] [MT] IDETestOperationsObserverDebug: 0.001 sec, +0.001 sec -- start
+2026-12-24 18:52:51.518 xcodebuild[7872:27585] [MT] IDETestOperationsObserverDebug: 489.853 sec, +489.852 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+Testing failed:
+	WaqtiUITests-Runner (13799) encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))
+
+** TEST EXECUTE FAILED **
+
+Testing started

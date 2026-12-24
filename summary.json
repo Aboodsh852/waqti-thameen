@@ -1,0 +1,52 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "x86_64",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "modelName" : "iPhone 16 Plus",
+        "osBuildNumber" : "23C54",
+        "osVersion" : "26.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 1,
+      "passedTests" : 7,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "Waqti · Built with macOS 15.8.3",
+  "expectedFailures" : 0,
+  "failedTests" : 1,
+  "finishTime" : 1798139946.892,
+  "passedTests" : 1,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1798138615.042,
+  "statistics" : [
+    {
+      "subtitle" : "8 test runs",
+      "title" : "1 configuration ran with test repetitions"
+    }
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "Failed to failed to scroll to visible (by AX action) Button, {{180.7, 809.0}, {69.0, 84.0}}, identifier: 'dock.focus', label: 'ساعة القراءة', value: جاهزة للبدء, error: Error kAXErrorCannotComplete performing AXAction kAXScrollToVisibleAction on element AX element pid: 34761, elementOrHash.elementID: 4547494448.17. (Underlying Error: Error kAXErrorCannotComplete performing AXAction kAXScrollToVisibleAction on element AX element pid: 34761, elementOrHash.elementID: 4547494448.17)",
+      "targetName" : "WaqtiUITests",
+      "testIdentifier" : 2,
+      "testIdentifierString" : "AppFlowTests/testTimerCanOpenAndClose()",
+      "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testTimerCanOpenAndClose",
+      "testName" : "testTimerCanOpenAndClose()"
+    }
+  ],
+  "title" : "Test - Waqti",
+  "topInsights" : [
+
+  ],
+  "totalTestCount" : 2
+}
