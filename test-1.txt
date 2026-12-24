@@ -1,0 +1,88 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=5778AB22-157B-4E90-9DA5-9EEB111425FB "-only-testing:WaqtiUITests/AppFlowTests/testHomeResumesTheLastPageWithItsBookmark" -test-iterations 9 -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Running tests repeatedly 9 times.
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-24 21:04:03.095508+0000 WaqtiUITests-Runner[13723:44241] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-24 21:04:03.245939+0000 WaqtiUITests-Runner[13723:44241] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-24 21:04:42.782.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-24 21:04:42.784.
+Test Suite 'AppFlowTests' started at 2026-12-24 21:04:42.785.
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' started (Iteration 1 of 9).
+    t =     0.00s Start Test at 2026-12-24 21:04:42.788
+    t =    28.39s Set Up
+    t =    28.41s Open app.waqti.thameen
+    t =    28.42s     Launch app.waqti.thameen
+    t =   169.02s         Setting up automation session
+    t =   181.57s         Wait for app.waqti.thameen to idle
+    t =   207.65s Waiting 30.0s for "dock.today" Button to exist
+    t =   208.66s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =   208.66s         Checking existence of `"dock.today" Button`
+    t =   238.02s         Capturing element debug description
+    t =   238.05s     Checking existence of `"dock.today" Button`
+    t =   269.10s     Checking existence of `"dock.today" Button` (retry 1)
+    t =   300.21s     Checking existence of `"dock.today" Button` (retry 2)
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' exceeded execution time allowance of 10 minutes. The test may have hung; check Xcode's test report for additional diagnostics. If the test requires additional time, use -[XCTestCase executionTimeAllowance] or one of xcodebuild's command-line overrides.
+/Users/runner/work/waqti-thameen/waqti-thameen/ios/UITests/AppFlowTests.swift:16: error: -[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark] : Failed to get matching snapshots: Timed out while evaluating UI query.
+    t =   732.34s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' failed (742.396 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' started (Iteration 2 of 9).
+    t =     0.20s Start Test at 2026-12-24 21:17:05.196
+    t =     0.84s Set Up
+    t =     0.85s     Open app.waqti.thameen
+    t =     0.85s         Launch app.waqti.thameen
+    t =     0.86s             Terminate app.waqti.thameen:19465
+/Users/runner/work/waqti-thameen/waqti-thameen/ios/UITests/AppFlowTests.swift:13: error: -[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark] : Failed to terminate app.waqti.thameen:19465: Failed to terminate app.waqti.thameen:0
+    t =    61.12s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' failed (68.970 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' started (Iteration 3 of 9).
+    t =     0.00s Start Test at 2026-12-24 21:18:14.170
+    t =     0.04s Set Up
+    t =     0.05s                 Open app.waqti.thameen
+    t =     0.06s                     Launch app.waqti.thameen
+/Users/runner/work/waqti-thameen/waqti-thameen/ios/UITests/AppFlowTests.swift:13: error: -[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark] : Failed to launch <XCUIApplicationImpl: 0x600000cfd8f0 app.waqti.thameen at /Users/runner/work/waqti-thameen/waqti-thameen/dd/Build/Products/Debug-iphonesimulator/Waqti.app> via Xcode: Timed out while launching application via Xcode.
+    t =    60.38s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' failed (67.307 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' started (Iteration 4 of 9).
+    t =     0.00s Start Test at 2026-12-24 21:19:21.480
+    t =     0.05s Set Up
+    t =     0.06s                         Open app.waqti.thameen
+    t =     0.06s                             Launch app.waqti.thameen
+
+
+*** If you believe this error represents a bug, please attach the result bundle at /Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-24 21:20:35.169022+0000 WaqtiUITests-Runner[23179:70802] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-24 21:20:35.179948+0000 WaqtiUITests-Runner[23179:70802] [Default] Running tests...
+2026-12-24 21:20:37.343308+0000 WaqtiUITests-Runner[23179:71798] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+    t =      nans Interface orientation changed to Portrait
+
+Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches.
+
+Test Suite 'Selected tests' started at 2026-12-24 21:20:56.628.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-24 21:20:56.630.
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-24 21:20:56.631.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'Selected tests' passed at 2026-12-24 21:20:56.633.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.004) seconds
+2026-12-24 21:20:56.705084+0000 WaqtiUITests-Runner[23179:72031] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-24 21:24:35.581 xcodebuild[9033:31412] [MT] IDETestOperationsObserverDebug: 1412.682 elapsed -- Testing started completed.
+2026-12-24 21:24:35.583 xcodebuild[9033:31412] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-24 21:24:35.584 xcodebuild[9033:31412] [MT] IDETestOperationsObserverDebug: 1412.682 sec, +1412.682 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+Failing tests:
+	AppFlowTests.testHomeResumesTheLastPageWithItsBookmark()
+
+** TEST EXECUTE FAILED **
+
+Testing started

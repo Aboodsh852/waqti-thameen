@@ -1,0 +1,28 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "79E8E208-D92F-4605-ABE0-D718AEBDB365.txt",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Debug description for `\"dock.today\" Button`_0_B32379DA-DC3C-462F-9661-2AD4C09850C4.txt",
+        "timestamp" : 1798146520.818
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "7A668B77-3958-4F9D-80B1-4AEE2038F597",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-24 at 09.05.11 PM",
+        "timestamp" : 1798146311.173
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testHomeResumesTheLastPageWithItsBookmark()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testHomeResumesTheLastPageWithItsBookmark"
+  }
+]

@@ -1,0 +1,14 @@
+__preview.dylib
+AppIcon60x60@2x.png
+AppIcon76x76@2x~ipad.png
+Assets.car
+Content
+Frameworks
+Info.plist
+PkgInfo
+PlugIns
+PrivacyInfo.xcprivacy
+Waqti
+Waqti.debug.dylib
+WaqtiTests.xctest
+WaqtiWidgets.appex
