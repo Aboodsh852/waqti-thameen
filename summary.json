@@ -1,0 +1,52 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "x86_64",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "modelName" : "iPhone 16 Plus",
+        "osBuildNumber" : "23C54",
+        "osVersion" : "26.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 1,
+      "passedTests" : 5,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "Waqti · Built with macOS 15.8.3",
+  "expectedFailures" : 0,
+  "failedTests" : 1,
+  "finishTime" : 1798139185.959,
+  "passedTests" : 0,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1798137908.223,
+  "statistics" : [
+    {
+      "subtitle" : "6 test runs",
+      "title" : "1 configuration ran with test repetitions"
+    }
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "WaqtiUITests",
+      "testIdentifier" : 1,
+      "testIdentifierString" : "AppFlowTests/testHomeResumesTheLastPageWithItsBookmark()",
+      "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testHomeResumesTheLastPageWithItsBookmark",
+      "testName" : "testHomeResumesTheLastPageWithItsBookmark()"
+    }
+  ],
+  "title" : "Test - Waqti",
+  "topInsights" : [
+
+  ],
+  "totalTestCount" : 1
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "7562C29B-7474-4719-B06A-C982FF581F5C.txt",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "App UI hierarchy for app.waqti_0_F7F6431F-A032-4FAF-8036-20543BE52CD2.thameen",
+        "timestamp" : 1798138491.665
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "B10861EA-2F8B-4BD7-8513-3771CD634828",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-24 at 06.54.51 PM",
+        "timestamp" : 1798138491.68
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "4269274D-BB1D-4B0F-901D-504ED6DB8624.txt",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Debug description for `\"reader.next\" Button`_0_167CC957-6031-487A-8FFE-05251BE7F5B5.txt",
+        "timestamp" : 1798138423.563
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "65273448-AE4B-40C3-9A4A-88E170C4D2D1",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-24 at 06.53.34 PM",
+        "timestamp" : 1798138414.945
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "47DBC50E-BCF6-4F6D-9382-4DC3CB07CAEC.txt",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Debug description for `\"today.resume\" Button`_0_0595A5D2-6C7B-4B0B-80B0-47AE0ECF4B6D.txt",
+        "timestamp" : 1798138377.625
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "49441082-0BDA-43D3-9B97-66BE82830F9D.txt",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Debug description for `\"dock.today\" Button`_0_08A0A8F1-37B7-401F-BCD1-395A435A3C1C.txt",
+        "timestamp" : 1798138340.693
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5778AB22-157B-4E90-9DA5-9EEB111425FB",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "FB07C441-8E94-4CD0-8969-3C787A122760.mp4",
+        "isAssociatedWithFailure" : false,
+        "repetitionNumber" : 1,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-24 at 06.49.33 PM.mp4",
+        "timestamp" : 1798138173.484
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testHomeResumesTheLastPageWithItsBookmark()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testHomeResumesTheLastPageWithItsBookmark"
+  }
+]

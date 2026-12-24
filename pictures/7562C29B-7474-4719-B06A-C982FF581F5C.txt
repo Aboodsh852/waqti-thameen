@@ -1,0 +1,59 @@
+Application, 0x10ad615f0, pid: 15075, label: 'وقتي ثمين' <App element pid: 15075>
+  Window (Main), 0x10ad61990, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4371654768.3>
+    Other, 0x10ad623c0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4373844368.4>
+      Other, 0x10ad62730, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4371552832.5>
+        Other, 0x10ad62060, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4373033936.6>
+          Other, 0x10ad61d00, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4371591488.7>
+            Other, 0x10ad62a70, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4373124064.8>
+              Other, 0x10ae467e0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4373125024.9>
+                Other, 0x10ae48500, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4369774656.11>
+                  Other, 0x10ae440f0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4369935872.138>
+                    Other, 0x10ae48a50, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 15075, elementOrHash.elementID: 4371835616.139>
+                      TextView, 0x10ae48e70, {{0.0, 59.0}, {430.0, 800.0}}, value: كيف أبدأ؟
+اختر كتا... <AX element pid: 15075, elementOrHash.elementID: 4380372992.155>
+                        TextView, 0x10ae48f90, {{333.4, 69.0}, {87.2, 42.0}}, label: 'كيف أبدأ؟' <AX element pid: 15075, elementOrHash.elementID: 105553157443424.176>
+                        TextView, 0x10ae47270, {{21.3, 115.1}, {405.2, 86.9}}, label: 'اختر كتابًا يشدّك، وضعه قريبًا من المكان الذي تجلس فيه كل يوم. يكفي في البداية أن تقرأ صفحة واحدة.' <AX element pid: 15075, elementOrHash.elementID: 105553157469120.177>
+                        TextView, 0x10ae47390, {{21.3, 209.0}, {404.9, 84.0}}, label: 'عندما تفرغ من الصفحة، أغلق الكتاب لحظة واسأل نفسك أيّ عبارة بقيت في ذهنك.' <AX element pid: 15075, elementOrHash.elementID: 105553157464992.178>
+                        Other, 0x10ae4b990, {{0.0, 826.0}, {430.0, 30.0}}, label: 'شريط تمرير أفقي, صفحة واحدة', value: ‏١٠٠٪؜ <AX element pid: 15075, elementOrHash.elementID: 4369800048.179>
+                          Other, 0x10ae4bab0, {{3.0, 853.0}, {854.0, 3.0}} <AX element pid: 15075, elementOrHash.elementID: 4369801024.194>
+                      Button, 0x10ae4bbd0, {{374.0, 860.7}, {44.0, 32.0}}, identifier: 'reader.controls', label: 'أدوات القراءة' <AX element pid: 15075, elementOrHash.elementID: 4370059712.156>
+                      StaticText, 0x10ae4bcf0, {{348.3, 867.5}, {19.7, 18.0}}, label: '٠٠:٠٢' <AX element pid: 15075, elementOrHash.elementID: 4369952576.157>
+                      StaticText, 0x10ae4be10, {{186.7, 867.5}, {31.0, 18.0}}, label: '⁨١⁩ من ⁨٣⁩' <AX element pid: 15075, elementOrHash.elementID: 4369652480.158>
+                      Button, 0x10ae4bf30, {{12.0, 867.7}, {44.0, 18.0}}, label: '٣٣٪' <AX element pid: 15075, elementOrHash.elementID: 4370067040.159>
+                      Other, 0x10ae4c050, {{0.0, 894.7}, {430.0, 2.0}}, label: 'التقدّم', value: ٣٣٪ <AX element pid: 15075, elementOrHash.elementID: 4370051664.160>
+                      Button, 0x10ae4c170, {{374.0, 69.0}, {44.0, 44.0}}, identifier: 'reader.close', label: 'أغلق الكتاب' <AX element pid: 15075, elementOrHash.elementID: 4371589264.143>
+                      StaticText, 0x10ae4c290, {{299.0, 67.0}, {67.0, 27.7}}, label: 'وقت للقراءة' <AX element pid: 15075, elementOrHash.elementID: 4372222240.144>
+                      StaticText, 0x10ae4c3b0, {{273.7, 96.7}, {92.3, 18.0}}, label: 'من مبادرة وقتي ثمين' <AX element pid: 15075, elementOrHash.elementID: 4371693872.145>
+                      Button, 0x10ae4c4d0, {{64.0, 70.3}, {63.3, 41.0}}, label: 'وقت القراءة ⁨٠٠:٠٢⁩' <AX element pid: 15075, elementOrHash.elementID: 4371889904.146>
+                        Other, 0x10ae4c5f0, {{99.3, 74.3}, {20.0, 33.0}}, label: 'سكينة، رمل الكهرمان', value: ٦٠٪ <AX element pid: 15075, elementOrHash.elementID: 4371568416.151>
+                        StaticText, 0x10ae4c710, {{72.0, 81.0}, {22.3, 19.7}}, label: '٠٠:٠٢' <AX element pid: 15075, elementOrHash.elementID: 4371977472.152>
+                      Button, 0x10ae4c830, {{12.0, 69.0}, {44.0, 44.0}}, identifier: 'reader.mark', label: 'احفظ فاصلًا' <AX element pid: 15075, elementOrHash.elementID: 4371546160.147>
+                      Button, 0x10ae491d0, {{368.0, 720.0}, {44.0, 44.0}}, identifier: 'minus', label: 'تصغير الخط' <AX element pid: 15075, elementOrHash.elementID: 4369988064.161>
+                      StaticText, 0x10ae492f0, {{348.3, 727.2}, {13.7, 29.3}}, label: '٢١' <AX element pid: 15075, elementOrHash.elementID: 4370063152.162>
+                      Button, 0x10ae49410, {{298.3, 720.0}, {44.0, 44.0}}, identifier: 'plus', label: 'تكبير الخط' <AX element pid: 15075, elementOrHash.elementID: 4370063584.163>
+                      Button, 0x10ae49530, {{96.7, 732.2}, {44.0, 19.7}}, label: 'ليلي' <AX element pid: 15075, elementOrHash.elementID: 4370070432.164>
+                        Image, 0x10ae49650, {{127.3, 734.7}, {13.3, 13.3}}, identifier: 'moon', label: 'عدم الإزعاج' <AX element pid: 15075, elementOrHash.elementID: 4370064480.180>
+                        StaticText, 0x10ad62dd0, {{96.7, 732.2}, {44.0, 19.7}}, label: 'ليلي' <AX element pid: 15075, elementOrHash.elementID: 4370064912.181>
+                      Button, 0x10ad63130, {{26.0, 732.2}, {47.0, 19.7}}, label: 'تركيز' <AX element pid: 15075, elementOrHash.elementID: 4370045920.165>
+                        Image, 0x10ad634b0, {{56.7, 737.7}, {16.3, 7.3}}, identifier: 'ruler', label: 'ruler' <AX element pid: 15075, elementOrHash.elementID: 4370072000.182>
+                        StaticText, 0x10ae49770, {{26.0, 732.2}, {47.0, 19.7}}, label: 'تركيز' <AX element pid: 15075, elementOrHash.elementID: 4370045488.183>
+                      Button, 0x10ae49890, {{377.3, 769.0}, {40.7, 14.7}}, label: 'ص ⁨١⁩ من ⁨٣⁩' <AX element pid: 15075, elementOrHash.elementID: 4370047488.166>
+                      StaticText, 0x10ae499b0, {{12.0, 768.8}, {17.3, 14.7}}, label: 'ص ١' <AX element pid: 15075, elementOrHash.elementID: 4370048384.167>
+                      Button, 0x10ae49ad0, {{374.0, 783.7}, {44.0, 44.0}}, identifier: 'reader.previous', label: 'السابق' <AX element pid: 15075, elementOrHash.elementID: 4370048816.168>
+                      Slider, 0x10ae49bf0, {{62.0, 790.0}, {306.0, 31.0}}, label: 'رقم الصفحة', value: ٠ <AX element pid: 15075, elementOrHash.elementID: 4372217056.169>
+                      Button, 0x10ae49d10, {{12.0, 783.7}, {44.0, 44.0}}, identifier: 'reader.next', label: 'التالي' <AX element pid: 15075, elementOrHash.elementID: 4371570688.170>
+                      Button, 0x10ae49e30, {{336.7, 832.7}, {81.3, 57.0}}, label: 'الفهرس' <AX element pid: 15075, elementOrHash.elementID: 4372279728.171>
+                        Image, 0x10ae49f50, {{368.3, 844.0}, {18.0, 13.0}}, identifier: 'list.bullet', label: 'قائمة' <AX element pid: 15075, elementOrHash.elementID: 4372277520.184>
+                        StaticText, 0x10ae4a070, {{359.5, 871.7}, {35.7, 18.0}}, label: 'الفهرس' <AX element pid: 15075, elementOrHash.elementID: 4372277952.185>
+                      Button, 0x10ad63830, {{255.7, 832.7}, {81.0, 57.0}}, identifier: 'reader.search', label: 'بحث' <AX element pid: 15075, elementOrHash.elementID: 4372283504.172>
+                        Image, 0x10ae4a190, {{287.7, 842.0}, {17.3, 17.7}}, identifier: 'magnifyingglass', label: 'بحث' <AX element pid: 15075, elementOrHash.elementID: 4372281296.186>
+                        StaticText, 0x10ae4a2b0, {{284.7, 871.7}, {23.0, 18.0}}, label: 'بحث' <AX element pid: 15075, elementOrHash.elementID: 4372281728.187>
+                      Button, 0x10ae4a3d0, {{174.3, 832.7}, {81.3, 57.0}}, label: 'اسأل' <AX element pid: 15075, elementOrHash.elementID: 4371732192.173>
+                        Image, 0x10ae4a4f0, {{203.0, 839.7}, {24.0, 22.3}}, identifier: 'questionmark.bubble.fill', label: 'questionmark.bubble.fill' <AX element pid: 15075, elementOrHash.elementID: 4372284400.188>
+                        StaticText, 0x10ae4a610, {{203.3, 871.7}, {23.3, 18.0}}, label: 'اسأل' <AX element pid: 15075, elementOrHash.elementID: 4372115776.189>
+                      Button, 0x10ae4a730, {{93.3, 832.7}, {81.0, 57.0}}, label: 'المظهر' <AX element pid: 15075, elementOrHash.elementID: 4374131040.174>
+                        Image, 0x10ae4a850, {{124.3, 843.3}, {19.0, 15.0}}, identifier: 'textformat.size', label: 'تغيير حجم النص' <AX element pid: 15075, elementOrHash.elementID: 4374393600.190>
+                        StaticText, 0x10a84ef50, {{117.8, 871.7}, {32.0, 18.0}}, label: 'المظهر' <AX element pid: 15075, elementOrHash.elementID: 4374273600.191>
+                      Button, 0x10a852de0, {{12.0, 832.7}, {81.3, 57.0}}, label: 'الدفتر' <AX element pid: 15075, elementOrHash.elementID: 4374063248.175>
+                        Image, 0x10a84e930, {{44.7, 841.3}, {19.0, 19.0}}, identifier: 'square.and.pencil', label: 'كتابة' <AX element pid: 15075, elementOrHash.elementID: 4374020256.192>
+                        StaticText, 0x10a80e930, {{39.5, 871.7}, {26.3, 18.0}}, label: 'الدفتر' <AX element pid: 15075, elementOrHash.elementID: 4374062352.193>

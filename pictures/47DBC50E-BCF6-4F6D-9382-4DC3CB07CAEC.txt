@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'app.waqti.thameen'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate '"today.resume" IN identifiers'
