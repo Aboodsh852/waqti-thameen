@@ -1,0 +1,17 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "6A814D51-F369-48BF-8EDC-2B27B6BD2D44.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "12-sands_0_7FD94EE9-5532-403E-BE65-3D41D3905851.png",
+        "timestamp" : 1798148235.335
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testChangeSandWithoutStartingClock()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testChangeSandWithoutStartingClock"
+  }
+]

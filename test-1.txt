@@ -1,0 +1,532 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=DA06DE67-9433-47C5-A674-C5A8905E0123 "-only-testing:WaqtiUITests" "-skip-testing:WaqtiUITests/AppFlowTests/testGallery" "-skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:DA06DE67-9433-47C5-A674-C5A8905E0123, OS:26.2, name:iPhone 16 Plus }
+{ platform:iOS Simulator, arch:x86_64, id:DA06DE67-9433-47C5-A674-C5A8905E0123, OS:26.2, name:iPhone 16 Plus }
+2026-12-24 21:36:30.570886+0000 WaqtiUITests-Runner[6915:25793] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-24 21:36:30.583708+0000 WaqtiUITests-Runner[6915:25793] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-24 21:36:40.242.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-24 21:36:40.243.
+Test Suite 'AppFlowTests' started at 2026-12-24 21:36:40.243.
+Test Case '-[WaqtiUITests.AppFlowTests testChangeSandWithoutStartingClock]' started.
+    t =     0.00s Start Test at 2026-12-24 21:36:40.244
+    t =     1.04s Set Up
+    t =     1.06s Open app.waqti.thameen
+    t =     1.06s     Launch app.waqti.thameen
+    t =    12.20s         Setting up automation session
+    t =    14.55s         Wait for app.waqti.thameen to idle
+    t =    19.11s Waiting 30.0s for "dock.today" Button to exist
+    t =    20.12s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    20.13s         Checking existence of `"dock.today" Button`
+    t =    20.65s Waiting 40.0s for "dock.focus" Button to exist
+    t =    21.72s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.focus" Button`
+    t =    21.72s         Checking existence of `"dock.focus" Button`
+    t =    21.85s Tap "dock.focus" Button[0.50, 0.50]
+    t =    21.85s     Wait for app.waqti.thameen to idle
+    t =    21.86s     Find the "dock.focus" Button
+    t =    22.03s     Check for interrupting elements affecting "dock.focus" Button
+    t =    22.25s     Synthesize event
+    t =    22.25s         Find the "dock.focus" Button
+    t =    22.35s         Find the "dock.focus" Button
+    t =    22.52s         Find the "dock.focus" Button
+    t =    23.13s     Wait for app.waqti.thameen to idle
+    t =    23.37s Waiting 6.0s for "focus.studio" Button to exist
+    t =    24.44s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.studio" Button`
+    t =    24.44s         Checking existence of `"focus.studio" Button`
+    t =    24.59s Tap "focus.studio" Button
+    t =    24.59s     Wait for app.waqti.thameen to idle
+    t =    24.60s     Find the "focus.studio" Button
+    t =    24.84s     Check for interrupting elements affecting "focus.studio" Button
+    t =    25.02s     Synthesize event
+    t =    25.36s     Wait for app.waqti.thameen to idle
+    t =    25.72s Waiting 40.0s for "studio.sands" Button to exist
+    t =    26.74s     Checking `Expect predicate `existsNoRetry == 1` for object "studio.sands" Button`
+    t =    26.75s         Checking existence of `"studio.sands" Button`
+    t =    26.99s Tap "studio.sands" Button[0.50, 0.50]
+    t =    26.99s     Wait for app.waqti.thameen to idle
+    t =    27.02s     Find the "studio.sands" Button
+    t =    27.58s     Check for interrupting elements affecting "studio.sands" Button
+    t =    28.22s     Synthesize event
+    t =    28.22s         Find the "studio.sands" Button
+    t =    28.69s         Find the "studio.sands" Button
+    t =    29.33s         Find the "studio.sands" Button
+    t =    30.81s     Wait for app.waqti.thameen to idle
+    t =    30.83s Waiting 15.0s for "studio.sand.1" Button to exist
+    t =    31.92s     Checking `Expect predicate `existsNoRetry == 1` for object "studio.sand.1" Button`
+    t =    31.92s         Checking existence of `"studio.sand.1" Button`
+    t =    35.09s Added attachment named '12-sands'
+    t =    35.10s Waiting 40.0s for "studio.sand.1" Button to exist
+    t =    36.19s     Checking `Expect predicate `existsNoRetry == 1` for object "studio.sand.1" Button`
+    t =    36.19s         Checking existence of `"studio.sand.1" Button`
+    t =    36.71s Tap "studio.sand.1" Button[0.50, 0.50]
+    t =    36.71s     Wait for app.waqti.thameen to idle
+    t =    36.76s     Find the "studio.sand.1" Button
+    t =    37.47s     Check for interrupting elements affecting "studio.sand.1" Button
+    t =    39.05s     Synthesize event
+    t =    39.05s         Find the "studio.sand.1" Button
+    t =    40.00s         Find the "studio.sand.1" Button
+    t =    41.23s         Find the "studio.sand.1" Button
+    t =    42.99s     Wait for app.waqti.thameen to idle
+    t =    43.92s Tap "studio.apply" Button
+    t =    43.92s     Wait for app.waqti.thameen to idle
+    t =    43.93s     Find the "studio.apply" Button
+    t =    45.22s     Check for interrupting elements affecting "studio.apply" Button
+    t =    46.09s     Synthesize event
+    t =    46.35s         Scroll element to visible
+    t =    46.39s         Find the "studio.apply" Button
+    t =    47.53s         Computed hit point {215, 698} after scrolling to visible
+    t =    48.05s     Wait for app.waqti.thameen to idle
+    t =    48.48s Waiting 6.0s for "focus.studio" Button to exist
+    t =    49.53s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.studio" Button`
+    t =    49.53s         Checking existence of `"focus.studio" Button`
+    t =    51.01s Find the "focus.duration" Button
+    t =    51.35s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testChangeSandWithoutStartingClock]' passed (51.919 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' started.
+    t =     0.00s Start Test at 2026-12-24 21:37:32.167
+    t =     0.09s Set Up
+    t =     0.11s Open app.waqti.thameen
+    t =     0.11s     Launch app.waqti.thameen
+    t =     0.11s         Terminate app.waqti.thameen:7306
+    t =     5.02s         Setting up automation session
+    t =     6.42s         Wait for app.waqti.thameen to idle
+    t =     9.00s Waiting 30.0s for "dock.today" Button to exist
+    t =    10.06s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    10.06s         Checking existence of `"dock.today" Button`
+    t =    10.42s Waiting 8.0s for "today.resume" Button to exist
+    t =    11.47s     Checking `Expect predicate `existsNoRetry == 1` for object "today.resume" Button`
+    t =    11.47s         Checking existence of `"today.resume" Button`
+    t =    11.67s Tap "today.resume" Button
+    t =    11.67s     Wait for app.waqti.thameen to idle
+    t =    11.69s     Find the "today.resume" Button
+    t =    11.99s     Check for interrupting elements affecting "today.resume" Button
+    t =    12.63s     Synthesize event
+    t =    12.99s     Wait for app.waqti.thameen to idle
+    t =    13.15s Waiting 8.0s for "reader.next" Button to exist
+    t =    14.22s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.next" Button`
+    t =    14.22s         Checking existence of `"reader.next" Button`
+    t =    14.35s Tap "reader.next" Button
+    t =    14.35s     Wait for app.waqti.thameen to idle
+    t =    14.35s     Find the "reader.next" Button
+    t =    14.45s     Check for interrupting elements affecting "reader.next" Button
+    t =    14.49s     Synthesize event
+    t =    14.79s     Wait for app.waqti.thameen to idle
+    t =    14.79s Waiting 6.0s for "reader.controls" Button to exist
+    t =    15.82s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.controls" Button`
+    t =    15.82s         Checking existence of `"reader.controls" Button`
+    t =    15.85s Tap "reader.controls" Button
+    t =    15.85s     Wait for app.waqti.thameen to idle
+    t =    15.85s     Find the "reader.controls" Button
+    t =    15.87s     Check for interrupting elements affecting "reader.controls" Button
+    t =    15.89s     Synthesize event
+    t =    16.19s     Wait for app.waqti.thameen to idle
+    t =    16.25s Waiting 6.0s for "reader.mark" Button to exist
+    t =    17.25s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.mark" Button`
+    t =    17.25s         Checking existence of `"reader.mark" Button`
+    t =    17.32s Tap "reader.mark" Button
+    t =    17.32s     Wait for app.waqti.thameen to idle
+    t =    17.35s     Find the "reader.mark" Button
+    t =    17.44s     Check for interrupting elements affecting "reader.mark" Button
+    t =    17.51s     Synthesize event
+    t =    17.83s     Wait for app.waqti.thameen to idle
+    t =    18.38s Find the "reader.mark" Button
+    t =    18.48s Tap "reader.close" Button
+    t =    18.48s     Wait for app.waqti.thameen to idle
+    t =    18.49s     Find the "reader.close" Button
+    t =    18.57s     Check for interrupting elements affecting "reader.close" Button
+    t =    18.61s     Synthesize event
+    t =    18.95s     Wait for app.waqti.thameen to idle
+    t =    19.42s Waiting 10.0s for "harvest.done" Button to exist
+    t =    20.47s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    20.47s         Checking existence of `"harvest.done" Button`
+    t =    20.60s         Capturing element debug description
+    t =    21.44s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    21.44s         Checking existence of `"harvest.done" Button`
+    t =    21.65s         Capturing element debug description
+    t =    22.51s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    22.51s         Checking existence of `"harvest.done" Button`
+    t =    22.66s         Capturing element debug description
+    t =    23.50s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    23.50s         Checking existence of `"harvest.done" Button`
+    t =    23.62s         Capturing element debug description
+    t =    24.47s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    24.47s         Checking existence of `"harvest.done" Button`
+    t =    24.67s         Capturing element debug description
+    t =    25.52s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    25.52s         Checking existence of `"harvest.done" Button`
+    t =    25.61s         Capturing element debug description
+    t =    26.44s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    26.44s         Checking existence of `"harvest.done" Button`
+    t =    26.54s         Capturing element debug description
+    t =    27.50s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    27.50s         Checking existence of `"harvest.done" Button`
+    t =    27.79s         Capturing element debug description
+    t =    28.47s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    28.47s         Checking existence of `"harvest.done" Button`
+    t =    28.64s         Capturing element debug description
+    t =    29.43s     Checking `Expect predicate `existsNoRetry == 1` for object "harvest.done" Button`
+    t =    29.43s         Checking existence of `"harvest.done" Button`
+    t =    29.57s         Capturing element debug description
+    t =    29.57s     Checking existence of `"harvest.done" Button`
+    t =    29.79s Collecting debug information to assist test failure triage
+    t =    29.79s     Requesting snapshot of accessibility hierarchy for app with pid 8183
+    t =    29.90s Waiting 40.0s for "today.resume" Button to exist
+    t =    30.96s     Checking `Expect predicate `existsNoRetry == 1` for object "today.resume" Button`
+    t =    30.96s         Checking existence of `"today.resume" Button`
+    t =    31.51s Tap "today.resume" Button[0.50, 0.50]
+    t =    31.51s     Wait for app.waqti.thameen to idle
+    t =    31.51s     Find the "today.resume" Button
+    t =    31.76s     Check for interrupting elements affecting "today.resume" Button
+    t =    31.91s     Synthesize event
+    t =    31.96s         Find the "today.resume" Button
+    t =    32.25s         Find the "today.resume" Button
+    t =    32.59s         Find the "today.resume" Button
+    t =    33.10s     Wait for app.waqti.thameen to idle
+    t =    33.69s Waiting 40.0s for "reader.mark" Button to exist
+    t =    34.73s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.mark" Button`
+    t =    34.73s         Checking existence of `"reader.mark" Button`
+    t =    34.81s Find the "reader.mark" Button
+    t =    34.87s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testHomeResumesTheLastPageWithItsBookmark]' passed (35.229 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testLargeTypeAndRotation]' started.
+    t =     0.00s Start Test at 2026-12-24 21:38:07.394
+    t =     0.04s Set Up
+    t =     0.04s Open app.waqti.thameen
+    t =     0.04s     Launch app.waqti.thameen
+    t =     0.04s         Terminate app.waqti.thameen:8183
+    t =     2.10s         Setting up automation session
+    t =     3.35s         Wait for app.waqti.thameen to idle
+    t =     5.59s Waiting 30.0s for "dock.today" Button to exist
+    t =     6.64s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =     6.64s         Checking existence of `"dock.today" Button`
+    t =     6.86s Setting device orientation to Landscape Left
+    t =     6.88s     Device orientation changed to Landscape Left
+    t =     7.03s     Interface orientation changed to Landscape Right
+    t =     7.08s     Wait for app.waqti.thameen to idle
+    t =     7.99s Waiting 8.0s for "dock.library" Button to exist
+    t =     9.05s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.library" Button`
+    t =     9.05s         Checking existence of `"dock.library" Button`
+    t =     9.15s Tap "dock.library" Button
+    t =     9.15s     Wait for app.waqti.thameen to idle
+    t =     9.16s     Find the "dock.library" Button
+    t =     9.25s     Check for interrupting elements affecting "dock.library" Button
+    t =     9.35s     Synthesize event
+    t =     9.74s     Wait for app.waqti.thameen to idle
+    t =     9.90s Waiting 8.0s for TextField (First Match) to exist
+    t =    10.93s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    10.93s         Checking existence of `TextField (First Match)`
+    t =    11.10s Setting device orientation to Portrait
+    t =    11.10s     Device orientation changed to Portrait
+    t =    11.19s     Interface orientation changed to Portrait
+    t =    11.19s     Wait for app.waqti.thameen to idle
+    t =    11.28s Waiting 8.0s for "dock.account" Button to exist
+    t =    12.31s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.account" Button`
+    t =    12.31s         Checking existence of `"dock.account" Button`
+    t =    12.44s Setting device orientation to Portrait
+    t =    12.45s     Wait for app.waqti.thameen to idle
+    t =    12.47s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testLargeTypeAndRotation]' passed (14.361 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testMainDestinations]' started.
+    t =     0.00s Start Test at 2026-12-24 21:38:21.756
+    t =     0.03s Set Up
+    t =     0.03s Open app.waqti.thameen
+    t =     0.04s     Launch app.waqti.thameen
+    t =     0.04s         Terminate app.waqti.thameen:9086
+    t =     2.09s         Setting up automation session
+    t =     3.34s         Wait for app.waqti.thameen to idle
+    t =     5.71s Waiting 30.0s for "dock.today" Button to exist
+    t =     6.72s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =     6.72s         Checking existence of `"dock.today" Button`
+    t =     7.08s Waiting 40.0s for "dock.library" Button to exist
+    t =     8.15s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.library" Button`
+    t =     8.15s         Checking existence of `"dock.library" Button`
+    t =     8.23s Tap "dock.library" Button[0.50, 0.50]
+    t =     8.24s     Wait for app.waqti.thameen to idle
+    t =     8.25s     Find the "dock.library" Button
+    t =     8.39s     Check for interrupting elements affecting "dock.library" Button
+    t =     8.56s     Synthesize event
+    t =     8.56s         Find the "dock.library" Button
+    t =     8.71s         Find the "dock.library" Button
+    t =     8.88s         Find the "dock.library" Button
+    t =     9.28s     Wait for app.waqti.thameen to idle
+    t =     9.44s Waiting 30.0s for TextField (First Match) to exist
+    t =    10.48s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    10.48s         Checking existence of `TextField (First Match)`
+    t =    10.58s Waiting 40.0s for "dock.ask" Button to exist
+    t =    11.62s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.ask" Button`
+    t =    11.62s         Checking existence of `"dock.ask" Button`
+    t =    11.76s Tap "dock.ask" Button[0.50, 0.50]
+    t =    11.76s     Wait for app.waqti.thameen to idle
+    t =    11.77s     Find the "dock.ask" Button
+    t =    11.92s     Check for interrupting elements affecting "dock.ask" Button
+    t =    12.01s     Synthesize event
+    t =    12.01s         Find the "dock.ask" Button
+    t =    12.14s         Find the "dock.ask" Button
+    t =    12.26s         Find the "dock.ask" Button
+    t =    12.66s     Wait for app.waqti.thameen to idle
+    t =    13.22s Waiting 30.0s for "question.send" Button to exist
+    t =    14.25s     Checking `Expect predicate `existsNoRetry == 1` for object "question.send" Button`
+    t =    14.25s         Checking existence of `"question.send" Button`
+    t =    14.35s Find the "question.send" Button
+    t =    14.41s Waiting 40.0s for "dock.account" Button to exist
+    t =    15.47s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.account" Button`
+    t =    15.47s         Checking existence of `"dock.account" Button`
+    t =    15.56s Tap "dock.account" Button[0.50, 0.50]
+    t =    15.56s     Wait for app.waqti.thameen to idle
+    t =    15.57s     Find the "dock.account" Button
+    t =    15.62s     Check for interrupting elements affecting "dock.account" Button
+    t =    15.70s     Synthesize event
+    t =    15.70s         Find the "dock.account" Button
+    t =    15.76s         Find the "dock.account" Button
+    t =    15.85s         Find the "dock.account" Button
+    t =    16.24s     Wait for app.waqti.thameen to idle
+    t =    16.35s Waiting 30.0s for "قارئ بلا حساب" StaticText to exist
+    t =    17.35s     Checking `Expect predicate `existsNoRetry == 1` for object "قارئ بلا حساب" StaticText`
+    t =    17.35s         Checking existence of `"قارئ بلا حساب" StaticText`
+    t =    17.45s Waiting 40.0s for "dock.today" Button to exist
+    t =    18.52s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    18.52s         Checking existence of `"dock.today" Button`
+    t =    18.67s Tap "dock.today" Button[0.50, 0.50]
+    t =    18.67s     Wait for app.waqti.thameen to idle
+    t =    18.67s     Find the "dock.today" Button
+    t =    18.78s     Check for interrupting elements affecting "dock.today" Button
+    t =    18.87s     Synthesize event
+    t =    18.87s         Find the "dock.today" Button
+    t =    18.97s         Find the "dock.today" Button
+    t =    19.11s         Find the "dock.today" Button
+    t =    19.53s     Wait for app.waqti.thameen to idle
+    t =    19.60s Waiting 30.0s for "today.session" Button to exist
+    t =    20.68s     Checking `Expect predicate `existsNoRetry == 1` for object "today.session" Button`
+    t =    20.68s         Checking existence of `"today.session" Button`
+    t =    20.82s Find the "dock.focus" Button
+    t =    21.00s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testMainDestinations]' passed (21.673 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testReaderRemembersBookmarkWhenPagingAndRotating]' started.
+    t =     0.00s Start Test at 2026-12-24 21:38:43.431
+    t =     0.05s Set Up
+    t =     0.05s Open app.waqti.thameen
+    t =     0.05s     Launch app.waqti.thameen
+    t =     0.05s         Terminate app.waqti.thameen:9593
+    t =     2.12s         Setting up automation session
+    t =     3.33s         Wait for app.waqti.thameen to idle
+    t =     5.79s Waiting 30.0s for "reader.next" Button to exist
+    t =     6.82s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.next" Button`
+    t =     6.82s         Checking existence of `"reader.next" Button`
+    t =     7.06s Tap "reader.mark" Button
+    t =     7.06s     Wait for app.waqti.thameen to idle
+    t =     7.07s     Find the "reader.mark" Button
+    t =     7.21s     Check for interrupting elements affecting "reader.mark" Button
+    t =     7.28s     Synthesize event
+    t =     7.68s     Wait for app.waqti.thameen to idle
+    t =     7.69s Find the "reader.mark" Button
+    t =     7.78s Tap "reader.next" Button
+    t =     7.78s     Wait for app.waqti.thameen to idle
+    t =     7.78s     Find the "reader.next" Button
+    t =     7.84s     Check for interrupting elements affecting "reader.next" Button
+    t =     7.88s     Synthesize event
+    t =     8.19s     Wait for app.waqti.thameen to idle
+    t =     8.19s Waiting 6.0s for "reader.controls" Button to exist
+    t =     9.22s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.controls" Button`
+    t =     9.22s         Checking existence of `"reader.controls" Button`
+    t =     9.25s Tap "reader.controls" Button
+    t =     9.25s     Wait for app.waqti.thameen to idle
+    t =     9.25s     Find the "reader.controls" Button
+    t =     9.29s     Check for interrupting elements affecting "reader.controls" Button
+    t =     9.32s     Synthesize event
+    t =     9.63s     Wait for app.waqti.thameen to idle
+    t =     9.73s Waiting 6.0s for "reader.mark" Button to exist
+    t =    10.75s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.mark" Button`
+    t =    10.76s         Checking existence of `"reader.mark" Button`
+    t =    10.81s Find the "reader.mark" Button
+    t =    10.86s Setting device orientation to Landscape Left
+    t =    10.86s     Device orientation changed to Landscape Left
+    t =    10.98s     Interface orientation changed to Landscape Right
+    t =    10.98s     Wait for app.waqti.thameen to idle
+    t =    11.00s Waiting 8.0s for "reader.previous" Button to exist
+    t =    12.04s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.previous" Button`
+    t =    12.05s         Checking existence of `"reader.previous" Button`
+    t =    12.08s Tap "reader.previous" Button
+    t =    12.08s     Wait for app.waqti.thameen to idle
+    t =    12.08s     Find the "reader.previous" Button
+    t =    12.12s     Check for interrupting elements affecting "reader.previous" Button
+    t =    12.16s     Synthesize event
+    t =    12.46s     Wait for app.waqti.thameen to idle
+    t =    12.46s Waiting 6.0s for "reader.controls" Button to exist
+    t =    13.51s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.controls" Button`
+    t =    13.51s         Checking existence of `"reader.controls" Button`
+    t =    13.54s Tap "reader.controls" Button
+    t =    13.54s     Wait for app.waqti.thameen to idle
+    t =    13.54s     Find the "reader.controls" Button
+    t =    13.56s     Check for interrupting elements affecting "reader.controls" Button
+    t =    13.59s     Synthesize event
+    t =    13.88s     Wait for app.waqti.thameen to idle
+    t =    13.89s Waiting 6.0s for "reader.mark" Button to exist
+    t =    14.92s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.mark" Button`
+    t =    14.92s         Checking existence of `"reader.mark" Button`
+    t =    14.96s Find the "reader.mark" Button
+    t =    14.99s Tap "reader.close" Button
+    t =    14.99s     Wait for app.waqti.thameen to idle
+    t =    14.99s     Find the "reader.close" Button
+    t =    15.03s     Check for interrupting elements affecting "reader.close" Button
+    t =    15.06s     Synthesize event
+    t =    15.39s     Wait for app.waqti.thameen to idle
+    t =    15.78s Waiting 6.0s for "dock.today" Button to exist
+    t =    16.84s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    16.84s         Checking existence of `"dock.today" Button`
+    t =    16.94s Setting device orientation to Portrait
+    t =    16.95s     Device orientation changed to Portrait
+    t =    17.04s     Interface orientation changed to Portrait
+    t =    17.04s     Wait for app.waqti.thameen to idle
+    t =    17.23s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testReaderRemembersBookmarkWhenPagingAndRotating]' passed (17.723 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testTimerCanOpenAndClose]' started.
+    t =     0.00s Start Test at 2026-12-24 21:39:01.154
+    t =     0.06s Set Up
+    t =     0.06s Open app.waqti.thameen
+    t =     0.06s     Launch app.waqti.thameen
+    t =     0.06s         Terminate app.waqti.thameen:10250
+    t =     1.67s         Setting up automation session
+    t =     3.16s         Wait for app.waqti.thameen to idle
+    t =     5.57s Waiting 30.0s for "dock.today" Button to exist
+    t =     6.62s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =     6.62s         Checking existence of `"dock.today" Button`
+    t =     6.87s Waiting 40.0s for "dock.focus" Button to exist
+    t =     7.92s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.focus" Button`
+    t =     7.92s         Checking existence of `"dock.focus" Button`
+    t =     8.10s Tap "dock.focus" Button[0.50, 0.50]
+    t =     8.10s     Wait for app.waqti.thameen to idle
+    t =     8.11s     Find the "dock.focus" Button
+    t =     8.24s     Check for interrupting elements affecting "dock.focus" Button
+    t =     8.35s     Synthesize event
+    t =     8.35s         Find the "dock.focus" Button
+    t =     8.50s         Find the "dock.focus" Button
+    t =     8.64s         Find the "dock.focus" Button
+    t =     9.18s     Wait for app.waqti.thameen to idle
+    t =     9.31s Waiting 8.0s for "focus.close" Button to exist
+    t =    10.32s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.close" Button`
+    t =    10.32s         Checking existence of `"focus.close" Button`
+    t =    10.47s Waiting 5.0s for "focus.play" Button to exist
+    t =    11.52s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.play" Button`
+    t =    11.52s         Checking existence of `"focus.play" Button`
+    t =    11.69s Find the "focus.play" Button
+    t =    11.94s Setting device orientation to Landscape Left
+    t =    11.96s     Device orientation changed to Landscape Left
+    t =    12.08s     Interface orientation changed to Landscape Right
+    t =    12.08s     Wait for app.waqti.thameen to idle
+    t =    12.52s Waiting 5.0s for "focus.play" Button to exist
+    t =    13.57s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.play" Button`
+    t =    13.57s         Checking existence of `"focus.play" Button`
+    t =    13.68s Find the "focus.play" Button
+    t =    13.87s Tap "focus.close" Button
+    t =    13.87s     Wait for app.waqti.thameen to idle
+    t =    13.87s     Find the "focus.close" Button
+    t =    14.00s     Check for interrupting elements affecting "focus.close" Button
+    t =    14.12s     Synthesize event
+    t =    14.43s     Wait for app.waqti.thameen to idle
+    t =    14.79s Waiting 5.0s for "dock.today" Button to exist
+    t =    15.84s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    15.84s         Checking existence of `"dock.today" Button`
+    t =    15.90s Setting device orientation to Portrait
+    t =    15.91s     Device orientation changed to Portrait
+    t =    16.00s     Interface orientation changed to Portrait
+    t =    16.00s     Wait for app.waqti.thameen to idle
+    t =    16.08s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testTimerCanOpenAndClose]' passed (16.451 seconds).
+Test Case '-[WaqtiUITests.AppFlowTests testUnsentQuestionSurvivesLibraryVisit]' started.
+    t =     0.03s Start Test at 2026-12-24 21:39:17.634
+    t =     0.11s Set Up
+    t =     0.11s Open app.waqti.thameen
+    t =     0.11s     Launch app.waqti.thameen
+    t =     0.11s         Terminate app.waqti.thameen:10888
+    t =    19.85s         Setting up automation session
+    t =    32.80s         Wait for app.waqti.thameen to idle
+    t =    36.50s Waiting 30.0s for "dock.today" Button to exist
+    t =    37.59s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    37.59s         Checking existence of `"dock.today" Button`
+    t =    37.94s Waiting 40.0s for "dock.ask" Button to exist
+    t =    38.94s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.ask" Button`
+    t =    38.95s         Checking existence of `"dock.ask" Button`
+    t =    39.19s Tap "dock.ask" Button[0.50, 0.50]
+    t =    39.19s     Wait for app.waqti.thameen to idle
+    t =    39.21s     Find the "dock.ask" Button
+    t =    39.34s     Check for interrupting elements affecting "dock.ask" Button
+    t =    39.58s     Synthesize event
+    t =    39.58s         Find the "dock.ask" Button
+    t =    39.72s         Find the "dock.ask" Button
+    t =    39.96s         Find the "dock.ask" Button
+    t =    40.43s     Wait for app.waqti.thameen to idle
+    t =    40.68s Waiting 30.0s for "question.send" Button to exist
+    t =    41.74s     Checking `Expect predicate `existsNoRetry == 1` for object "question.send" Button`
+    t =    41.74s         Checking existence of `"question.send" Button`
+    t =    41.91s Find the "question.send" Button
+    t =    41.99s Waiting 40.0s for "question.example.0" Button to exist
+    t =    43.04s     Checking `Expect predicate `existsNoRetry == 1` for object "question.example.0" Button`
+    t =    43.04s         Checking existence of `"question.example.0" Button`
+    t =    43.10s Tap "question.example.0" Button[0.50, 0.50]
+    t =    43.10s     Wait for app.waqti.thameen to idle
+    t =    43.10s     Find the "question.example.0" Button
+    t =    43.15s     Check for interrupting elements affecting "question.example.0" Button
+    t =    43.21s     Synthesize event
+    t =    43.21s         Find the "question.example.0" Button
+    t =    43.28s         Find the "question.example.0" Button
+    t =    43.37s         Find the "question.example.0" Button
+    t =    43.73s     Wait for app.waqti.thameen to idle
+    t =    44.79s Checking `Expect predicate `enabled == 1` for object "question.send" Button`
+    t =    44.79s     Find the "question.send" Button
+    t =    44.87s Waiting 40.0s for "dock.library" Button to exist
+    t =    45.92s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.library" Button`
+    t =    45.92s         Checking existence of `"dock.library" Button`
+    t =    45.99s Tap "dock.library" Button[0.50, 0.50]
+    t =    45.99s     Wait for app.waqti.thameen to idle
+    t =    45.99s     Find the "dock.library" Button
+    t =    46.07s     Check for interrupting elements affecting "dock.library" Button
+    t =    46.26s     Synthesize event
+    t =    46.26s         Find the "dock.library" Button
+    t =    46.31s         Find the "dock.library" Button
+    t =    46.37s         Find the "dock.library" Button
+    t =    46.74s     Wait for app.waqti.thameen to idle
+    t =    46.89s Waiting 30.0s for TextField (First Match) to exist
+    t =    47.92s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    47.92s         Checking existence of `TextField (First Match)`
+    t =    47.98s Waiting 40.0s for "dock.ask" Button to exist
+    t =    48.99s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.ask" Button`
+    t =    48.99s         Checking existence of `"dock.ask" Button`
+    t =    49.13s Tap "dock.ask" Button[0.50, 0.50]
+    t =    49.13s     Wait for app.waqti.thameen to idle
+    t =    49.13s     Find the "dock.ask" Button
+    t =    49.22s     Check for interrupting elements affecting "dock.ask" Button
+    t =    49.32s     Synthesize event
+    t =    49.32s         Find the "dock.ask" Button
+    t =    49.44s         Find the "dock.ask" Button
+    t =    49.57s         Find the "dock.ask" Button
+    t =    49.96s     Wait for app.waqti.thameen to idle
+    t =    50.00s Waiting 30.0s for "question.send" Button to exist
+    t =    51.07s     Checking `Expect predicate `existsNoRetry == 1` for object "question.send" Button`
+    t =    51.07s         Checking existence of `"question.send" Button`
+    t =    51.12s Find the "question.send" Button
+    t =    51.16s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testUnsentQuestionSurvivesLibraryVisit]' passed (51.480 seconds).
+Test Suite 'AppFlowTests' passed at 2026-12-24 21:40:09.088.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 208.837 (208.845) seconds
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-24 21:40:09.090.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 208.837 (208.847) seconds
+Test Suite 'Selected tests' passed at 2026-12-24 21:40:09.091.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 208.837 (208.849) seconds
+2026-12-24 21:40:10.417 xcodebuild[4002:17191] [MT] IDETestOperationsObserverDebug: 252.175 elapsed -- Testing started completed.
+2026-12-24 21:40:10.418 xcodebuild[4002:17191] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-24 21:40:10.418 xcodebuild[4002:17191] [MT] IDETestOperationsObserverDebug: 252.175 sec, +252.175 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
