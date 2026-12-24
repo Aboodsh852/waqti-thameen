@@ -1,0 +1,106 @@
+== ٢٠٢٦-١٢-٢٤ ٢١:٠٠:١٣ +0000 pid 17171 silent 4s, one second took 1.0050510168075562s
+0 SwiftUI $s7SwiftUI16PlatformItemListV0D0V17SelectionBehaviorVSgWOhTm
+1 SwiftUI $s7SwiftUI17AccessibilityNodeC19accessibilityTraitsSo015UIAccessibilityF0avg
+2 SwiftUI $s7SwiftUI17AccessibilityNodeC19accessibilityTraitsSo015UIAccessibilityF0avgTo
+3 UIAccessibility -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]
+4 UIAccessibility _accessibilityAttributesForObject
+5 UIAccessibility _fetchAttributesIfNecessary
+6 UIAccessibility _accessibilityAttributesForObject
+7 UIAccessibility -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotDescendantsWithAttributes:maxDepth:maxChildren:maxArrayCount:honorsModalViews:]
+8 UIAccessibility -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotWithOptions:]
+9 UIAccessibility -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:forParameter:]
+10 UIKit -[UIApplicationAccessibility _iosAccessibilityAttributeValue:forParameter:]
+11 UIAccessibility _copyParameterizedAttributeValueCallback
+12 AXRuntime ___AXXMIGCopyParameterizedAttributeValue_block_invoke
+13 AXRuntime _handleNonMainThreadCallback
+14 AXRuntime _AXXMIGCopyParameterizedAttributeValue
+15 AXRuntime AXUIElementCopyParameterizedAttributeValueRecursive
+16 AXRuntime AXUIElementCopyParameterizedAttributeValue
+17 XCTAutomationSupport -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]
+18 XCTAutomationSupport -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]
+19 XCTAutomationSupport __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2
+20 XCTAutomationSupport __XCTPerformOnMainRunLoop_block_invoke
+21 CoreFoundation __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__
+22 CoreFoundation __CFRunLoopDoBlocks
+23 CoreFoundation __CFRunLoopRun
+24 CoreFoundation _CFRunLoopRunSpecificWithOptions
+25 GraphicsServices GSEventRunModal
+26 UIKitCore -[UIApplication _run]
+27 UIKitCore UIApplicationMain
+28 SwiftUI $s7SwiftUI17KitRendererCommon33_ACC2C5639A7D76F611E170E831FCA491LLys5NeverOyXlXpFAESpySpys4Int8VGSgGXEfU_
+29 SwiftUI $s7SwiftUI6runAppys5NeverOxAA0D0RzlF
+30 SwiftUI $s7SwiftUI3AppPAAE4mainyyFZ
+31 Waqti.debug.dylib $s5Waqti0A3AppV5$mainyyFZ
+32 Waqti.debug.dylib __debug_main_executable_dylib_entry_point
+33 ?
+34 ?
+35 ?
+== ٢٠٢٦-١٢-٢٤ ٢١:٠٢:٥٢ +0000 pid 21869 silent 4s, one second took 1.0025330781936646s
+0 libsystem_kernel.dylib read
+1 Foundation $s10Foundation17readBytesFromFile4path14reportProgress9maxLength7options16attributesToRead0L0AA0nC6ResultVAA9PathOrURLO_SbSiSgSo20NSDataReadingOptionsVSaySSGSDySSAA4DataVGztKF
+2 Foundation $sSo6NSDataC10FoundationE10_readBytes8fromPath9maxLength5bytes6length6didMap7options14reportProgressySS_SiSpySvSgGSpySiGSpy10ObjectiveC8ObjCBoolVGSo0A14ReadingOptionsVSbtKFZTf4nnnnnnnd_n
+3 Foundation $sSo6NSDataC10FoundationE10_readBytes8fromPath9maxLength5bytes6length6didMap7options14reportProgressySS_SiSpySvSgGSpySiGSpy10ObjectiveC8ObjCBoolVGSo0A14ReadingOptionsVSbtKFZTo
+4 Foundation -[NSData(NSData) initWithContentsOfFile:options:maxLength:error:]
+5 Foundation +[NSDictionary(NSDictionary) newWithContentsOf:immutable:]
+6 ManagedConfiguration _fillInProductVersions
+7 ManagedConfiguration MCProductBuildVersion
+8 ManagedConfiguration __MCHasMigrated_block_invoke
+9 libdispatch.dylib _dispatch_client_callout
+10 libdispatch.dylib _dispatch_lane_barrier_sync_invoke_and_complete
+11 ManagedConfiguration MCHasMigrated
+12 ManagedConfiguration -[MCProfileConnection(Private) needsCheckIn]
+13 ManagedConfiguration -[MCProfileConnection(Settings) effectiveBoolValueForSetting:outAsk:]
+14 ManagedConfiguration -[MCProfileConnection(Misc) isDefinitionLookupAllowed]
+15 UIKitCore +[_UITextServiceSession availableTextServices]
+16 UIKitCore -[UIResponder _availableTextServices]
+17 UIKitCore -[UIResponder _availableTextServices]
+18 UIKitCore -[UIResponder _availableTextServices]
+19 UIKitCore -[UIResponder _availableTextServices]
+20 UIKitCore -[UIResponder _availableTextServices]
+21 UIKitCore -[UIResponder _availableTextServices]
+22 UIKitCore -[UIResponder _availableTextServices]
+23 UIKitCore -[UIResponder _availableTextServices]
+24 UIKitCore -[UIResponder _availableTextServices]
+25 UIKitCore -[UIResponder _availableTextServices]
+26 UIKitCore -[UIResponder _availableTextServices]
+27 UIKitCore -[UIResponder _availableTextServices]
+28 UIKitCore -[UIResponder _availableTextServices]
+29 UIKitCore -[UIResponder _availableTextServices]
+30 UIKitCore -[UIResponder _availableTextServices]
+31 UIKitCore -[UIResponder _availableTextServices]
+32 UIKitCore -[UIResponder _availableTextServices]
+33 UIKitCore -[UIResponder _canShowTextServiceForType:]
+34 UIKitCore -[UITextInputController _shouldHandleResponderAction:withSender:]
+35 UIKitCore -[UITextView canPerformAction:withSender:]
+36 UIKit -[UIResponder(UITextAccessibilityUtilities) _accessibilityHasTextOperations]
+37 UIAccessibility -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]
+38 UIAccessibility _accessibilityAttributesForObject
+39 UIAccessibility -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotDescendantsWithAttributes:maxDepth:maxChildren:maxArrayCount:honorsModalViews:]
+40 UIAccessibility -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotWithOptions:]
+41 UIAccessibility -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:forParameter:]
+42 UIKit -[UIApplicationAccessibility _iosAccessibilityAttributeValue:forParameter:]
+43 UIAccessibility _copyParameterizedAttributeValueCallback
+44 AXRuntime ___AXXMIGCopyParameterizedAttributeValue_block_invoke
+45 AXRuntime _handleNonMainThreadCallback
+46 AXRuntime _AXXMIGCopyParameterizedAttributeValue
+47 AXRuntime AXUIElementCopyParameterizedAttributeValueRecursive
+48 AXRuntime AXUIElementCopyParameterizedAttributeValue
+49 XCTAutomationSupport -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]
+50 XCTAutomationSupport -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]
+51 XCTAutomationSupport __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2
+52 XCTAutomationSupport __XCTPerformOnMainRunLoop_block_invoke
+53 CoreFoundation __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__
+54 CoreFoundation __CFRunLoopDoBlocks
+55 CoreFoundation __CFRunLoopRun
+56 CoreFoundation _CFRunLoopRunSpecificWithOptions
+57 GraphicsServices GSEventRunModal
+58 UIKitCore -[UIApplication _run]
+59 UIKitCore UIApplicationMain
+60 SwiftUI $s7SwiftUI17KitRendererCommon33_ACC2C5639A7D76F611E170E831FCA491LLys5NeverOyXlXpFAESpySpys4Int8VGSgGXEfU_
+61 SwiftUI $s7SwiftUI6runAppys5NeverOxAA0D0RzlF
+62 SwiftUI $s7SwiftUI3AppPAAE4mainyyFZ
+63 Waqti.debug.dylib $s5Waqti0A3AppV5$mainyyFZ
+64 Waqti.debug.dylib __debug_main_executable_dylib_entry_point
+65 ?
+66 ?
+67 ?
