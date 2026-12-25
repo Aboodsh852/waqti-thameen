@@ -58,6 +58,8 @@ val Ksa = FontFamily(Font(R.font.kingdom))
 val KsaX = FontFamily(Font(R.font.kingdomx))
 /** نص الكتاب: نسخ عثمان طه. */
 val Taha = FontFamily(Font(R.font.taha), Font(R.font.tahabold, FontWeight.Bold))
+/** آيات المصحف وحدها: خط حفص من مجمع الملك فهد. رسم المصحف وعلاماته لا يصح في غيره. */
+val Hafs = FontFamily(Font(R.font.hafs))
 
 @OptIn(ExperimentalTextApi::class)
 val Naskh = FontFamily(
@@ -98,15 +100,34 @@ val LocalHere = staticCompositionLocalOf { "" }
 val nav: Nav @Composable get() = LocalNav.current
 val lib: Library @Composable get() = LocalStore.current
 
+/** «رضي الله عنه» و«رحمه الله» وأخواتها حرف واحد لا يرسمه خط الكتاب: تُرسم بخط النسخ، فلا تسقط من النص. */
+private val prayers = Regex("[\\uFD40-\\uFD4F\\uFDCF\\uFDFB\\uFDFD-\\uFDFF]+")
+fun withPrayers(text: String) = buildAnnotatedString { append(text); prayers.findAll(text).forEach { addStyle(SpanStyle(fontFamily = Naskh), it.range.first, it.range.last + 1) } }
+
 @Composable
 fun Txt(
     text: String, size: Int = 15, color: Color = P.ink, bold: Boolean = false, mod: Modifier = Modifier,
     lines: Int = Int.MAX_VALUE, center: Boolean = false, font: FontFamily = Plex, tall: Float = 1.6f
 ) {
     Text(
-        text, mod, color = color, fontSize = size.sp, lineHeight = (size * tall).sp, fontFamily = font,
+        withPrayers(text), mod, color = color, fontSize = size.sp, lineHeight = (size * tall).sp, fontFamily = font,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, maxLines = lines,
         overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else TextAlign.Start
+    )
+}
+
+/** نص من كتاب في أسطر محدودة. إن طال انتهى بكلمة تامة: لا تنقطع كلمة من آية أو حديث في وسطها. */
+@Composable
+fun Excerpt(text: String, size: Int, lines: Int, tall: Float) {
+    var shown by remember(text, size, lines) { mutableStateOf(text) }
+    Text(
+        withPrayers(shown), color = P.ink, fontSize = size.sp, lineHeight = (size * tall).sp, fontFamily = Taha, maxLines = lines, overflow = TextOverflow.Clip,
+        onTextLayout = { l ->
+            if (l.hasVisualOverflow) {
+                val seen = shown.take(l.getLineEnd(minOf(lines, l.lineCount) - 1, true)).trimEnd(' ', '\u00A0', '…')
+                if (' ' in seen) shown = seen.substringBeforeLast(' ').trimEnd(' ', '،', ':', '؛') + "\u00A0…"
+            }
+        }
     )
 }
 
@@ -252,7 +273,7 @@ fun Crown(
     val n = nav
     Box(fill) {
         val sky = lib.sky
-        Column(fill.clockHorizon(sky, .84f, if(x > 0f) x else .26f, y <= 0.dp)
+        Column(fill.clockHorizon(sky, .84f, if(x > 0f) x else .26f, y <= 0.dp, if (y > 0.dp) Rect(0f,.46f,1f,1f) else allWords, if (y > 0.dp) Offset(.14f,.31f) else null)
             .drawWithCache {
                 val c = Offset(size.width*x,y.toPx())
                 val r = maxOf(size.width, size.height)*.63f
@@ -302,6 +323,9 @@ fun AskBar(hint: String, icon: ImageVector = I.ArrowUp, mic: (() -> Unit)? = nul
     }
 }
 
+/** الأرقام في الحقول كما هي في التطبيق كله: ١٢٣. */
+private val EasternDigits = VisualTransformation { t -> TransformedText(androidx.compose.ui.text.AnnotatedString(ar(t.text)), OffsetMapping.Identity) }
+
 @Composable
 fun Field(
     value: String, hint: String, limit: Int = 150, secret: Boolean = false, multi: Boolean = false, keyboard: KeyboardType = KeyboardType.Text,
@@ -309,10 +333,10 @@ fun Field(
 ) {
     OutlinedTextField(
         value, { change(it.take(limit)) }, mod, shape = if (multi) RoundedCornerShape(22.dp) else CircleShape, singleLine = !multi, minLines = if (multi) 3 else 1,
-        textStyle = TextStyle(fontFamily = Plex, fontSize = 16.sp, color = P.ink, textDirection = if (keyboard == KeyboardType.Text) TextDirection.Content else TextDirection.Ltr),
+        textStyle = TextStyle(fontFamily = Plex, fontSize = 16.sp, color = P.ink, textDirection = if (keyboard == KeyboardType.Text) TextDirection.Content else TextDirection.Ltr, textAlign = if (keyboard == KeyboardType.Number) TextAlign.Right else TextAlign.Unspecified),
         placeholder = { Txt(hint, 15, P.muted, lines = 1) }, leadingIcon = icon?.let { { Icon(it, null, Modifier.size(20.dp), tint = P.muted) } },
         trailingIcon = if (icon != null && value.isNotEmpty()) ({ IconButton({ change("") }) { Icon(I.Close, "مسح", Modifier.size(19.dp), tint = P.muted) } }) else null,
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (secret) PasswordVisualTransformation() else if (keyboard == KeyboardType.Number) EasternDigits else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else keyboard, imeAction = if (done != null) ImeAction.Search else ImeAction.Default),
         keyboardActions = KeyboardActions(onSearch = { done?.invoke() }),
         colors = OutlinedTextFieldDefaults.colors(
@@ -391,14 +415,18 @@ fun Cased(w: Int, h: Int, corner: Int = 26, glass: @Composable () -> Unit) {
 
 @Composable
 fun Wait(title: String) {
+    var long by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(8000); long = true }
     Column(fill.padding(vertical = 30.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Cased(80, 80, 40) { TurningGlass(Modifier.size(38.dp, 60.dp)) }
         Txt(title, 14, P.muted)
+        if (long) Txt("الاتصال بطيء، ما زلنا نحاول", 13, P.muted.copy(.8f))
     }
 }
 
 @Composable
 fun Oops(text: String, again: () -> Unit) {
+    KeepTrying(text == message(java.io.IOException()), again)
     Tile {
         Txt(text, 15)
         Big("أعد المحاولة", I.Refresh, kind = 1, act = again)
@@ -486,7 +514,7 @@ fun ShelfRow(books: List<Book>, width: Dp = 92.dp, edge: Dp = 20.dp, act: (Book)
 }
 
 @Composable
-fun BookLine(b: Book, note: String = "", act: (() -> Unit)? = null) {
+fun BookLine(b: Book, note: String = "", topic: Boolean = true, act: (() -> Unit)? = null) {
     val n = nav
     val s = lib
     Column(fill.press { act?.invoke() ?: n.open("book", b) }) {
@@ -499,7 +527,7 @@ fun BookLine(b: Book, note: String = "", act: (() -> Unit)? = null) {
                 if (note.isNotBlank()) Txt(note, 13, P.amber, lines = 2)
                 else if (s.done(b)) Txt("ختمته", 13, P.amber, true)
                 else if (part > 0) { Spacer(Modifier.height(5.dp)); Meter(part, height = 3) }
-                else Txt(describe(b), 12, P.muted.copy(.85f), lines = 1)
+                else Txt(describe(b, topic), 12, P.muted.copy(.85f), lines = 1)
             }
         }
         Hair()
@@ -520,20 +548,29 @@ fun Line(icon: ImageVector?, title: String, value: String = "", tint: Color = P.
     }
 }
 
-fun pagesWord(n: Int) = when { n == 1 -> "صفحة واحدة"; n == 2 -> "صفحتان"; n in 3..10 -> "${ar(n)} صفحات"; else -> "${ar(n)} صفحة" }
-fun minutesWord(n: Int) = when { n == 1 -> "دقيقة"; n == 2 -> "دقيقتان"; n in 3..10 -> "${ar(n)} دقائق"; else -> "${ar(n)} دقيقة" }
+/** المعدود وحده، حين يُكتب عدده فوقه أو قبله: ٣ أيام، ٦٣ يومًا، ١٠٠ يوم. */
+fun unit(n: Int, few: String, many: String, one: String = many) = when (n % 100) { in 3..10 -> few; in 11..99 -> many; else -> one }
+fun pagesWord(n: Int) = when { n == 1 -> "صفحة واحدة"; n == 2 -> "صفحتان"; else -> ar(n) + " " + unit(n, "صفحات", "صفحة") }
+fun minutesWord(n: Int) = when { n == 1 -> "دقيقة"; n == 2 -> "دقيقتان"; else -> ar(n) + " " + unit(n, "دقائق", "دقيقة") }
 /** للعناوين: العدد القريب يُكتب كلمة. */
 fun minutesSaid(n: Int) = if (n in 3..10) listOf("ثلاث", "أربع", "خمس", "ستّ", "سبع", "ثماني", "تسع", "عشر")[n - 3] + " دقائق" else minutesWord(n).let { if (n == 1) "دقيقة واحدة" else it }
-fun daysWord(n: Int) = when { n == 1 -> "يوم واحد"; n == 2 -> "يومان"; n in 3..10 -> "${ar(n)} أيام"; else -> "${ar(n)} يومًا" }
-fun grainsWord(n: Int) = when { n == 1 -> "حبّة"; n == 2 -> "حبّتان"; n in 3..10 -> "${ar(n)} حبّات"; else -> "${ar(n)} حبّة" }
-fun booksWord(n: Int) = when { n == 1 -> "كتاب واحد"; n == 2 -> "كتابان"; n in 3..10 -> "${ar(n)} كتب"; n % 100 in 3..10 -> "${ar(n)} كتب"; else -> "${ar(n)} كتابًا" }
+fun daysWord(n: Int) = when { n == 1 -> "يوم واحد"; n == 2 -> "يومان"; else -> ar(n) + " " + unit(n, "أيام", "يومًا", "يوم") }
+fun grainsWord(n: Int) = when { n == 1 -> "حبّة"; n == 2 -> "حبّتان"; else -> ar(n) + " " + unit(n, "حبّات", "حبّة") }
+fun booksWord(n: Int) = when { n == 1 -> "كتاب واحد"; n == 2 -> "كتابان"; else -> ar("%,d".format(java.util.Locale.ROOT, n).replace(',', '٬')) + " " + unit(n, "كتب", "كتابًا", "كتاب") }
+/** بعد «من» وما يعمل عملها: المثنى بالياء. */
+fun String.bent() = replace("صفحتان", "صفحتين").replace("كتابان", "كتابين").replace("فتويان", "فتويين")
+/** زمن تقريبي بكلام الناس: «ساعتين ونصف». يأتي بعد «نحو». */
+fun roughly(m: Int): String {
+    val half = (m + 15) / 30; val h = half / 2; val more = if (half % 2 == 1) " ونصف" else ""
+    return when { half < 1 -> "ربع ساعة"; h == 0 -> "نصف ساعة"; h == 1 -> "ساعة$more"; h == 2 -> "ساعتين$more"; else -> ar(h) + " " + unit(h, "ساعات", "ساعة") + more }
+}
 fun hours(m: Int) = if (m < 60) minutesWord(m) else if (m % 60 == 0) "${ar(m / 60)} س" else "${ar(m / 60)} س ${ar(m % 60)} د"
 fun clock(sec: Int) = ar(if (sec >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, sec / 3600, sec / 60 % 60, sec % 60) else "%02d:%02d".format(java.util.Locale.ROOT, sec / 60, sec % 60))
-fun describe(b: Book) = when {
+fun describe(b: Book, topic: Boolean = true) = when {
     b.local -> "ملف من جهازك"
     b.own -> if (b.length > 0) "كتاب ورقي، ${pagesWord(b.length)}" else "كتاب ورقي"
     b.club -> "كتاب المبادرة"
-    else -> listOfNotNull(b.topic.ifBlank { null }, if (b.volumes > 1) "${ar(b.volumes)} أجزاء".takeIf { b.volumes in 3..10 } ?: if (b.volumes == 2) "جزءان" else "${ar(b.volumes)} جزءًا" else if (b.length > 0) pagesWord(b.length) else null).joinToString("، ")
+    else -> listOfNotNull(if (topic) b.topic.ifBlank { null } else if (b.death > 0) "توفي ${ar(b.death)} هـ" else null, if (b.volumes > 1) "${ar(b.volumes)} أجزاء".takeIf { b.volumes in 3..10 } ?: if (b.volumes == 2) "جزءان" else "${ar(b.volumes)} جزءًا" else if (b.length > 0) pagesWord(b.length) else null).joinToString("، ")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

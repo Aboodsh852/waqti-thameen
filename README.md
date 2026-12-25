@@ -1,12 +1,20 @@
-# وقتي ثمين · 2.6.0
+# وقتي ثمين · 2.8.0
 
 تطبيق قراءة عربي لأندرويد وiPhone وiPad، من مشاريع جمعية الارتقاء الخيرية. تمتلئ الساعة الرملية بدقائق قراءتك وتضم المكتبة فهرس ٨٬٥٩٨ كتابًا من [المكتبة الشاملة](https://shamela.ws).
 
 - **الكتب**: الفهرس (عناوين ومؤلفون وأقسام) داخل التطبيق في `assets/shamela.tsv`، ويُعاد بناؤه بـ `tools/shamela_index.py`. النصوص تُجلب صفحة صفحة من موقع الشاملة حين تُفتح، وتُحفظ على الهاتف. لا نسخة منها على خادمنا.
 - **الكود**: `android/app/src/main/java/app/waqti/thameen` — `Today` الرئيسية، `Halls` المكتبة وصفحة الكتاب، `Reader` القارئ، `Focus` الساعة والحصاد، `Journey` الرحلة، `Council` المجلس والحساب، `Shamela` الربط، `Library` المخزن والمزامنة، `Outside` التذكير والأداة والبطاقات.
-- **البناء والفحص الاختياري على GitHub**: `scripts/ci.sh` ثم `scripts/ci.sh sign`. النتائج والصور في `.ci/`.
-- **iOS وiPadOS** · مشروع [SwiftUI 2.6.0](ios/README.md) في [ios/Waqti.xcodeproj](ios/Waqti.xcodeproj) مع مصادر التطبيق والأداة والاختبارات. أُعدّ للبناء لاحقًا على Mac ولم يُبنَ أو يُوقّع بعد.
+- **البناء والفحص**: على GitHub بـ `scripts/ci.sh`، أو على هذا الحاسوب بخفّة بـ `scripts/local.ps1`. ثم التوقيع بـ `scripts/ci.sh sign`. النتائج والصور في `.ci/`.
+- **iOS وiPadOS** · مشروع [SwiftUI 2.8.0](ios/README.md) في [ios/Waqti.xcodeproj](ios/Waqti.xcodeproj) مع مصادر التطبيق والأداة والاختبارات. يُبنى ويُختبر على Mac في GitHub بـ `scripts/ios.sh`. لم يُوقّع ولم يُنشر.
 - **الخادم**: `cloud/` — خطط المبادرة تقبل الآن كتب الشاملة (`sh-رقم`). يلزم نشره ليعمل «اجعله كتاب المبادرة».
+
+## جديد الإصدار 2.8.0
+
+تحديد النص بضغطة مطوّلة وسحب، مع مقبضين وأربعة ألوان. بطاقة مربعة لكل مقتطف من ٥٠٠ منظر. ملء الشاشة لساعة القراءة. وقت يُحسب كما مضى فعلًا. أربعة أسئلة لكل قارئ في اليوم. وللمدير أرقام «اسأل الكتب» والأجوبة التي أبلغ عنها القرّاء. [التفاصيل](docs/2.8.md)
+
+## جديد الإصدار 2.7.0
+
+افتتاحية مرسومة على الجهاز يتجمّع فيها الشعار من الرمل، وجواب منقول بلفظه من الفتاوى والكتب مع تتمته ودليله وأقوال المذاهب، وسؤال لا يُحسب إلا بعد وصول جوابه. [التفاصيل](docs/2.7.md)
 
 ## جديد الإصدار 2.6
 
@@ -33,10 +41,10 @@
 من جذر المشروع شغّل `node --test cloud/test.mjs cloud/ask/test.mjs` ثم `node cloud/ask/measure.mjs` و`node cloud/ask/measure-varied.mjs` لقياس حجم مدخلات سبع حالات بمحاكاة ثابتة. ومن `android` شغّل الاختبارات المحلية مع JDK 21 وAndroid SDK.
 
 ```sh
-./gradlew :app:testDebugUnitTest --tests '*ReaderToolsTest' --tests '*ShamelaTest' --tests '*ReaderWalkTest' :app:assembleRelease
+./gradlew :app:testDebugUnitTest --tests '*ReaderToolsTest' --tests '*ShamelaTest' --tests '*ReaderWalkTest' --tests '*StudyWalkTest' --tests '*ClockWalkTest' --tests '*RecallTest' --tests '*OrbitTest' --tests '*OpeningTest' --tests '*OpeningWalkTest' :app:assembleRelease
 ```
 
-تظهر صور رحلة القراءة في `android/app/build/reader-qa/`. يُوقّع ملف التثبيت محليًا بالمفتاح الموافق للإصدار السابق.
+يختبر `OpeningWalkTest` الافتتاحية كاملة واختيار الهدف على الهاتف الصغير والهاتف العادي والوضع الأفقي واللوحي. تظهر صور رحلة القراءة في `android/app/build/reader-qa/`. يُوقّع ملف التثبيت محليًا بالمفتاح الموافق للإصدار السابق.
 
 ## النشر من GitHub
 دفعُ `main` ينشر الخادمين تلقائيًا (Cloudflare Workers Builds): `waqti-thameen-api` من `cloud/`، و`waqti-thameen-ask` من `cloud/ask/`. هجرات القاعدة تُطبَّق يدويًا قبل الدفع. ملف APK يُبنى بـ `scripts/ci.sh` ويُوقَّع على الجهاز.

@@ -22,11 +22,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -54,7 +55,7 @@ val papers = listOf(
 
 object Keys { var turn: ((Int) -> Unit)? = null; var leaf: ((Int) -> Unit)? = null }
 
-private tailrec fun android.content.Context.activity(): Activity? = when (this) { is Activity -> this; is android.content.ContextWrapper -> baseContext.activity(); else -> null }
+internal tailrec fun android.content.Context.activity(): Activity? = when (this) { is Activity -> this; is android.content.ContextWrapper -> baseContext.activity(); else -> null }
 
 private val ayah = Regex("﴿[^﴾]*﴾")
 private val rare = Regex("[\\uFD40-\\uFD4F\\uFDFE\\uFDFF]+")
@@ -80,7 +81,7 @@ fun styled(p: Para, paper: Paper) = buildAnnotatedString {
 fun faceOf(i: Int) = when (i) { 1 -> Naskh; 2 -> Scheherazade; 3 -> Plex; else -> Taha }
 
 /** موضع ضُغط عليه: الصفحة وفقرتها والحرف. */
-class Held(val page: ShPage, val para: Int, val at: Int, val index: Int)
+class Held(val page: ShPage, val para: Int, val at: Int, val index: Int, val pick: Pick? = null)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -99,7 +100,6 @@ fun Reader(b: Book, start: Int, find: String = "") {
     var error by remember { mutableStateOf("") }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(tries) {
-        error = ""
         try {
             if (b.sh > 0) { card = Shamela.card(b.sh); count = card!!.pages }
             else withContext(Dispatchers.IO) {
@@ -108,13 +108,14 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 else { val t = split(f.readText()); texts = t; count = t.size }
             }
             if (count < 1) throw ServiceError("file")
+            error = ""
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (count < 1) error = if (b.local) "تعذّر فتح الملف. اختر PDF غير محمي أو نصًّا بترميز UTF-8." else message(e) }
     }
     if (count < 1) {
         Column(Modifier.fillMaxSize().background(paper.bg).systemBarsPadding().padding(28.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Binding(b, Modifier.width(140.dp))
             Head(b.title, 20, paper.fg, center = true)
-            if (error.isEmpty()) Wait("نفتح الكتاب") else { Txt(error, 16, paper.fg, center = true); Big("أعد المحاولة") { tries++ }; Big("رجوع", kind = 1) { n.back() } }
+            if (error.isEmpty()) Wait("نفتح الكتاب") else { Lost(error, paper.fg, paper.dim) { tries++ }; Big("رجوع", kind = 1, mod = Modifier) { n.back() } }
         }
         return
     }
@@ -139,8 +140,12 @@ fun Reader(b: Book, start: Int, find: String = "") {
         }
     }
     var chrome by remember { mutableStateOf(false) }
+    // يُحسم عند فتح الكتاب: الصفحة الأولى قد تُحسب مقروءة والقارئ ما زال ينظر في الشرح
+    val newcomer = rememberSaveable { s.int("met") == 0 && s.allPages == 0 }
     var panel by remember { mutableStateOf("") }
     var touched by remember { mutableStateOf<Held?>(null) }
+    val picking = remember { Picking() }
+    val board = remember { Board() }
     var footnote by remember { mutableStateOf<String?>(null) }
     var narrator by remember { mutableIntStateOf(0) }
     /** نص جئت إليه من جواب أو مقتطف: يُظلَّل في موضعه. */
@@ -168,6 +173,12 @@ fun Reader(b: Book, start: Int, find: String = "") {
     fun pick(p: ShPage, para: Int, at: Int): Boolean {
         footnoteAt(p, para, at)?.let { footnote = it; return true }
         narratorAt(p, para, at)?.let { narrator = it; return true }
+        // اللمس على المظلَّل يحدّده كله، ليُغيَّر لونه أو يُنسخ أو يُزال
+        val i = p.id - 1
+        if (!chrome) s.quotesAt(b, i, para).firstOrNull { rangeOf(it, p.paras[para].text)?.contains(at) == true }?.let { q ->
+            val ends = s.inked.filter { it.optString("i") == q.optString("i") && it.optInt("p") == i }.mapNotNull { h -> p.paras.getOrNull(h.optInt("q"))?.let { t -> rangeOf(h, t.text)?.let { r -> Spot(i, h.optInt("q"), r.first) to Spot(i, h.optInt("q"), r.last + 1) } } }
+            if (ends.isNotEmpty()) { picking.now = Pick(mapOf(i to p), ends.minOf { it.first }, ends.maxOf { it.second }); picking.touched = true; return true }
+        }
         return false
     }
     fun local(i: Int) = ShPage(i + 1, "", i + 1, "", texts.getOrNull(i).orEmpty().split('\n').filter { it.isNotBlank() }.map { Para(it, emptyList(), false, false) })
@@ -175,6 +186,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
         if (flow) list.animateScrollBy(by * list.layoutInfo.viewportSize.height * .86f, tween(420))
         else pager.animateScrollToPage((pager.currentPage + by).coerceIn(0, count - 1), animationSpec = tween(380, easing = FastOutSlowInEasing))
     } }
+    LaunchedEffect(marks, mode, b.id) { picking.clear() }
+    LaunchedEffect(picking.now != null) { if (picking.now != null) { chrome = false; auto = false } }
     // تبديل طريقة التقليب يحفظ الموضع
     var wasMode by remember { mutableIntStateOf(mode) }
     var lastPage by remember { mutableIntStateOf(first) }
@@ -196,13 +209,13 @@ fun Reader(b: Book, start: Int, find: String = "") {
     LaunchedEffect(auto, reading) {
         if (!reading) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            lastTouch = SystemClock.elapsedRealtime()
-            while (true) {
+            lastTouch = SystemClock.elapsedRealtime(); s.hush()
+            try { while (true) {
                 delay(1000)
                 val away = !auto && SystemClock.elapsedRealtime() - lastTouch > 180_000
                 s.sitting.asleep = away
-                if (!away) s.tick()
-            }
+                if (away) s.hush() else s.beat()
+            } } finally { s.hush() }
         }
     }
     LaunchedEffect(page, marks, count) {
@@ -229,6 +242,16 @@ fun Reader(b: Book, start: Int, find: String = "") {
         val dwell = ((words * 110L).coerceIn(3500, 22000) + 999) / 1000
         snapshotFlow { s.sitting.seconds }.first { it - started >= dwell }
         s.turned(b, current, words)
+    }
+    // ما بعد هذه الصفحة يُحفظ بهدوء، فلا ينقطع القارئ إن ضعف الاتصال
+    LaunchedEffect(page, count) {
+        if (b.sh <= 0) return@LaunchedEffect
+        delay(1600)
+        for (p in page + 2..minOf(count, page + 9)) {
+            if (withContext(Dispatchers.IO) { Shamela.has(b.sh, p) }) continue
+            try { Shamela.page(b.sh, p, marks) } catch (e: CancellationException) { throw e } catch (_: ServiceError) { } catch (_: Exception) { break }
+            delay(260)
+        }
     }
     var cheer by remember { mutableStateOf(false) }
     val reached = s.minutes >= s.goal
@@ -268,7 +291,8 @@ fun Reader(b: Book, start: Int, find: String = "") {
     val side = s.int("side", 24).coerceIn(12, 44)
     val even = s.int("even", 1) == 1
     fun tapped(x: Float, width: Int) { // يسار الصفحة للتالية، ويمينها للسابقة
-        if (chrome || flow) chrome = !chrome
+        if (picking.now != null) picking.clear()
+        else if (chrome || flow) chrome = !chrome
         else if (x < width * .20f) turn(1) else if (x > width * .80f) turn(-1) else chrome = true
     }
     val top = WindowInsets.systemBarsIgnoringVisibilityPadding()
@@ -287,19 +311,19 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 spot = it
                 s.position(b, it.page, count, it, if (marks) 1 else 0)
             }, { lastTouch = SystemClock.elapsedRealtime() }, { chrome = true },
-            { p, para, at -> touched = Held(p, para, at, p.id - 1) }, { p, k, at -> pick(p, k, at) }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }, mark, searchTarget
+            picking, { p, k, at -> pick(p, k, at) }, { if (chrome) { chrome = false; true } else false }, { panel = "end" }, mark, searchTarget
         )
         else Column(Modifier.fillMaxSize().padding(top)) {
             Row(fill.padding(horizontal = side.dp, vertical = 7.dp), Arrangement.spacedBy(12.dp)) {
                 Txt(info?.title?.ifBlank { null } ?: b.title, 13, paper.dim, lines = 1, mod = Modifier.weight(1f), tall = 1.4f)
                 Txt(info?.place ?: "", 13, paper.dim, lines = 1, tall = 1.4f)
             }
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).grips(picking, board) { if (picking.dismiss()) chrome = true }) {
                 val body: @Composable (Int, Modifier) -> Unit = { i, m ->
-                    if (b.sh > 0) ShamelaPage(b, i, marks, paper, face, size, tall, side, even, m, mark, { t -> touched = t }, { p, k, at -> pick(p, k, at) }, { x, w -> tapped(x, w) })
+                    if (b.sh > 0) ShamelaPage(b, i, marks, paper, face, size, tall, side, even, m, mark, picking, board, { t -> touched = t }, { p, k, at -> pick(p, k, at) }, { x, w -> tapped(x, w) })
                     else Column(m.padding(horizontal = side.dp, vertical = 10.dp)) {
                         val p = remember(i) { local(i) }
-                        p.paras.forEachIndexed { k, para -> Paragraph(para, paper, face, size, tall, even, s.quotesAt(b, i, k), { at -> touched = Held(p, k, at, i) }, { at -> pick(p, k, at) }, mark, { x, w -> tapped(x, w) }) }
+                        p.paras.forEachIndexed { k, para -> Paragraph(para, paper, face, size, tall, even, s.quotesAt(b, i, k), p, i, k, picking, board, { at -> touched = Held(p, k, at, i) }, { at -> pick(p, k, at) }, mark, { x, w -> tapped(x, w) }) }
                     }
                 }
                 if (b.pdf) HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { i -> pdf?.let { PdfPage(it, i, paper.dark) { x, w -> tapped(x, w) } } }
@@ -354,7 +378,10 @@ fun Reader(b: Book, start: Int, find: String = "") {
             }
         }
         OpeningCover(b, paper)
-        AnimatedVisibility(trail == null && !chrome && !auto && s.ward != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) { WardPill(page, Modifier) }
+        // من لم يقرأ هنا من قبل يرى مرة واحدة كيف تُقلَب الورقة وأين الأدوات
+        val teaching = newcomer && leafy && !b.pdf && !chrome && s.int("met") == 0
+        if (teaching) FirstLook { s.set("met", 1) }
+        AnimatedVisibility(trail == null && !chrome && !auto && !teaching && s.ward != null, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) { WardPill(page, Modifier) }
 
         // اختصار اختياري، والسؤال متاح دائمًا من الأدوات
         AnimatedVisibility(trail == null && !chrome && !auto && !b.pdf && s.int("askCorner", 0) == 1, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = if (leafy) 5.dp else 36.dp), fadeIn(), fadeOut()) {
@@ -362,6 +389,15 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 Icon(I.Ask, null, Modifier.size(17.dp), P.honey); Txt("اسأل", 13, Color.White, true, tall = 1.35f)
             }
         }
+
+        // ---------------- شريط التحديد: يظهر حين تُرفع الإصبع، بعيدًا عن النص المحدّد
+        AnimatedVisibility(picking.now != null && !picking.busy, Modifier.align(if (picking.low) Alignment.TopCenter else Alignment.BottomCenter).systemBarsPadding().padding(vertical = 10.dp), fadeIn(tween(140)), fadeOut(tween(90))) {
+            PickBar(b, picking, Modifier, { text -> asking = text to "" }) { p ->
+                picking.clear()
+                touched = Held(p.pages.getValue(p.a.page), p.a.para, p.a.at, p.a.page, p)
+            }
+        }
+        androidx.activity.compose.BackHandler(picking.now != null) { picking.clear() }
 
         trail?.takeIf { !chrome }?.let { t ->
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
@@ -399,7 +435,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
                         Box(Modifier.size(46.dp).clip(CircleShape).dial(.5f, 23.dp, 0f, 5.dp, 18).border(1.3.dp, goldLeaf, CircleShape), Alignment.Center) { Icon(I.Ask, null, Modifier.size(22.dp), P.honey) }
                         Txt("اسأل", 11, P.link, true, lines = 1, tall = 1.3f)
                     }
-                    Tool("المظهر", I.TextFormat) { panel = "look" }
+                    Tool("المظهر", I.Palette) { panel = "look" }
                     Tool("فوائدي", I.EditNote) { n.ask("note", b) }
                 }
             }
@@ -439,7 +475,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
                         val i = q.optInt("p")
                         jump(i, highlight = q.optString("x"), target = Spot(i, q.optInt("q"), q.optInt("s").coerceAtLeast(0)))
                     }, gap = 5, color = P.cream) {
-                        Txt(q.optString("x"), 17, P.ink, lines = 3, font = Taha, tall = 1.8f)
+                        Excerpt(q.optString("x"), 17, 3, 1.8f)
                         Txt(q.optString("n"), 12, P.amber)
                     }
                 }
@@ -476,7 +512,7 @@ fun Reader(b: Book, start: Int, find: String = "") {
             Big("انتقل", enabled = (t.toIntOrNull() ?: 0) in 1..count) { jump(t.toInt() - 1) }
         }
     }
-    touched?.let { h -> PassageSheet(b, h.page, h.para, h.at, h.index, { text, how -> touched = null; asking = text to how }) { touched = null } }
+    touched?.let { h -> PassageSheet(b, h.page, h.para, h.at, h.index, h.pick, { text, how -> touched = null; asking = text to how }) { touched = null } }
     asking?.let { (pickText, how) ->
         val here = info ?: if (b.sh == 0) local(page) else null
         AskSheet(b, page, here?.place.orEmpty(), pickText, if (b.sh == 0) texts.getOrNull(page).orEmpty() else "", how, { asking = null }) { c ->
@@ -526,7 +562,7 @@ private fun TimePill(act: () -> Unit) {
 
 @Composable
 private fun ShamelaPage(
-    b: Book, i: Int, marks: Boolean, paper: Paper, face: FontFamily, size: Int, tall: Float, side: Int, even: Boolean, mod: Modifier, mark: String,
+    b: Book, i: Int, marks: Boolean, paper: Paper, face: FontFamily, size: Int, tall: Float, side: Int, even: Boolean, mod: Modifier, mark: String, picking: Picking, board: Board,
     hold: (Held) -> Unit, pick: (ShPage, Int, Int) -> Boolean, tap: (Float, Int) -> Unit
 ) {
     val s = lib
@@ -534,21 +570,18 @@ private fun ShamelaPage(
     var error by remember(i) { mutableStateOf("") }
     var go by remember(i) { mutableIntStateOf(0) }
     LaunchedEffect(i, marks, go) {
-        error = ""
-        try { page = Shamela.page(b.sh, i + 1, marks) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) }
+        try { page = Shamela.page(b.sh, i + 1, marks); error = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) }
     }
     Column(mod.padding(horizontal = side.dp, vertical = 8.dp)) {
         val p = page
-        if (error.isNotEmpty()) Column(fill.padding(vertical = 60.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Txt(error, 16, paper.fg, center = true); Big("أعد المحاولة", I.Refresh, Modifier) { go++ }
-        }
-        else if (p == null) Lines(paper)
+        if (error.isNotEmpty() && p == null) Box(fill.padding(vertical = 60.dp), Alignment.Center) { Lost(error, paper.fg, paper.dim) { go++ } }
+        else if (p == null) Column(fill) { Lines(paper); SlowNote("تُجلب الصفحة", paper.dim, fill.padding(top = 20.dp)) }
         else if (p.paras.isEmpty()) Txt("صفحة بلا نص في هذه النسخة.", 15, paper.dim, mod = fill.padding(vertical = 80.dp), center = true)
         else {
             var foot = false
             p.paras.forEachIndexed { k, para ->
                 if (para.foot && !foot) { foot = true; Box(Modifier.padding(vertical = 12.dp).width(110.dp).height(1.dp).background(paper.dim.copy(.5f))) }
-                Paragraph(para, paper, face, size, tall, even, s.quotesAt(b, i, k), { at -> hold(Held(p, k, at, i)) }, { at -> pick(p, k, at) }, mark, tap)
+                Paragraph(para, paper, face, size, tall, even, s.quotesAt(b, i, k), p, i, k, picking, board, { at -> hold(Held(p, k, at, i)) }, { at -> pick(p, k, at) }, mark, tap)
             }
         }
     }
@@ -569,25 +602,51 @@ private fun Lines(paper: Paper) {
 }
 
 @Composable
-private fun Paragraph(p: Para, paper: Paper, face: FontFamily, size: Int, tall: Float, even: Boolean, kept: List<org.json.JSONObject>, hold: (Int) -> Unit, pick: (Int) -> Boolean, mark: String, tap: (Float, Int) -> Unit) {
+private fun Paragraph(p: Para, paper: Paper, face: FontFamily, size: Int, tall: Float, even: Boolean, kept: List<org.json.JSONObject>, from: ShPage, index: Int, para: Int, k: Picking, board: Board, hold: (Int) -> Unit, pick: (Int) -> Boolean, mark: String, tap: (Float, Int) -> Unit) {
     val touch = LocalHapticFeedback.current
     val text = remember(p, paper, kept, mark) {
         val lit = if (mark.isBlank()) null else printedMatch(p.text, normalize(mark)) ?: locate(mark, p.text)
         if (kept.isEmpty() && lit == null) styled(p, paper)
-        else buildAnnotatedString { append(styled(p, paper)); if (lit != null) addStyle(SpanStyle(background = P.gold.copy(if (paper.dark) .30f else .34f)), lit.first, lit.last + 1); kept.forEach { q -> rangeOf(q, p.text)?.let { r -> addStyle(SpanStyle(background = inks[q.optInt("c").coerceIn(0, 3)].copy(if (paper.dark) .28f else .42f)), r.first, r.last + 1) } } }
+        else buildAnnotatedString { append(styled(p, paper)); if (lit != null) addStyle(SpanStyle(background = P.gold.copy(if (paper.dark) .30f else .34f)), lit.first, lit.last + 1); layers(kept, p.text).forEach { (r, c) -> addStyle(SpanStyle(background = inks[c].copy(if (paper.dark) .28f else .42f)), r.first, r.last + 1) } }
     }
     var shape by remember { mutableStateOf<TextLayoutResult?>(null) }
     val pickNow by rememberUpdatedState(pick)
     val z = if (p.foot) size * .78f else if (p.head) size * 1.12f else size.toFloat()
     val holdNow by rememberUpdatedState(hold)
     val tapNow by rememberUpdatedState(tap)
+    val me = remember(from, index, para) { Shown(from, index, para) }
+    DisposableEffect(me) { val key = index to para; board.all[key] = me; onDispose { if (board.all[key] === me) board.all.remove(key) } }
+    val meNow by rememberUpdatedState(me)
+    SideEffect { if (me.layout == null) me.layout = shape }
+    val gripped by remember(index, para) { derivedStateOf { k.now?.let { it.a.page == index && it.a.para == para || it.z.page == index && it.z.para == para } == true } }
+    fun root(o: Offset) = o + (meNow.at?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero)
+    fun low(o: Offset) { k.low = meNow.at?.takeIf { it.isAttached }?.let { root(o).y > it.findRootCoordinates().size.height * .58f } == true }
     Text(
-        text, fill.padding(vertical = (size * .26f).dp)
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { touch.performHapticFeedback(HapticFeedbackType.LongPress); holdNow(shape?.getOffsetForPosition(it) ?: -1) }, onTap = { if (shape?.let { l -> pickNow(l.getOffsetForPosition(it)) } != true) tapNow(it.x, this.size.width) }) }
+        text, fill.zIndex(if (gripped) 1f else 0f).padding(vertical = (size * .26f).dp)
+            .pointerInput(Unit) { detectTapGestures(onTap = { low(it); if (k.now != null) { if (k.dismiss()) tapNow(it.x, this.size.width) } else if (shape?.let { l -> pickNow(l.getOffsetForPosition(it)) } != true) tapNow(it.x, this.size.width) }) }
+            .pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(onDragStart = { o ->
+                    shape?.let { l -> touch.performHapticFeedback(HapticFeedbackType.LongPress); low(o); k.begin(meNow.page, meNow.index, meNow.para, l.getOffsetForPosition(o)) }
+                }, onDragEnd = { k.drop() }, onDragCancel = { k.drop() }) { c, _ ->
+                    c.consume(); low(c.position)
+                    board.find(root(c.position))?.let { (s, at, _) -> k.reach(s.page, s.index, s.para, at) }
+                }
+            }
+            .onGloballyPositioned { me.at = it }
+            .drawWithContent {
+                drawContent()
+                val l = shape
+                val p = k.now
+                if (l != null && p != null && l.layoutInput.text.text == me.page.paras[me.para].text) {
+                    p.within(index, para)?.let { r -> drawPath(l.getPathForRange(r.first, r.last + 1), pickInk.copy(if (paper.dark) .40f else .26f)) }
+                    if (p.a.page == index && p.a.para == para) grip(rim(l, p.a.at, false), Offset.Zero, density)
+                    if (p.z.page == index && p.z.para == para) grip(rim(l, p.z.at, true), Offset.Zero, density)
+                }
+            }
             .semantics { customActions = listOf(CustomAccessibilityAction("خيارات الفقرة") { holdNow(-1); true }) },
         color = if (p.foot) paper.dim else if (p.head) paper.lead else paper.fg, fontFamily = face, fontSize = z.sp, lineHeight = (z * tall).sp,
         fontWeight = if (p.head) FontWeight.Bold else FontWeight.Normal,
-        onTextLayout = { shape = it }, style = TextStyle(textDirection = TextDirection.ContentOrRtl, textAlign = if (p.head) TextAlign.Center else if (even) TextAlign.Justify else TextAlign.Start, lineBreak = LineBreak.Paragraph)
+        onTextLayout = { shape = it; me.layout = it }, style = TextStyle(textDirection = TextDirection.ContentOrRtl, textAlign = if (p.head) TextAlign.Center else if (even) TextAlign.Justify else TextAlign.Start, lineBreak = LineBreak.Paragraph)
     )
 }
 
@@ -699,7 +758,7 @@ private fun SittingSheet(b: Book, close: () -> Unit) {
     Sheet("جلستك الآن", close) {
         val orbit = DailyOrbit(s.goal, s.minutes, s.sitting.seconds % 60)
         val g = myGlass()
-        Column(fill.clip(RoundedCornerShape(26.dp)).clockHorizon(s.sky, .72f).padding(14.dp),
+        Column(fill.clip(RoundedCornerShape(26.dp)).clockHorizon(s.sky, .72f, words = Rect(0f,.5f,1f,1f), moon = Offset(.13f,.17f), lowSun = false).padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(178.dp).orbitDial(s.sky, { orbit.fraction }, { orbit.fraction })) {
                 inset(0f, size.height * .115f) { hourglass(g, orbit.fraction, 0f, false, glow = 1f) }

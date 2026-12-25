@@ -337,7 +337,7 @@ enum HTML {
             return PassageHit(book: b, page: p, title: plain(head.between("text-primaryy\">", "</span>")),
                               author: plain(head.between("text-gray\">", "</span>")).trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
                               place: ar(plain(head.between("srch-page-ref\">", "</span>")).trimmingCharacters(in: CharacterSet(charactersIn: "()"))),
-                              snippet: plain(snippet), terms: terms)
+                              snippet: String(plain(snippet).replacingOccurrences(of: "***", with: " … ").drop { " :،.؛-*)]".contains($0) }), terms: terms)
         }
         return FoundPassages(hits: hits, more: html.contains("bu_srch_more"))
     }

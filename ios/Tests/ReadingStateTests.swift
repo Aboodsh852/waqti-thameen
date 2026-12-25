@@ -6,6 +6,7 @@ final class ReadingStateTests: XCTestCase {
         let suite = "WaqtiTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let s = Store(defaults: defaults, offline: true)
+        s.passed = { 1440 } // the tests also run just after midnight
         defer {
             s.flush()
             defaults.removePersistentDomain(forName: suite)
@@ -75,6 +76,54 @@ final class ReadingStateTests: XCTestCase {
             store.claim(0)
             XCTAssertEqual(store.grains, 15)
             XCTAssertEqual(store.data.int("quests"), 1)
+        }
+    }
+
+    /// A longer highlight takes in the ones under it, but never one with a thought written about it.
+    @MainActor func testHighlightsMeltIntoALongerOne() async throws {
+        try withStore { s, _ in
+            let book = Book(id: "txt-ink", title: "حبر")
+            let leaf = Leaf.local("في أول السطر كلام طويل يُظلَّل بعضه ثم كله\nوسطر بعده", page: 0)
+            @MainActor func ink(_ from: Int, _ to: Int, _ color: Int) -> String {
+                let c = PassageSelection(leaf: leaf, paragraph: 0, range: NSRange(location: from, length: to - from))
+                return s.quote(book, spot: c.spot, place: "", text: c.text, color: color, start: from, end: to, fragments: c.fragments)
+            }
+            let one = ink(3, 12, 0), two = ink(13, 22, 3)
+            XCTAssertEqual(s.quotes.first?.color, 3)
+            s.thought(two, text: "أعود إليها")
+            _ = ink(0, 30, 1)
+            XCTAssertEqual(Set(s.quotes.map(\.id)).contains(one), false)
+            XCTAssertEqual(Set(s.quotes.map(\.id)).contains(two), true)
+            XCTAssertEqual(s.quotes(under: PassageSelection(leaf: leaf, paragraph: 0, range: NSRange(location: 14, length: 3)), in: book).count, 2)
+            let long = String(repeating: "كلمة ", count: 300).trimmed
+            s.quote(book, spot: Spot(page: 3), place: "", text: long, color: 0, start: 0, end: long.utf16.count)
+            XCTAssertEqual(s.quotes.first?.text, long)
+        }
+    }
+
+    /// The time is not lengthened by setting the clock, by forgetting it, or by midnight.
+    @MainActor func testTimeIsCountedHonestly() async throws {
+        let start = Date(timeIntervalSinceReferenceDate: 1000), wall = start.addingTimeInterval(86_400)
+        var r = FocusRecord(target: 15, held: 60, started: start, begun: true); r.mark = 500; r.boot = "a"
+        XCTAssertEqual(r.resumed(now: wall, device: 800, run: "a"), 360) // the time of day was moved on by a day: it changes nothing
+        XCTAssertEqual(r.resumed(now: wall, device: 20, run: "b"), 900) // started again: no more than the chosen measure
+        r.target = 0
+        XCTAssertEqual(r.resumed(now: wall, device: 20, run: "b"), 3600)
+        XCTAssertGreaterThan(DeviceClock.now(), 0)
+        try withStore { s, defaults in
+            s.passed = { 10 }
+            s.log(30, show: false)
+            XCTAssertEqual(s.minutes, 10)
+            XCTAssertEqual(s.data.int("min-" + Day.shift(s.day, -1)), 20)
+            s.log(5, show: false) // nothing is left of the day, and yesterday still has room
+            XCTAssertEqual(s.minutes, 10)
+            let clock = FocusClock(defaults: defaults, notify: false)
+            defaults.set(try JSONEncoder().encode(FocusRecord(target: 15, held: 2400, begun: true)), forKey: "focus-guest")
+            clock.restore(owner: "guest")
+            XCTAssertTrue(clock.forgotten)
+            s.passed = { 1440 }
+            clock.finish(in: s, show: false, most: clock.allowed)
+            XCTAssertEqual(s.minutes, 25)
         }
     }
 

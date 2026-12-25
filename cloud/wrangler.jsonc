@@ -4,6 +4,8 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-03-01",
   "workers_dev": true,
+  // the public pages of both stores: /privacy /terms /support /delete-account
+  "routes": [{ "pattern": "waqti.alerteqaa.org", "custom_domain": true }],
   "preview_urls": false,
   "observability": { "enabled": false },
   "ai": { "binding": "AI" },
@@ -12,5 +14,10 @@
     "binding": "DB",
     "database_name": "waqti-thameen-data",
     "database_id": "8dbbc160-9b45-4729-8e88-42484be8d11c"
+  }, {
+    // «اسأل الكتب»: read for the administration's counts and the answers that readers reported
+    "binding": "ASKS",
+    "database_name": "waqti-thameen-ask",
+    "database_id": "9040b260-1e56-4199-a887-c31ba615bff1"
   }]
 }

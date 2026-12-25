@@ -14,6 +14,9 @@ struct ReaderView: View {
     @State private var slider: Double?
     @State private var brightness: CGFloat?
     @State private var writtenLight: CGFloat?
+    /// Decided when the book opens: the first page may be counted as read while the reader still looks at the explanation.
+    @State private var newcomer = false
+    @State private var share: ShareItem?
 
     init(request: ReadingRequest) {
         _reader = StateObject(wrappedValue: ReaderModel(request))
@@ -23,6 +26,10 @@ struct ReaderView: View {
     private var paper: ReadingPaper { store.paper }
     private var colors: PaperStyle { paper.style }
     private var compact: Bool { verticalClass == .compact || typeSize.isAccessibilitySize }
+    /// Someone who has never read here is shown once how a page turns and where the tools are.
+    private var firstLook: Bool {
+        newcomer && reader.ready && paper.mode == 0 && !book.pdf && !store.data.flag("met")
+    }
     private var quiet: Bool { !reader.chrome && !reader.automatic && reader.trail == nil }
 
     var body: some View {
@@ -59,13 +66,6 @@ struct ReaderView: View {
                 if reader.chrome || !reader.ready { header.transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer(minLength: 0)
                 if reader.ready {
-                    if let selection = reader.pdfSelection {
-                        Button { reader.panel = .selected(selection) } label: {
-                            Label("اقتبس التحديد", systemImage: "highlighter")
-                                .font(.waqti(14, bold: true)).foregroundColor(.white)
-                                .padding(12).background(Ink.sea, in: Capsule())
-                        }.padding(.bottom, 8)
-                    }
                     if reader.automatic { automaticControls }
                     else if reader.chrome { toolbar.transition(.move(edge: .bottom).combined(with: .opacity)) }
                     else if let trail = reader.trail { searchControls(trail) }
@@ -73,8 +73,26 @@ struct ReaderView: View {
                 }
             }
         }
-        .accessibilityAction(.escape) { exit() }
+        .overlay {
+            if firstLook {
+                FirstLook {
+                    store.set("met", true)
+                    reader.chrome = false
+                }
+            }
+        }
+        .overlay(alignment: reader.pickLow ? .top : .bottom) {
+            if let selection = reader.picked, reader.panel == nil {
+                PickBar(reader: reader, selection: selection) { share = $0 }
+                    .padding(.vertical, 10).transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.14), value: reader.picked?.id)
+        .background(Color.clear.sheet(item: $share) { ActivitySheet(item: $0) })
+        .accessibilityAction(.escape) { if reader.picked != nil { reader.dropPick() } else { exit() } }
         .statusBarHidden(!reader.chrome && reader.ready)
+        .task(id: !reader.chrome && reader.ready) { SkyStatusBar.shared.concealed = !reader.chrome && reader.ready }
+        .onDisappear { SkyStatusBar.shared.concealed = false }
         .persistentSystemOverlays(reader.chrome ? .automatic : .hidden)
         .preferredColorScheme(colors.dark ? .dark : .light)
         .sheet(item: $reader.panel, onDismiss: { reader.touch() }) { panel in
@@ -84,6 +102,8 @@ struct ReaderView: View {
             Task { await reader.prepare(store) }
         })
         .onAppear {
+            if !store.data.flag("met") { newcomer = newcomer || (store.isPreview ? store.data.flag("showFirstLook") : store.totals.pages == 0) }
+            if newcomer { reader.chrome = false }
             reader.enter(store)
             reader.active = phase == .active
             updateScreen()
@@ -145,6 +165,8 @@ struct ReaderView: View {
                     ActionButton("انتقل إلى صفحة أخرى", "list.number", tint: .secondary) { reader.panel = .navigate }
                 }
             }.padding(22).readingWidth(520)
+        } else if !reader.ready && reader.count > 0 && !book.pdf && !reader.preparing {
+            PageOnItsWay(color: Color(rgb: colors.ink))
         } else if !reader.ready {
             VStack(spacing: 22) {
                 Cover(book: book, width: 138)
@@ -201,7 +223,7 @@ struct ReaderView: View {
             Spacer(minLength: 0)
             Button { reader.panel = .time } label: {
                 HStack(spacing: 5) {
-                    Hourglass(kind: store.glass, material: store.readingSand, fraction: store.dailyFraction, running: !reader.sleeping)
+                    Hourglass(kind: store.glass, material: store.readingSand, fraction: store.dailyFraction, running: reader.ready && !reader.sleeping)
                         .frame(width: 20, height: 33).accessibilityHidden(true)
                     Text(clockText(reader.elapsed)).font(.waqti(13, bold: true)).lineLimit(1).minimumScaleFactor(0.6)
                         .environment(\.layoutDirection, .leftToRight)
@@ -254,7 +276,7 @@ struct ReaderView: View {
         .padding(.horizontal, 12).padding(.top, compact ? 5 : 12).padding(.bottom, compact ? 2 : 6)
         .readingWidth(760)
         .background(Ink.canvas.ignoresSafeArea(edges: .bottom))
-        .clipShape(TopCorners(radius: 23)).shadow(color: .black.opacity(0.15), radius: 15, y: -4)
+        .clipShape(TopCorners(radius: 23, below: 80)).shadow(color: .black.opacity(0.15), radius: 15, y: -4)
         .onTapGesture { reader.touch() }
     }
 
@@ -452,5 +474,84 @@ private struct FocusRuler: View {
                     }
             }.coordinateSpace(name: "focus-ruler")
         }
+    }
+}
+
+/// Faint lines in the place of the text until it comes.
+private struct PageOnItsWay: View {
+    let color: Color
+    var body: some View {
+        VStack(alignment: .leading, spacing: 27) {
+            ForEach(0..<11, id: \.self) { i in
+                Capsule().fill(color.opacity(0.09)).frame(height: 10).padding(.trailing, i % 4 == 3 ? 150 : CGFloat(i * 7 % 5) * 5)
+            }
+            Spacer(minLength: 0)
+            SlowNote(what: "تُجلب الصفحة", color: color.opacity(0.66)).frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 28).padding(.top, 70).padding(.bottom, 40)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The first book ever opened: how a page turns and where the tools are. Shown once; any touch hides it.
+private struct FirstLook: View {
+    let done: () -> Void
+    @State private var shown = false
+    @State private var sway = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        GeometryReader { size in
+            VStack(spacing: 18) {
+                HStack(spacing: 0) {
+                    edge("chevron.left", "الصفحة التالية", -1).frame(width: size.size.width * 0.25)
+                    fold
+                    VStack(spacing: 42) {
+                        tip("textformat.size", "المس الوسط", "تظهر الأدوات: الخط والفهرس والبحث والسؤال")
+                        tip("hand.point.up.left", "اضغط مطوّلًا ثم اسحب", "لتحدّد ما شئت، فتظلّله أو تنسخه أو تسأل عنه")
+                    }.padding(.horizontal, 12).frame(maxWidth: .infinity)
+                    fold
+                    edge("chevron.right", "الصفحة السابقة", 1).frame(width: size.size.width * 0.25)
+                }
+                .environment(\.layoutDirection, .leftToRight).frame(maxHeight: .infinity)
+                Text("المس الحافة أو اسحب الورقة بإصبعك").font(.waqti(14)).foregroundColor(.white.opacity(0.82))
+                ActionButton("ابدأ القراءة", "book", tint: .gilded, action: done)
+                    .accessibilityIdentifier("reader.first").padding(.horizontal, 30).padding(.bottom, 14).rtl()
+            }
+        }
+        .background(Ink.deep.opacity(0.97).ignoresSafeArea())
+        .contentShape(Rectangle()).onTapGesture(perform: done)
+        .opacity(shown ? 1 : 0)
+        .task {
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeOut(duration: 0.42)) { shown = true }
+            if !reduce { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { sway = true } }
+        }
+    }
+
+    private var fold: some View {
+        Line().stroke(Ink.honey.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [5, 7])).frame(width: 1.2).padding(.vertical, 60)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { p in p.move(to: CGPoint(x: rect.midX, y: rect.minY)); p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+        }
+    }
+
+    private func edge(_ icon: String, _ title: String, _ side: CGFloat) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundColor(Ink.honey)
+                .frame(width: 50, height: 50).overlay(Circle().stroke(Ink.gold, lineWidth: 1.3)).offset(x: sway ? side * 5 : 0)
+            Text(title).font(.waqti(14, bold: true)).foregroundColor(.white).multilineTextAlignment(.center)
+        }
+    }
+
+    private func tip(_ icon: String, _ title: String, _ line: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 26)).foregroundColor(Ink.honey)
+            Text(title).font(.titleInk(19)).foregroundColor(.white)
+            Text(line).font(.waqti(14)).foregroundColor(.white.opacity(0.82))
+        }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
 }

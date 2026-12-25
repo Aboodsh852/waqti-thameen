@@ -1,82 +1,75 @@
 import SwiftUI
 
-struct KeepPages: View {
+/// Keeping the coming pages goes on after the reader leaves the page of the book.
+@MainActor final class Keeping: ObservableObject {
+    struct Work { var done = 0; let total: Int }
+    static let shared = Keeping()
+    @Published private(set) var now: [Int: Work] = [:]
+    private var jobs = [Int: Task<Void, Never>]()
+
+    func start(_ book: Int, pages: [Int], failed: @escaping (String) -> Void) {
+        guard now[book] == nil, !pages.isEmpty else { return }
+        now[book] = Work(total: pages.count)
+        jobs[book] = Task {
+            for n in pages {
+                if Task.isCancelled { return }
+                do {
+                    if !(await Shamela.shared.has(book, page: n)) {
+                        _ = try await Shamela.shared.page(book, n)
+                        try await Task.sleep(for: .milliseconds(230))
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                    if (error as? Fault)?.code != "missing" { failed(problem(error)); break }
+                }
+                now[book]?.done += 1
+            }
+            now[book] = nil
+            jobs[book] = nil
+        }
+    }
+
+    func stop(_ book: Int) {
+        jobs[book]?.cancel()
+        jobs[book] = nil
+        now[book] = nil
+    }
+}
+
+/// One line on the page of the book: how much of it is kept, and one touch keeps what comes next.
+struct KeepLine: View {
+    @EnvironmentObject private var store: Store
+    @ObservedObject private var keeping = Keeping.shared
     let book: Book
     let current: Int
     let pages: Int
-    @State private var kept = Set<Int>()
-    @State private var job: Task<Void, Never>?
-    @State private var progress = 0
-    @State private var target = 0
-    @State private var deleting = false
-    @State private var error = ""
-    private var upcoming: [Int] {
-        guard current >= 0, current < pages else { return [] }
-        return ((current + 1)...min(pages, current + 100)).filter { !kept.contains($0) }
-    }
+    @State private var kept = 0
+    private var work: Keeping.Work? { keeping.now[book.shamela] }
+    private var whole: Bool { kept >= pages }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Heading("القراءة بلا اتصال")
-            Text("تُحفظ الصفحات عند فتحها. لديك الآن \(ar(kept.count)) صفحة من هذا الكتاب على الجهاز.")
-                .font(.waqti(14)).foregroundColor(Ink.muted)
-            if job != nil {
-                Meter(fraction: Double(progress) / Double(max(1, target)))
-                ActionButton("أوقف التنزيل · \(ar(progress)) من \(ar(target))", "pause", tint: .secondary) {
-                    job?.cancel()
-                }
-            } else {
-                HStack {
-                    ActionButton(upcoming.isEmpty ? "الصفحات القادمة محفوظة" : "احفظ \(ar(upcoming.count)) صفحة قادمة",
-                                 upcoming.isEmpty ? "checkmark" : "arrow.down.circle", tint: .secondary) {
-                        start()
-                    }.disabled(upcoming.isEmpty)
-                    if !kept.isEmpty {
-                        RoundButton("trash", "حذف الصفحات المحفوظة", tint: Ink.error, fill: Ink.error.opacity(0.07)) {
-                            deleting = true
-                        }
+        Button {
+            if work != nil { keeping.stop(book.shamela) }
+            else { keeping.start(book.shamela, pages: Array((current + 1)...max(current + 1, min(pages, current + 100)))) { store.show($0) } }
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: whole ? "checkmark.seal.fill" : "arrow.down.circle").font(.system(size: 21)).foregroundColor(whole ? Ink.gold : Ink.teal)
+                VStack(alignment: .leading, spacing: work == nil ? 1 : 7) {
+                    Text("القراءة بلا إنترنت").font(.waqti(14, bold: true)).foregroundColor(Ink.text)
+                    if let work { Meter(fraction: Double(work.done) / Double(max(1, work.total))) }
+                    else {
+                        Text(whole ? "الكتاب كله محفوظ على جهازك" : kept > 0 ? "محفوظ على جهازك " + pagesNamed(kept) : "احفظ ما ستقرؤه للسفر وضعف الاتصال")
+                            .font(.waqti(13)).foregroundColor(Ink.muted)
                     }
-                }
-            }
-            InlineProblem(error)
+                }.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let work { Text("\(ar(work.done)) من \(ar(work.total))").font(.waqti(13, bold: true)).foregroundColor(Ink.teal) }
+                else if !whole { Text("احفظ").font(.waqti(14, bold: true)).foregroundColor(Ink.teal) }
+            }.tile(padding: 14)
         }
-        .task(id: current) { kept = Set(await Shamela.shared.available(book.shamela)) }
-        .onDisappear { job?.cancel() }
-        .confirmationDialog("حذف الصفحات المنزّلة لهذا الكتاب؟", isPresented: $deleting, titleVisibility: .visible) {
-            Button("احذف الصفحات", role: .destructive) {
-                Task {
-                    do { try await Shamela.shared.forget(book.shamela); kept = [] }
-                    catch { self.error = problem(error) }
-                }
-            }
-            Button("إلغاء", role: .cancel) {}
-        } message: { Text("تبقى الفواصل والخواطر وموضع القراءة في مكتبتك.") }
-    }
-
-    private func start() {
-        let work = upcoming
-        target = work.count
-        progress = 0
-        error = ""
-        job = Task {
-            defer { job = nil }
-            for n in work {
-                do {
-                    try Task.checkCancellation()
-                    if !(await Shamela.shared.has(book.shamela, page: n)) {
-                        _ = try await Shamela.shared.page(book.shamela, n)
-                        try await Task.sleep(for: .milliseconds(230))
-                    }
-                    kept.insert(n)
-                    progress += 1
-                } catch {
-                    if (error as? Fault)?.code == "missing" { continue }
-                    self.error = problem(error)
-                    break
-                }
-            }
-            kept = Set(await Shamela.shared.available(book.shamela))
-        }
+        .buttonStyle(Pressed()).disabled(whole && work == nil)
+        .accessibilityHint(work == nil ? "يحفظ مئة صفحة قادمة" : "يوقف الحفظ")
+        .task(id: work == nil) { kept = await Shamela.shared.available(book.shamela).count }
     }
 }
 
@@ -98,7 +91,7 @@ struct DownloadsView: View {
                 ForEach(storage) { item in
                     HStack {
                         if let book = store.catalog.book(item.id) {
-                            BookRow(book: book, note: "\(ar(item.count)) صفحة · \(space(item.bytes))")
+                            BookRow(book: book, note: "\(pagesNamed(item.count)) · \(space(item.bytes))")
                         } else { Text("كتاب \(ar(item.id))") }
                         RoundButton("trash", "حذف الصفحات", tint: Ink.error, fill: Ink.error.opacity(0.07)) { selected = item.id }
                     }
@@ -172,7 +165,7 @@ struct ShelfView: View {
                 }
                 ForEach(books) { b in BookRow(book: b); Divider() }
             }
-            ActionButton("مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
+            ActionButton(store.quotes.isEmpty ? "مقتطفاتي" : "مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
             RowAction(icon: "arrow.down.circle", title: "الصفحات المحفوظة") { store.push(.downloads) }
         }
         .sheet(isPresented: $add) {

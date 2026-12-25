@@ -71,7 +71,7 @@ private val week = listOf("الاثنين", "الثلاثاء", "الأربعا�
 fun dayName(d: LocalDate) = week[d.dayOfWeek.value - 1]
 fun dateSaid(d: LocalDate) = "${dayName(d)} ${ar(d.dayOfMonth)} ${monthName(d.toString()).substringBeforeLast(' ')}"
 private fun membersWord(n: Int) = when { n == 0 -> "لم ينضم أحد بعد"; n == 1 -> "قارئ واحد"; n == 2 -> "قارئان"; n in 3..10 -> "${ar(n)} قرّاء"; else -> "${ar(n)} قارئًا" }
-fun pointsWord(n: Int) = when { n == 1 -> "نقطة"; n == 2 -> "نقطتان"; n in 3..10 -> "${ar(n)} نقاط"; else -> "${ar(n)} نقطة" }
+fun pointsWord(n: Int) = when { n == 1 -> "نقطة"; n == 2 -> "نقطتان"; else -> ar(n) + " " + unit(n, "نقاط", "نقطة") }
 
 // ================================================================ حبّات النقاط
 /** نقاط جديدة: حبّات ذهب تنطلق من الوسط وتهبط، والرقم بينها. */
@@ -155,6 +155,7 @@ fun Council() {
                 Head("لا مجلس منعقدًا الآن", 21)
                 Txt("حين تختار الإدارة كتابًا جديدًا يظهر هنا، ويُقسَّم أورادًا نقرؤها معًا.", 15, P.muted)
                 if (s.admin) Big("اختر كتاب المجلس", I.Add) { n.open("admin", arg = 1) }
+                HowWeRead()
                 if (s.logged) Quiz() else Connect()
             }
             else -> Inside(c, today, { go++ }) { leave = true }
@@ -170,6 +171,21 @@ fun Council() {
         Txt("تُحذف نقاطك وفوائدك من هذا المجلس، ولا يمكن استعادتها.", 15)
         Big("غادر المجلس", enabled = !s.busy) { s.runTask { request("majlis/leave", obj("id" to c.id), s.token); leave = false; s.loadCircle() } }
         Big("ابقَ", kind = 1) { leave = false }
+    }
+}
+
+private val together = listOf("كتاب واحد" to "تختاره الإدارة، ويُقسَّم أورادًا قصيرة بأيامها.", "وِردك كل يوم" to "تقرؤه متى شئت من يومك، وتسجّل إتمامه.",
+    "سؤال وفائدة" to "تجيب عن سؤال الورد، وتكتب ما بقي معك، وتقرأ فوائد غيرك.", "شهادة إتمام" to "لمن ختم الكتاب مع المجلس.")
+
+/** قبل أن ينعقد مجلس: ما الذي ينتظر القارئ فيه. */
+@Composable
+private fun HowWeRead() = Column(fill.background(P.card, RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 18.dp), Arrangement.spacedBy(16.dp)) {
+    Head("كيف نقرأ معًا؟", 18)
+    together.forEachIndexed { i, (title, line) ->
+        Row(fill, Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(30.dp).border(1.2.dp, P.gold, CircleShape), Alignment.Center) { Head(ar(i + 1), 14, P.amber, tall = 1.15f) }
+            Column(Modifier.weight(1f)) { Txt(title, 16, P.ink, true, tall = 1.5f); Txt(line, 14, P.muted, tall = 1.6f) }
+        }
     }
 }
 
@@ -216,7 +232,7 @@ private fun Inside(c: Circle, today: LocalDate, again: () -> Unit, leave: () -> 
     val left = c.done.entries.filter { !it.value.answered || !it.value.wrote }.map { it.key }.maxOrNull()
     if (left != null) Line(I.Quiz, if (!c.done[left]!!.answered) "أجب عن سؤال ${wardName(left)}" else "اكتب فائدتك من ${wardName(left)}", "+${ar(if (!c.done[left]!!.answered) 10 else 5)}") { n.open("ward", arg = left) }
     Path(c, today) { n.open("ward", arg = it) }
-    Facts(ar(c.points) to "نقاطك", (if (c.points > 0) ar(c.rank) else "—") to "ترتيبك", "${ar(c.mine)}/${ar(c.days.size)}" to "أورادك")
+    Facts(ar(c.points) to "نقاطك", (if (c.points > 0) ar(c.rank) else "—") to "ترتيبك", "${ar(c.mine)} من ${ar(c.days.size)}" to "أورادك")
     if (c.board.isNotEmpty()) Column(fill) {
         Section("أهل المجلس")
         c.board.forEachIndexed { i, r ->
@@ -315,6 +331,7 @@ fun WardPage(part: Int) {
         val mine = x.optInt("mine") == 1
         Sheet(if (mine) "احذف ما كتبته؟" else "أبلغ عنها وأخفها؟", { flag = null }) {
             Big(if (mine) "احذف" else "أبلغ وأخفِ", enabled = !s.busy) { s.runTask { request(if (mine) "majlis/remove" else "majlis/report", obj("benefit" to x.getString("id")), s.token); flag = null; go++; if (mine) s.loadCircle() } }
+            if (!mine) Big("احظر ${x.getString("name")}", kind = 1, enabled = !s.busy) { s.runTask { request("block", obj("benefit" to x.getString("id")), s.token); flag = null; go++; s.notice = "لن ترى ما يكتبه بعد الآن، ولن يرى ما تكتب" } }
             Big("تراجع", kind = 1) { flag = null }
         }
     }
@@ -400,12 +417,12 @@ fun WardPill(page: Int, mod: Modifier) {
     val n = nav
     val w = s.ward ?: return
     val left = w.to - page - 1
-    val ready = left <= 0
+    val ready = left <= 0 && Turned.rest == 0
     Row(mod.press(!s.busy) {
         if (ready) s.runTask { s.finishWard(w.circle, w.part); s.ward = null; n.back(); n.open("ward", arg = w.part) }
         else s.notice = "ينتهي ${wardName(w.part)} عند صفحة ${ar(w.to)}"
     }.shadow(6.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(if (ready) goldLeaf else SolidColor(P.teal), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         Icon(if (ready) I.Check else I.Flag, null, Modifier.size(16.dp), if (ready) Color(0xff3A2903) else P.honey)
-        Txt(if (ready) "أتممت الورد" else "بقي ${pagesWord(left)}", 13, if (ready) Color(0xff3A2903) else Color.White, true, tall = 1.35f)
+        Txt(if (ready) "أتممت الورد" else if (left <= 0) "بقي أقل من صفحة" else "بقي ${pagesWord(left)}", 13, if (ready) Color(0xff3A2903) else Color.White, true, tall = 1.35f)
     }
 }

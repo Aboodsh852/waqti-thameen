@@ -17,6 +17,8 @@ struct BookView: View {
     @State private var similar = [Book]()
     @State private var sameAuthor = [Book]()
     private var count: Int { card?.pages ?? store.total(book) }
+    /// The printed length stands in until the card of the book comes.
+    private var shownCount: Int { count > 0 ? count : book.shamela > 0 ? book.length : 0 }
     private var missing: Bool { book.local && !store.hasSample(book) && !LibraryFiles.exists(owner: store.owner, book: book) }
 
     var body: some View {
@@ -82,10 +84,10 @@ struct BookView: View {
                 ActionButton("اسأله", "questionmark.bubble", tint: .secondary) { store.push(.askBook(book)) }
             }
         }
-        if count > 0 {
+        if shownCount > 0 {
             let pace = store.pace(book) > 0 ? store.pace(book) : 75
             let read = store.data.int("bs-" + book.id) / 60
-            Facts([(ar(count), "صفحة"), (durationText(max(1, count * pace / 60)), "زمن تقديري"),
+            Facts([(ar(shownCount), unit(shownCount, "صفحات", "صفحة")), (durationText(max(1, shownCount * pace / 60)), "زمن تقديري"),
                    read > 0 ? (durationText(read), "قرأت فيه") : (ar(max(1, book.volumes)), "الأجزاء")])
         }
         if store.progress(book) > 0 {
@@ -124,6 +126,7 @@ struct BookView: View {
     }
 
     @ViewBuilder private var shamela: some View {
+        if let card { KeepLine(book: book, current: store.position(book), pages: card.pages) }
         Choices(["الفهرس", "عن الكتاب", "آراء القرّاء"], tab) { tab = $0 }
         if tab == 2 {
             PostsFeed(book: book)
@@ -139,16 +142,20 @@ struct BookView: View {
                     Link(destination: url) { Label("الأصل في المكتبة الشاملة", systemImage: "link") }
                 }
             }
-            KeepPages(book: book, current: store.position(book), pages: card.pages)
         } else if !error.isEmpty { Retry(text: error) { retry += 1 } }
         else { Loading("نفتح بطاقة الكتاب…") }
     }
 
     private func load() async {
         guard book.shamela > 0 else { return }
-        error = ""
-        do { card = try await Shamela.shared.card(book.shamela, refresh: retry > 0) }
-        catch { self.error = problem(error) }
+        do { card = try await Shamela.shared.card(book.shamela, refresh: retry > 0); error = "" }
+        catch { self.error = problem(error); return }
+        // the first pages come while the reader looks at the cover
+        let at = store.position(book) + 1
+        for n in at...max(at, min(count, at + 2)) {
+            if Task.isCancelled { return }
+            do { _ = try await Shamela.shared.page(book.shamela, n) } catch { return }
+        }
     }
 
     private func recommendations() async {

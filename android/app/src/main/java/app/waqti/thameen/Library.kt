@@ -26,6 +26,8 @@ import javax.crypto.spec.GCMParameterSpec
 const val API="https://waqti-thameen-api.abdallahshaqoor8.workers.dev/v1/"
 const val CHANNEL="https://t.me/Waqti_th"
 fun ar(n:Any)=n.toString().map { if(it in '0'..'9') '٠'+(it-'0') else it }.joinToString("")
+/** أطول ما يُحفظ من نص المقتطف. */
+const val QUOTE=2000
 fun arr(a:JSONArray?)=List(a?.length()?:0){ a!!.getJSONObject(it) }
 fun obj(vararg pairs:Pair<String,Any>)=JSONObject().apply { pairs.forEach { put(it.first,it.second) } }
 data class Book(val id:String,val title:String,val author:String,val url:String="",val topic:String="",
@@ -61,7 +63,7 @@ fun message(e:Throwable)=when((e as? ServiceError)?.code){
     "space"->"لا توجد مساحة كافية لحفظ هذا الملف"
     "size"->"تجاوزت السعة المسموحة"
     "file"->"لم أتمكن من فتح الملف. اختر PDF غير محمي أو نص UTF-8"
-    "yours"->"انتهت أسئلتك الأربعة اليوم. تتجدد غدًا"
+    "yours"->"انتهت أسئلتك اليوم. تتجدد غدًا"
     "join"->"انضم إلى المجلس أولًا"
     "early"->"لم يحن يوم هذا الورد بعد"
     "order"->"أتمّ الأوراد بترتيبها"
@@ -72,6 +74,9 @@ fun message(e:Throwable)=when((e as? ServiceError)?.code){
     "books"->"خدمة بحث المكتبة الشاملة لا تجيب الآن. حاول بعد قليل"
     "question"->"اكتب سؤالًا أوضح"
     "page"->"لا يوجد نص في هذه الصفحة"
+    "words"->"في النص لفظ لا يليق بالمجلس. عدّله ثم أرسله"
+    "links"->"لا تُنشر الروابط هنا. احذف الرابط ثم أرسل"
+    "muted"->"أوقفت الإدارة كتابتك في المجلس. راسلنا إن رأيت في ذلك خطأ"
     "off"->"هذه الأداة تحتاج خادم الذكاء، وهو غير متاح الآن"
     else->"تعذّر الاتصال. تحقّق من الإنترنت وحاول مجددًا"
 }
@@ -329,14 +334,42 @@ class Library(val app:Application):AndroidViewModel(app) {
 
     // ---- المقتطفات
     val quotes by derivedStateOf{arr(data.optJSONArray("quotes"))}
-    fun quotesAt(b:Book,page:Int,para:Int)=quotes.filter{it.optString("b")==b.id&&it.optInt("p")==page&&it.optInt("q")==para}
+    /** المقتطفات مردودة إلى فقراتها: ما امتد عبر فقرات له جزء في كل واحدة. */
+    val inked by derivedStateOf{quotes.flatMap(::shards)}
+    fun quotesAt(b:Book,page:Int,para:Int)=inked.filter{it.optString("b")==b.id&&it.optInt("p")==page&&it.optInt("q")==para}
     fun addQuote(b:Book,page:Int,para:Int,place:String,text:String,colour:Int,from:Int=-1,to:Int=-1)=edit{
         add(b)
         val old=quotesAt(b,page,para).find{it.optInt("s",-1)==from&&it.optInt("e",-1)==to}
         val item=obj("i" to (old?.optString("i")?:UUID.randomUUID().toString().take(8)),"b" to b.id,"t" to b.title.take(90),"a" to b.author.take(60),
-            "p" to page,"q" to para,"n" to place,"x" to text.take(420),"c" to colour,"s" to from,"e" to to,"d" to day.toString(),"k" to (old?.optString("k")?:""))
-        put("quotes",JSONArray((listOf(item)+quotes.filter{it!==old}).take(160)))
+            "p" to page,"q" to para,"n" to place,"x" to text.take(QUOTE),"c" to colour,"s" to from,"e" to to,"d" to day.toString(),"k" to (old?.optString("k")?:""))
+        put("quotes",JSONArray((listOf(item)+quotes.filter{it!==old}).take(500)))
         if(old==null)put("qt-$day",optInt("qt-$day")+1)
+    }
+    /** يظلّل ما حُدد كله. وما وقع بتمامه تحت التظليل الجديد بلا خاطرة مكتوبة يذوب فيه. */
+    fun highlight(b:Book,p:Pick,colour:Int):Boolean{
+        val parts=p.parts
+        val f=parts.firstOrNull()?:return false
+        val z=parts.last()
+        val whole=parts.size==1&&f.text.length==p.pages.getValue(f.page).paras[f.para].text.trim().length
+        val from=if(whole)-1 else f.from
+        val to=if(whole)-1 else f.to
+        val old=quotes.find{q->q.optString("b")==b.id&&shards(q).let{h->h.size==parts.size&&h.first().run{optInt("p")==f.page&&optInt("q")==f.para&&optInt("s",-1)==from&&(optInt("e",-1)==to||parts.size>1)}&&
+            (parts.size==1||h.last().run{optInt("p")==z.page&&optInt("q")==z.para&&optInt("e",-1)==z.to})}}
+        val under=quotes.filter{q->q!==old&&q.optString("b")==b.id&&q.optString("k").isBlank()&&shards(q).all(p::holds)}
+        val text=p.text.take(QUOTE)
+        if(old==null&&(quotes.size-under.size>=500||quotes.sumOf{it.optString("x").length}+text.length>300_000)){notice="امتلأ دفتر المقتطفات. احذف بعضها ثم ظلّل";return false}
+        edit{
+            add(b)
+            val item=JSONObject(old?.toString()?:"{}").apply{
+                put("i",old?.optString("i")?:UUID.randomUUID().toString().take(8));put("b",b.id);put("t",b.title.take(90));put("a",b.author.take(60))
+                put("p",f.page);put("q",f.para);put("n",p.pages.getValue(f.page).place);put("x",text);put("c",colour);put("s",from);put("e",to);put("d",day.toString());put("k",old?.optString("k")?:"")
+                if(parts.size>1)put("anchors",anchors(parts)) else remove("anchors")
+            }
+            put("quotes",JSONArray(listOf(item)+quotes.filter{it!==old&&it !in under}))
+            if(old==null)put("qt-$day",optInt("qt-$day")+1)
+        }
+        notice=if(p.text.length>QUOTE)"حُفظ أول ${ar(QUOTE)} حرف في مقتطفاتك" else "حُفظ في مقتطفاتك"
+        return true
     }
     fun dropQuote(id:String)=edit{put("quotes",JSONArray(quotes.filter{it.optString("i")!=id}))}
     fun thought(id:String,text:String)=edit{
@@ -380,17 +413,19 @@ class Library(val app:Application):AndroidViewModel(app) {
 
     // ---- أسئلة الكتب: تبقى على الهاتف وحده
     private val askPrefs get()=app.getSharedPreferences("ask",0)
-    /** بصمة الهاتف مجزّأة لا تُردّ إلى أصلها: تثبت مع إعادة التثبيت، فتبقى الأسئلة أربعة في اليوم. */
+    /** بصمة الهاتف مجزّأة لا تُردّ إلى أصلها: تثبت مع إعادة التثبيت، فتبقى حصة اليوم واحدة. */
     val device by lazy{
         val id=android.provider.Settings.Secure.getString(app.contentResolver,android.provider.Settings.Secure.ANDROID_ID).orEmpty()
         if(id.length<8)askPrefs.getString("device",null)?:UUID.randomUUID().toString().also{askPrefs.edit().putString("device",it).apply()}
         else java.security.MessageDigest.getInstance("SHA-256").digest("waqti:$id".toByteArray()).joinToString(""){"%02x".format(java.util.Locale.ROOT,it)}.take(48)
     }
-    /** ما بقي من أسئلة اليوم الأربعة، كما يقوله الخادم. */
+    /** حصة اليوم من الأسئلة وما بقي منها، كما يقولهما الخادم. */
+    var asksCap by mutableIntStateOf(4)
     var asksLeft by mutableIntStateOf(4)
     private var counted = 0L
     private var countedDay = ""
-    private fun serviceDay() = LocalDate.now(java.time.ZoneOffset.UTC).toString()
+    /** يوم الخادم يبدأ عند منتصف الليل في عمّان. */
+    private fun serviceDay() = LocalDate.now(java.time.ZoneOffset.ofHours(3)).toString()
     suspend fun countAsks() {
         if (rehearsal != null) return
         val epoch = revision
@@ -403,7 +438,7 @@ class Library(val app:Application):AndroidViewModel(app) {
                 val c = connection(ASK)
                 try {
                     c.setRequestProperty("x-device",device)
-                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getInt("left")
+                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).let { j -> asksCap = j.optInt("cap", asksCap).coerceIn(1, 10); j.getInt("left") }
                 } finally { c.disconnect() }
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
@@ -567,28 +602,53 @@ class Library(val app:Application):AndroidViewModel(app) {
     fun applyPaper(values: Map<String, Int>) = edit { values.forEach { (key, value) -> put(key, value) } }
     private fun JSONObject.count(m:Int,b:Book?){
         put("min-$day",(optInt("min-$day")+m).coerceAtMost(1440))
+        tally(m,b)
+    }
+    private fun JSONObject.tally(m:Int,b:Book?){
         if(b!=null){
             if(b.cat>0)put("cat-${b.cat}",optInt("cat-${b.cat}")+m)
             if(b.death>0)century(b.death).let{put("cen-$it",optInt("cen-$it")+m)}
         }
     }
+    /** كم دقيقة مضت من هذا اليوم. تُبدَّل في الاختبارات وحدها. */
+    var passed:()->Int={java.time.LocalTime.now().let{it.hour*60+it.minute}}
+    /** لا يُحسب لليوم أكثر مما مضى منه: ما قرئ قبل منتصف الليل يُكتب لأمس، ولا يبلغ يوم فوق ساعاته. */
+    fun shares(m:Int,day:LocalDate=LocalDate.now()):Pair<Int,Int>{
+        val today=minOf(m,(passed()-int("min-$day")).coerceAtLeast(0))
+        return today to minOf(m-today,(1440-int("min-${day.minusDays(1)}")).coerceAtLeast(0))
+    }
     fun log(minutes:Int,book:Book?=null,show:Boolean=true) {
         day=LocalDate.now()
-        val m=minutes.coerceIn(1,600)
+        val (now,eve)=shares(minutes.coerceIn(1,600))
+        val m=now+eve
+        if(m==0){notice="لا يتسع يومك لدقائق أكثر مما مضى منه";return}
         val before=this.minutes
+        val old=day.minusDays(1)
         edit {
-            count(m,book);put("sits",optInt("sits")+1)
+            if(eve>0){val was=optInt("min-$old");put("min-$old",was+eve);if(was<goal&&was+eve>=goal)put("goals",optInt("goals")+1);tally(eve,book)}
+            if(now>0)count(now,book)
+            put("sits",optInt("sits")+1)
             if(m>optInt("long-$day"))put("long-$day",m)
             if(m*60>optInt("longest"))put("longest",m*60)
             if(book!=null){touch(book);put("bs-"+book.id,optInt("bs-"+book.id)+m*60)}
-            if(before<goal&&before+m>=goal)put("goals",optInt("goals")+1)
+            if(before<goal&&before+now>=goal)put("goals",optInt("goals")+1)
         }
-        if(show)harvest=Harvest(book,m*60,0,0,m,before<goal&&before+m>=goal)
+        if(show)harvest=Harvest(book,m*60,0,0,m,before<goal&&before+now>=goal)
         flush()
     }
 
     // ---- الجلسة داخل القارئ
     private var carry=0
+    private var pulse=-1L
+    private var spare=0L
+    /** نبضة القارئ: يُحسب الزمن الذي مضى فعلًا، لا عدد النبضات. وما انقطع أكثر من ثانيتين كان فيه الهاتف نائمًا أو القارئ بعيدًا. */
+    fun beat(now:Long=android.os.SystemClock.elapsedRealtime()){
+        val gone=if(pulse<0)1000L else now-pulse
+        pulse=now
+        spare+=if(gone in 900L..2000L)gone else 1000L
+        while(spare>=1000L){spare-=1000L;tick()}
+    }
+    fun hush(){pulse=-1L}
     private var earned=0
     private var goalHit=false
     fun sit(b:Book){

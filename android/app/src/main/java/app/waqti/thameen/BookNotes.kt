@@ -115,7 +115,7 @@ fun BookNotes(b: Book) {
         }
         item { Box(pad) { Section("مقتطفاتي") } }
         if (quotes.isEmpty()) item {
-            Txt(if (b.pdf) "احفظ فاصلًا أعلى الصفحة لتصل إليها من دفترك." else "اضغط مطوّلًا على فقرة في الكتاب لتضيفها وتكتب خاطرتك حولها.", 15, P.muted, mod = pad)
+            Txt(if (b.pdf) "احفظ فاصلًا أعلى الصفحة لتصل إليها من دفترك." else "اضغط مطوّلًا على النص ثم اسحب لتحدّد ما شئت، وظلّله لتكتب خاطرتك حوله.", 15, P.muted, mod = pad)
         }
         if (quotes.size >= 2) item {
             Column(pad, Arrangement.spacedBy(9.dp)) {

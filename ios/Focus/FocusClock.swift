@@ -12,12 +12,16 @@ struct FocusRecord: Codable, Equatable {
     var restUntil: Date?
     var receipt = UUID().uuidString
     var begun = false
+    /// where the device's own clock stood when this was written, and in which run of the device
+    var mark: Double?
+    var boot: String?
 
     mutating func sanitize() {
         target = target.bounded(0...180)
         rounds = target == 0 ? 1 : rounds.bounded(1...4)
         completed = completed.bounded(0...(rounds - 1))
         held = held.isFinite ? held.bounded(0...21_600) : 0
+        if let m = mark, !m.isFinite || m < 0 { mark = nil }
         if started != nil { restUntil = nil; begun = true }
         if !bookID.fileKey { bookID = "" }
     }
@@ -28,6 +32,28 @@ struct FocusRecord: Codable, Equatable {
 
     func rest(at now: Date) -> TimeInterval {
         (restUntil?.timeIntervalSince(now) ?? 0).bounded(0...300)
+    }
+}
+
+/// The device's own clock goes on while it sleeps, and nobody can set it. It begins again only when the device is started again.
+enum DeviceClock {
+    static func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1e9 }
+    static let run: String? = {
+        var size = 0
+        guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 1 else { return nil }
+        var text = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.bootsessionuuid", &text, &size, nil, 0) == 0 else { return nil }
+        return String(cString: text)
+    }()
+}
+
+extension FocusRecord {
+    /// The reading time of a clock that went on while the app was closed. In the same run of the device its own clock tells it, whatever was done to the time of
+    /// day. After a restart only the time of day is left, which anyone may set: then no more than the chosen measure is counted, or an hour when it was open.
+    func resumed(now: Date, device: Double, run: String?) -> TimeInterval {
+        guard started != nil else { return held.bounded(0...21_600) }
+        if let mark, boot == run, device >= mark { return (held + device - mark).bounded(0...21_600) }
+        return min(elapsed(at: now), max(held, Double(target > 0 ? target : 60) * 60))
     }
 }
 
@@ -92,13 +118,15 @@ final class FocusClock: ObservableObject {
         runAnchor = nil
         restAnchor = nil
         if saved.started != nil {
-            saved.held = saved.elapsed(at: now)
+            saved.held = saved.resumed(now: now, device: DeviceClock.now(), run: DeviceClock.run)
             saved.started = now
             runAnchor = .now
         } else if saved.restUntil != nil {
             restDuration = saved.rest(at: now)
             restAnchor = .now
         }
+        saved.mark = nil
+        saved.boot = nil
         record = saved
         persist()
     }
@@ -187,10 +215,14 @@ final class FocusClock: ObservableObject {
         persist()
     }
 
-    func finish(in store: Store, show: Bool = true, takeBreak: Bool = false) {
+    /// ten minutes past the measure, or two hours of an open one: perhaps the clock was forgotten, and the reader is asked
+    var forgotten: Bool { Int(readingTime()) > (record.target > 0 ? record.target * 60 + 600 : 7200) }
+    var allowed: Int { record.target > 0 ? record.target : 60 }
+
+    func finish(in store: Store, show: Bool = true, takeBreak: Bool = false, most: Int = 600) {
         let state = face()
         guard state.begun else { return }
-        let minutes = (state.seconds + 30) / 60
+        let minutes = min((state.seconds + 30) / 60, most)
         if minutes > 0 {
             store.log(minutes, book: store.find(record.bookID), show: show && !takeBreak, receipt: record.receipt)
         }
@@ -215,6 +247,8 @@ final class FocusClock: ObservableObject {
         if isRunning {
             saved.held = readingTime()
             saved.started = now
+            saved.mark = DeviceClock.now()
+            saved.boot = DeviceClock.run
         }
         if let anchor = restAnchor {
             let left = max(0, restDuration - elapsed(anchor))

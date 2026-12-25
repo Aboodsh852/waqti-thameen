@@ -8,6 +8,7 @@ struct PassageSelection: Identifiable {
     let range: NSRange
     var continuation: [QuoteFragment] = []
     var startWithWord = false
+    var asks = false
 
     var spot: Spot { Spot(page: leaf.id - 1, paragraph: paragraph, offset: range.location) }
     var source: String { leaf.paragraphs[safe: paragraph]?.text ?? "" }
@@ -17,6 +18,32 @@ struct PassageSelection: Identifiable {
         return [first] + continuation
     }
     var text: String { fragments.map(\.text).joined(separator: "\n") }
+}
+
+/// A selection that goes on from an earlier leaf of the book.
+struct Carry {
+    let before: PassageSelection?
+    let content: TypesetPage
+    let start: Int
+
+    private func same(_ now: TypesetPage) -> Bool { Set(content.leaves.keys) == Set(now.leaves.keys) }
+    private static func add(_ a: PassageSelection?, _ b: PassageSelection?) -> PassageSelection? {
+        guard var a else { return b }
+        a.continuation += b?.fragments ?? []
+        return a
+    }
+    private var whole: PassageSelection? {
+        Self.add(before, content.selection(NSRange(location: start, length: max(0, content.bodyEnd - start))))
+    }
+
+    /// The whole selection when it now ends at `end` in the text of `now`.
+    func joined(_ now: TypesetPage, end: Int) -> PassageSelection? {
+        if same(now) { return Self.add(before, now.selection(NSRange(location: start, length: max(0, end - start)))) }
+        return Self.add(whole, now.selection(NSRange(location: 0, length: max(0, end))))
+    }
+
+    /// The same selection, about to leave the text of `now` as well.
+    func onward(_ now: TypesetPage) -> Carry { same(now) ? self : Carry(before: whole, content: now, start: 0) }
 }
 
 enum ReaderPanel: Identifiable {
@@ -63,7 +90,15 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var citation = ""
     @Published var chrome = true
     @Published var panel: ReaderPanel?
-    @Published var pdfSelection: PassageSelection?
+    /// What the finger has chosen, once it rests: the bar of colours is shown for it.
+    @Published private(set) var picked: PassageSelection?
+    private(set) var pickLow = false
+    private(set) var pickFar = false
+    var carry: Carry?
+    weak var holder: AnyObject?
+    var unpick: (() -> Void)?
+    var goOn: (() -> Void)?
+    private var resting: Task<Void, Never>?
     @Published var automatic = false
     @Published var active = false
     @Published var visible = false
@@ -71,7 +106,9 @@ final class ReaderModel: ObservableObject {
     @Published var rulerPosition: CGFloat = 0.45
     private(set) var texts: [String] = []
     private(set) var spot = Spot(page: 0)
-    private var lastTouch = Date()
+    private var lastTouch = ContinuousClock.now
+    private var pulse: ContinuousClock.Instant?
+    private var spare = 0.0
     private var dwell = 0
     private var wardSeen = false
     private var loadJob: Task<Void, Never>?
@@ -85,7 +122,7 @@ final class ReaderModel: ObservableObject {
     var leafTurn: ((Int) -> Void)?
 
     init(_ request: ReadingRequest) { self.request = request }
-    deinit { loadJob?.cancel(); delayedSave?.cancel() }
+    deinit { loadJob?.cancel(); delayedSave?.cancel(); resting?.cancel() }
 
     var book: Book { request.book }
     var leaf: Leaf? { window[page] }
@@ -105,7 +142,6 @@ final class ReaderModel: ObservableObject {
         owner = store.owner
         preparing = true
         needsFile = false
-        error = ""
         currentVowels = store.paper.vowels
         currentMode = store.paper.mode
         defer { if turn == setup { preparing = false } }
@@ -151,6 +187,7 @@ final class ReaderModel: ObservableObject {
             guard owner == store.owner, turn == setup else { return }
             guard pages > 0 else { throw Fault("file") }
             count = pages
+            error = ""
             card = loadedCard
             document = loadedDocument
             texts = loadedText
@@ -187,8 +224,32 @@ final class ReaderModel: ObservableObject {
     }
 
     func touch() {
-        lastTouch = Date()
+        lastTouch = .now
         if sleeping { sleeping = false }
+    }
+
+    /// The bar comes when the finger has rested for a moment, and hides while it moves.
+    func pick(_ selection: PassageSelection?, low: Bool = false, far: Bool = false) {
+        resting?.cancel()
+        if picked != nil { picked = nil }
+        guard let selection, !selection.text.isEmpty else { return }
+        resting = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(240)) } catch { return }
+            guard let self, self.visible else { return }
+            if self.chrome { self.chrome = false }
+            self.pickLow = low
+            self.pickFar = far
+            self.picked = selection
+        }
+    }
+
+    func dropPick() {
+        carry = nil
+        pick(nil)
+        let clear = unpick
+        unpick = nil
+        goOn = nil
+        clear?()
     }
 
     func center() {
@@ -221,16 +282,24 @@ final class ReaderModel: ObservableObject {
 
     func tick(_ store: Store) {
         guard visible, active, ready, panel == nil, !store.focusVisible, !store.clock.isRunning, owner == store.owner,
-              store.sitting?.readerID == readerID else { return }
-        let inactive = !automatic && Date().timeIntervalSince(lastTouch) > 180
+              store.sitting?.readerID == readerID else { pulse = nil; return }
+        let inactive = !automatic && lastTouch.duration(to: .now) > .seconds(180)
         if sleeping != inactive { sleeping = inactive }
-        guard !inactive else { return }
-        store.tick(book)
+        guard !inactive else { pulse = nil; return }
+        // the time that really passed is counted, not the number of beats; a longer gap means that the device slept
+        let now = ContinuousClock.now, gone = pulse.map { p -> Double in let c = p.duration(to: now).components; return Double(c.seconds) + Double(c.attoseconds) / 1e18 } ?? 1
+        pulse = now
+        spare += (0.9...2).contains(gone) ? gone : 1
+        let beats = Int(spare)
+        guard beats > 0 else { return }
+        spare -= Double(beats)
+        for _ in 0..<beats { store.tick(book) }
         elapsed = store.sitting?.seconds ?? 0
-        dwell += 1
+        let before = dwell
+        dwell += beats
         let words = leaf?.words ?? 0
         let required = Int(ceil((Double(words) * 0.11).bounded(3.5...22)))
-        if dwell == required { store.turned(book, page: page, words: words) }
+        if before < required && dwell >= required { store.turned(book, page: page, words: words) }
         if atWardEnd && !wardSeen && dwell >= required && trail == nil {
             wardSeen = true
             automatic = false
@@ -246,7 +315,7 @@ final class ReaderModel: ObservableObject {
         if changed {
             save(store)
             dwell = 0
-            pdfSelection = nil
+            if (book.pdf || store.paper.mode != 2) && carry == nil { pick(nil) }
             page = destination.page
             error = ""
             if trail == nil { citation = "" }
@@ -323,7 +392,6 @@ final class ReaderModel: ObservableObject {
     func clearCitation() { citation = "" }
 
     func retry(_ store: Store) {
-        error = ""
         if count == 0 { Task { await prepare(store) } }
         else { ensureWindow(store) }
     }
@@ -390,6 +458,16 @@ final class ReaderModel: ObservableObject {
                 } catch {
                     if i == selected && !Task.isCancelled { self.error = problem(error); return }
                 }
+            }
+            // The pages after this one are kept quietly, so that a weak line does not stop the reader.
+            guard self.book.shamela > 0, selected + 3 <= self.count else { return }
+            try? await Task.sleep(for: .milliseconds(1600))
+            for n in (selected + 3)...max(selected + 3, min(self.count, selected + 10)) {
+                guard !Task.isCancelled, self.page == selected else { return }
+                if await Shamela.shared.has(self.book.shamela, page: n) { continue }
+                do { _ = try await Shamela.shared.page(self.book.shamela, n, vowels: vowels) }
+                catch { if (error as? Fault)?.code != "missing" { return } }
+                try? await Task.sleep(for: .milliseconds(260))
             }
         }
     }

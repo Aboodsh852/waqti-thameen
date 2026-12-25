@@ -69,8 +69,8 @@ struct JourneyView: View {
                 share = .harvest(total, streak: totals.streak, kind: store.glass)
             }
         } content: {
-            Facts([(durationText(totals.minutes), "قرأت"), (ar(totals.streak), "يومًا متتابعًا"),
-                   (ar(totals.pages), "صفحة"), (ar(store.finished), "ختمة")]).tile(Ink.parchment)
+            Facts([(durationText(totals.minutes), "قرأت"), (ar(totals.streak), unit(totals.streak, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع")),
+                   (ar(totals.pages), unit(totals.pages, "صفحات", "صفحة")), (ar(store.finished), unit(store.finished, "ختمات", "ختمة"))]).tile(Ink.parchment)
             GlassCabinet()
             SkyCollection()
             ReadingWeek(inJourney: true)
@@ -185,7 +185,7 @@ private struct GlassCabinet: View {
                     } label: {
                         VStack(spacing: 6) {
                             Hourglass(kind: glass.id, material: store.readingSand, fraction: 0.45).frame(width: 76, height: 123)
-                                .opacity(unlocked ? 1 : 0.48)
+                                .accessibilityHidden(true).opacity(unlocked ? 1 : 0.48)
                             Text(glass.name).font(.waqti(14, bold: true)).foregroundColor(.white)
                             HStack(spacing: 5) {
                                 if !unlocked { Image(systemName: "lock.fill") }

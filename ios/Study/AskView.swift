@@ -2,7 +2,6 @@ import SwiftUI
 
 struct QuestionDraft {
     var text = ""
-    var deep = false
     var scope = 0
 }
 
@@ -14,6 +13,7 @@ struct AskView: View {
     var inner = false
     @State private var suggested: [Book] = []
     @State private var matches: [RecallHit] = []
+    @State private var dividing = false
     private struct Lookup: Equatable {
         let owner: String
         let prompt: StudyPrompt
@@ -29,7 +29,7 @@ struct AskView: View {
     private var halls: [DirectoryGroup] { store.catalog.directory.halls }
     private var categories: [Int] { halls[safe: draft.scope - 1]?.numbers ?? [] }
     private var question: StudyPrompt {
-        StudyPrompt(text: draft.text.trimmed, deep: draft.deep, categories: categories, only: only)
+        StudyPrompt(text: draft.text.trimmed, categories: categories, only: only)
     }
     private var recent: [StudyEntry] {
         Array(desk.entries.filter { entry in
@@ -39,15 +39,65 @@ struct AskView: View {
     }
 
     var body: some View {
-        PageScreen(only == nil ? "اسأل الكتب" : "اسأل هذا الكتاب",
-                   subtitle: "مع كل اقتباس طريق إلى موضعه", back: inner) {
-            RoundButton("clock.arrow.circlepath", "أسئلتك السابقة", tint: .white, fill: .white.opacity(0.15)) {
-                store.push(.history)
+        Group {
+            if inner || only != nil {
+                PageScreen(only == nil ? "اسأل الكتب" : "اسأل هذا الكتاب",
+                           subtitle: "مع كل اقتباس طريق إلى موضعه", back: inner) { history } content: {
+                    if let only { BookRow(book: only, note: "البحث محصور في هذا الكتاب") }
+                    QueryAllowance()
+                    QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
+                    below
+                }
+            } else {
+                HeroScreen { hero } content: {
+                    QuestionField(text: $draft.text, hint: "عمّ تريد أن تسأل؟", raised: true) { store.push(.ask(question)) }
+                    below
+                }
             }
-        } content: {
-            if let only { BookRow(book: only, note: "البحث محصور في هذا الكتاب") }
-            QueryAllowance()
-            QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
+        }
+        .task { await desk.count() }
+        .task(id: lookup) { await suggest() }
+        .sheet(isPresented: $dividing) { EstateSheet { store.push(.ask($0)) } }
+    }
+
+    private var history: some View {
+        RoundButton("clock.arrow.circlepath", "أسئلتك السابقة", tint: .white, fill: .white.opacity(0.15)) {
+            store.push(.history)
+        }
+    }
+
+    /// The same first sight as on Android: the reader's own glass, what this page is, and the grains left today.
+    private var hero: some View {
+        VStack(spacing: 7) {
+            GlassDial(kind: store.glass, material: store.readingSand, progress: 0.42, sand: 0.42, flowing: true, compact: true,
+                      daily: store.dailyFraction)
+                .frame(width: 124, height: 124).accessibilityHidden(true)
+            Text("اسأل الكتب").font(.titleInk(30)).foregroundColor(.white).accessibilityAddTraits(.isHeader)
+            Text("الجواب من الكتب وحدها، ومع كل قولٍ موضعه").font(.waqti(14)).foregroundColor(.white.opacity(0.86))
+                .multilineTextAlignment(.center)
+            HStack(spacing: 7) {
+                ForEach(0..<min(10, max(1, desk.cap)), id: \.self) { i in
+                    Circle().fill(i < desk.left ? Ink.gold : .clear)
+                        .overlay(Circle().stroke(i < desk.left ? .clear : Color.white.opacity(0.5), lineWidth: 1.2)).frame(width: 9, height: 9)
+                }
+                Text(leftToday).font(.waqti(13)).foregroundColor(.white.opacity(0.86))
+            }.padding(.top, 2).accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .topTrailing) { history }
+        .padding(.horizontal, 19)
+    }
+
+    private var leftToday: String {
+        switch desk.left {
+        case 0: return "تتجدد أسئلتك غدًا"
+        case 1: return "بقي لك سؤال اليوم"
+        case 2: return "بقي لك سؤالان اليوم"
+        default: return "بقي لك \(ar(desk.left)) \(unit(desk.left, "أسئلة", "سؤالًا", "سؤال")) اليوم"
+        }
+    }
+
+    @ViewBuilder private var below: some View {
             if draft.text.trimmed.count > 1, !matches.contains(where: { $0.exact }), desk.cached(question) != nil {
                 Label("ستفتح إجابتك المحفوظة دون خصم سؤال.", systemImage: "checkmark.circle.fill")
                     .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
@@ -68,9 +118,6 @@ struct AskView: View {
                 ForEach(recent) { entry in AskedRow(entry: entry) }
             }
             if draft.text.trimmed.isEmpty { prompts }
-        }
-        .task { await desk.count() }
-        .task(id: lookup) { await suggest() }
     }
 
     private var filters: some View {
@@ -87,13 +134,12 @@ struct AskView: View {
                             Image(systemName: "chevron.down").font(.caption)
                         }.foregroundColor(Ink.teal).padding(12).background(Ink.mist, in: Capsule())
                     }
+                    Button { dividing = true } label: {
+                        Label("قسمة تركة", systemImage: "person.3").font(.waqti(15, bold: true))
+                            .foregroundColor(Ink.teal).padding(12).background(Ink.mist, in: Capsule())
+                    }.accessibilityIdentifier("ask.estate")
                     Spacer()
                 }
-                Chip(draft.deep ? "محقّق" : "سريع", selected: draft.deep, icon: draft.deep ? "checkmark.seal" : "bolt") { draft.deep.toggle() }
-            }
-            if draft.deep {
-                Text("يوسّع البحث في الأقوال والأدلّة وقد يستغرق وقتًا أطول.")
-                    .font(.waqti(14)).foregroundColor(Ink.muted)
             }
         }
     }
@@ -155,7 +201,7 @@ private struct RecallResults: View {
                 Text("على جهازك  ·  بلا خصم").font(.waqti(12, bold: true)).foregroundColor(.white)
             }
             .padding(.horizontal, 15).padding(.vertical, 12)
-            .background(NightSky(horizon: 0.84, glowX: 0.36, style: store.sky).clipped())
+            .background(NightSky(horizon: 0.84, glowX: 0.36, style: store.sky, words: NightSky.allWords, moon: nil).clipped())
             ForEach(items) { hit in
                 if items.first?.id != hit.id { Divider().padding(.horizontal, 14) }
                 Button { open(hit) } label: {
@@ -215,6 +261,8 @@ struct QueryAllowance: View {
 struct QuestionField: View {
     @Binding var text: String
     let hint: String
+    /// On the sky of the first sight it stands above the sheet, with a shadow of its own.
+    var raised = false
     let send: () -> Void
     @FocusState private var editing: Bool
 
@@ -239,8 +287,9 @@ struct QuestionField: View {
                     send()
                 }.disabled(text.trimmed.count < 2).accessibilityIdentifier("question.send")
             }
-        }.tile(Ink.card, radius: 24, padding: 13)
+        }.tile(raised ? Ink.canvas : Ink.card, radius: 24, padding: 13)
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(editing ? Ink.teal : Ink.faint))
+            .compositingGroup().shadow(color: .black.opacity(raised ? 0.16 : 0), radius: 14, y: 6)
     }
 }
 

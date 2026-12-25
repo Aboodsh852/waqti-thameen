@@ -128,6 +128,9 @@ struct ReadingQuote: Identifiable, Hashable {
     let nextReview: String
     let fragments: [QuoteFragment]
 
+    /// The longest text kept with a highlight. Both systems keep the same.
+    static let limit = 2000
+
     init(_ j: JSON) {
         id = j.str("i")
         book = j.str("b")
@@ -137,7 +140,7 @@ struct ReadingQuote: Identifiable, Hashable {
         paragraph = max(0, j.int("q"))
         place = j.str("n")
         text = j.str("x")
-        color = j.int("c").bounded(0...2)
+        color = j.int("c").bounded(0...3)
         start = j.int("s", -1)
         end = j.int("e", -1)
         day = j.str("d")
@@ -246,6 +249,7 @@ enum Route: Hashable {
     case ward(String, Int)
     case admin
     case about
+    case blocked
     case account
     case reminders
     case downloads

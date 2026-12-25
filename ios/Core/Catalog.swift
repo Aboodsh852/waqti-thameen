@@ -25,6 +25,9 @@ struct Book: Hashable, Codable, Identifiable, Sendable {
     var shortTitle: String {
         title.components(separatedBy: " - ").first?.components(separatedBy: " = ").first ?? title
     }
+    var extent: String {
+        volumes > 1 ? counted(volumes, one: "جزء واحد", two: "جزءان", few: "أجزاء", many: "جزءًا") : length > 0 ? pagesNamed(length) : ""
+    }
     var byline: String {
         [author, death > 0 ? "ت \(ar(death)) هـ" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -119,6 +122,33 @@ struct Catalog: Sendable {
     func book(_ n: Int) -> Book? { book("sh-\(n)") }
     func count(in categories: [Int]) -> Int { categories.reduce(0) { $0 + (counts[$1] ?? 0) } }
 
+    /// When nothing matches what was typed: the nearest titles and names, one slip in a word, two in a long one.
+    func near(_ query: String, limit: Int = 8) -> [Book] {
+        func bare(_ w: String) -> String { w.hasPrefix("ال") && w.count > 3 ? String(w.dropFirst(2)) : w }
+        let words = query.folded.split(whereSeparator: \.isWhitespace).map(String.init).filter { $0.count > 1 }
+        guard !words.isEmpty else { return [] }
+        let wanted = words.map { (whole: $0, bare: Array(bare($0))) }
+        var found = [(sum: Int, length: Int, index: Int)]()
+        for i in books.indices {
+            if i.isMultiple(of: 128), Task.isCancelled { return [] }
+            let key = titles[i] + " " + authors[i]
+            var parts: [[Character]]?
+            var sum = 0
+            var fits = true
+            for w in wanted where !key.contains(w.whole) {
+                let most = w.bare.count < 4 ? 0 : w.bare.count < 7 ? 1 : 2
+                let all = parts ?? key.split(separator: " ").map { Array(bare(String($0))) }
+                parts = all
+                let best = all.map { apart(w.bare, $0, most: most) }.min() ?? 99
+                if best > most { fits = false; break }
+                sum += best
+            }
+            if fits { found.append((sum, key.count, i)) }
+        }
+        found.sort { ($0.sum, $0.length, $0.index) < ($1.sum, $1.length, $1.index) }
+        return found.prefix(limit).map { books[$0.index] }
+    }
+
     func find(_ query: String, field: SearchField = .both, categories: [Int] = [],
               century: Int? = nil, shortOnly: Bool = false, limit: Int = 60) -> [Book] {
         let words = query.folded.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -144,4 +174,27 @@ struct Catalog: Sendable {
         if !words.isEmpty { matches.sort { ($0.score, $0.index) < ($1.score, $1.index) } }
         return matches.prefix(max(limit, 0)).map { books[$0.index] }
     }
+}
+
+/// How many letters keep two words apart: one more, one less, one for another, or two neighbours exchanged. Stops past `most`.
+func apart(_ a: [Character], _ b: [Character], most: Int) -> Int {
+    if abs(a.count - b.count) > most { return most + 1 }
+    if a.isEmpty || b.isEmpty { return max(a.count, b.count) }
+    var before = [Int](repeating: 0, count: b.count + 1)
+    var last = Array(0...b.count)
+    for i in 1...a.count {
+        var row = [Int](repeating: 0, count: b.count + 1)
+        row[0] = i
+        var low = i
+        for j in 1...b.count {
+            var v = min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] { v = min(v, before[j - 2] + 1) }
+            row[j] = v
+            low = min(low, v)
+        }
+        if low > most { return most + 1 }
+        before = last
+        last = row
+    }
+    return last[b.count]
 }

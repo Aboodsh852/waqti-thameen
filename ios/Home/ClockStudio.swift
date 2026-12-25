@@ -49,6 +49,8 @@ struct ClockStudio: View {
                     }
                 }
             }
+            // The cases and the sands share the same numbers, so a lazy grid would keep the old tiles: make it anew.
+            .id(isSand)
             controls
         }
     }
@@ -80,7 +82,7 @@ struct ClockStudio: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(10)
-        .background(NightSky(horizon: 0.81, glowX: 0.73, style: store.sky))
+        .background(NightSky(horizon: 0.81, glowX: 0.73, style: store.sky, words: CGRect(x: 0.08, y: 0, width: 0.52, height: 1), moon: CGPoint(x: 0.10, y: 0.24)))
         .clipShape(RoundedRectangle(cornerRadius: 22))
     }
 

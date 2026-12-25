@@ -1,0 +1,6 @@
+// When there is no model at all (the share of the day is spent, or the service is away): where did the scholars speak of this? The chapters of all the books and the
+// fatwas whose names are nearest in meaning, each with its first lines and its printed place. It costs one twentieth of a neuron.
+export async function whereSpoken(q, { embed, chapters, B, clean, placed, most = 12 }) {
+  await B.open(); const L = await chapters(await embed([q.slice(0, 300)]), 8), seen = new Set(), pick = []; for (const [h, at] of L) { const b = B.book(at).b; if (h > 330 || seen.has(b) || pick.length >= most) continue; seen.add(b); pick.push([h, at]); } if (!pick.length) return null;
+  const R = await B.read(pick.map(x => x[1])), by = new Map(R.map(x => [x.at, x])); return { kind: 'where', level: 'books', free: true, lead: '', note: 'هذه مواضع تكلم فيها العلماء في مسألتك أو قريب منها، بحسب عناوين الأبواب. لم يراجعها أحد على سؤالك، فاقرأ الموضع كاملا.', points: pick.map(([h, at]) => { const x = by.get(at); if (!x) return null; const n = B.names[x.b] || []; return { text: x.head.split(' » ').at(-1).replace(/^[\s\[({]+|[\s\])}.:]+$/g, '').slice(0, 90), kind: 'place', near: h, cites: [{ b: x.b, p: x.p, title: clean(n[0] || ''), author: n[1] || '', at: placed(x), of: 'book', quote: x.text.replace(/\s+/g, ' ').slice(0, 260), here: false }] }; }).filter(Boolean) };
+}

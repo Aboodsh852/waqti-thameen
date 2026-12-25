@@ -1,5 +1,7 @@
 import {management,localDay,selected,summary} from './club.mjs'
 import {majlis,upload} from './majlis.mjs'
+import {safety,mayWrite,decent,apart,ENOUGH} from './safety.mjs'
+import {page} from './pages.mjs'
 const enc = new TextEncoder()
 const bytes = x => enc.encode(x)
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('')
@@ -15,7 +17,7 @@ async function passwordHash(secret, password, salt) {
   return protect(secret,'password:'+hex(bits))
 }
 const reply = (data,status=200) => Response.json(data,{status,headers:{
-  'X-Waqti-Version':'2.5.0',
+  'X-Waqti-Version':'2.8.0',
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"
 }})
 function check(ok,status=400,error='invalid') { if (!ok) throw reply({error},status) }
@@ -49,6 +51,7 @@ async function dispatch(request, env, ctx) {
   const url = new URL(request.url), path=request.method+' '+url.pathname
   const sql=(query,...args)=>DB.prepare(query).bind(...args)
   const now=Date.now()
+  if(/^(GET|HEAD)$/.test(request.method)&&!url.pathname.startsWith('/v1/')) return page(url.pathname)
   if(path==='GET /v1/selection') return reply(await selected(sql,localDay(now)))
   check(PEPPER,503,'offline')
   const post=request.method==='POST'
@@ -58,7 +61,7 @@ async function dispatch(request, env, ctx) {
   if(post && !raw) {
     check(request.headers.get('content-type')?.startsWith('application/json'),415)
     const size=Number(request.headers.get('content-length')??-1)
-    check(size>0 && size<=(path==='POST /v1/shelf'?262144:path==='POST /v1/admin/majlis/compose'?2800000:4096),413,'size')
+    check(size>0 && size<=(path==='POST /v1/shelf'?1000000:path==='POST /v1/admin/majlis/compose'?2800000:4096),413,'size')
     try { body=await request.json() } catch { check(false) }
     check(body && typeof body==='object' && !Array.isArray(body))
   }
@@ -79,6 +82,7 @@ async function dispatch(request, env, ctx) {
     const reader=register?null:await sql('SELECT * FROM readers WHERE identifier=?',identifier).first()
     const salt=reader?.salt||random(), verifier=await passwordHash(PEPPER,body.password,salt)
     const id=reader?.id||crypto.randomUUID(), handle=register?clean(body.name,32,2):reader?.handle
+    if(register) check(decent(handle),422,'words')
     if (register) {
       await limit('new:'+ip,6)
       const saved=await sql('INSERT OR IGNORE INTO readers VALUES(?,?,?,?,?,?)',id,handle,identifier,salt,verifier,now).run()
@@ -99,6 +103,7 @@ async function dispatch(request, env, ctx) {
   if(/^\/v1\/majlis(\/|$)/.test(url.pathname)) return majlis(tools)
   if(url.pathname==='/v1/role'||url.pathname.startsWith('/v1/admin'))
     return management(tools)
+  const answer=await safety(tools); if(answer) return answer
   if(path==='POST /v1/logout') { await sql('DELETE FROM sessions WHERE digest=?',hash).run(); return reply({ok:true}) }
   if(path==='POST /v1/delete') {
     check(!await sql('SELECT 1 FROM administrators WHERE reader=?',user).first(),403,'owner')
@@ -128,13 +133,14 @@ async function dispatch(request, env, ctx) {
   }
   if(path==='GET /v1/posts') {
     const book=url.searchParams.get('book')||''
-    const posts=await sql('SELECT p.id, p.reader=? AS mine, r.handle AS name, book,title,stars,body,created FROM posts p JOIN readers r ON p.reader=r.id WHERE (?="" OR book=?) AND NOT EXISTS(SELECT 1 FROM reports WHERE post=p.id AND reader=?) ORDER BY created DESC LIMIT 50'.replace('=""',"=''"),user,book,book,user).all()
+    const posts=await sql('SELECT p.id, p.reader=? AS mine, r.handle AS name, book,title,stars,body,created FROM posts p JOIN readers r ON p.reader=r.id WHERE (?="" OR book=?) AND NOT EXISTS(SELECT 1 FROM reports WHERE post=p.id AND reader=?) AND (p.reader=? OR (SELECT COUNT(*) FROM reports WHERE post=p.id)<'.replace('=""',"=''")+ENOUGH+') AND '+apart('p.reader')+' ORDER BY created DESC LIMIT 50',user,book,book,user,user,user,user).all()
     return reply({items:posts.results})
   }
   if(path==='POST /v1/posts') {
     await limit('posts:'+user,12)
     const {book,title,stars,body:text}=body
     check(Number.isInteger(stars)&&stars>=0&&stars<=5)
+    await mayWrite(tools,clean(text,600,3))
     await sql('INSERT INTO posts VALUES(?,?,?,?,?,?,?)',crypto.randomUUID(),user,clean(book,120),clean(title,160),stars,clean(text,600,3),now).run()
     return reply({ok:true})
   }

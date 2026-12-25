@@ -137,7 +137,25 @@ struct BoundBook: UIViewControllerRepresentable {
                   let layout, let lastSettings else { return nil }
             let child = BoundLeafController(key: id, page: page, layout: layout, style: lastSettings, model: model)
             child.edge = { [weak self] by in self?.turn(by) }
+            child.selecting = { [weak self] on in
+                for gesture in self?.pager?.gestureRecognizers ?? [] where gesture is UIPanGestureRecognizer { gesture.isEnabled = !on }
+            }
+            child.follows = { [weak self] in self?.neighbor(id, by: 1) != nil }
+            child.carry = { [weak self, weak child] in if let child { self?.carry(from: child) } }
             return child
+        }
+
+        /// The selection goes on to the next leaf, which opens under it.
+        private func carry(from child: BoundLeafController) {
+            guard !transitioning, let pager, let target = neighbor(child.key, by: 1), let next = controller(target),
+                  child.interaction?.leave() == true else { return }
+            transitioning = true
+            pager.setViewControllers([next], direction: .forward, animated: !UIAccessibility.isReduceMotionEnabled) { [weak self] _ in
+                Task { @MainActor in
+                    self?.finish(completed: true)
+                    next.interaction?.resume()
+                }
+            }
         }
 
         private func neighbor(_ id: PageID, by: Int) -> PageID? {
@@ -210,7 +228,10 @@ private final class BoundLeafController: UIViewController {
     let model: ReaderModel
     let text = UITextView(usingTextLayoutManager: false)
     var edge: ((Int) -> Void)?
-    private var interaction: TextInteraction?
+    var selecting: ((Bool) -> Void)?
+    var follows: (() -> Bool)?
+    var carry: (() -> Void)?
+    private(set) var interaction: TextInteraction?
     private let header = UILabel()
     private let footer = UILabel()
     private let frame = UIView()
@@ -260,6 +281,9 @@ private final class BoundLeafController: UIViewController {
         agent.content = page.content
         agent.rangeStart = range.location
         agent.onEdge = { [weak self] by in self?.edge?(by) }
+        agent.onSelecting = { [weak self] on in self?.selecting?(on) }
+        agent.continues = { [weak self] in self?.follows?() ?? false }
+        agent.onContinue = { [weak self] in self?.carry?() }
         interaction = agent
         text.tintColor = UIColor(rgb: colors.lead)
         text.attributedText = page.content.text.attributedSubstring(from: range)

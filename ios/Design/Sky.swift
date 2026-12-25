@@ -146,10 +146,20 @@ struct OpeningBook: View {
 }
 
 struct NightSky: View {
+    /// the whole sky carries writing
+    static let allWords = CGRect(x: 0, y: 0, width: 1, height: 1)
+    static let usualMoon = CGPoint(x: -1, y: -1)
     var horizon: CGFloat = 0.72
     var glowX: CGFloat = 0.5
     var glowY: CGFloat = 0.38
     var style = 0
+    /// The part of the sky that carries writing, in fractions. A star beside an Arabic letter reads as one of its dots,
+    /// so no golden star falls there and the white ones fade.
+    var words = CGRect.zero
+    /// Where the moon stands, in fractions; nil leaves it out.
+    var moon: CGPoint? = NightSky.usualMoon
+    /// The sun of the dawn rises from the horizon; when false it stands where the moon would, clear of the numbers below.
+    var lowSun = true
 
     private func drawLights(_ ctx: inout GraphicsContext, size: CGSize) {
         let g = Gradient(colors: [Color(rgb: 0x5DFEDA), Color(rgb: 0x71E6A6), Color(rgb: 0x37CDB3), Color(rgb: 0xA1A5FF)])
@@ -169,21 +179,33 @@ struct NightSky: View {
         ctx.opacity = 1
     }
 
-    private func drawMoon(_ ctx: inout GraphicsContext, size: CGSize, tones: SkyTones) {
+    /// The moon of this sky: its middle and its radius.
+    private func moonPlace(_ size: CGSize) -> (at: CGPoint, radius: CGFloat)? {
+        guard let moon else { return nil }
         let small = min(size.width, size.height)
         let morning = style == 1
-        let x = size.width * (glowX < 0.43 ? 0.475 : 0.135)
-        let y = size.height * (horizon - (morning ? 0.043 : 0.101))
-        let p = CGPoint(x: x, y: y)
-        let r = small * (morning ? 0.059 : 0.033)
+        let placed = moon.x >= 0 && !(morning && lowSun)
+        let x: CGFloat = placed ? size.width * moon.x : size.width * (glowX < 0.43 ? 0.475 : 0.135)
+        let y: CGFloat = placed ? size.height * moon.y : size.height * (horizon - (morning ? 0.043 : 0.101))
+        return (CGPoint(x: x, y: y), small * (morning ? 0.059 : 0.033))
+    }
+
+    private func drawMoon(_ ctx: inout GraphicsContext, size: CGSize, tones: SkyTones) {
+        guard let orb = moonPlace(size) else { return }
+        let p = orb.at, r = orb.radius
+        let morning = style == 1
         func disc(_ center: CGPoint, _ radius: CGFloat) -> Path {
             Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
         }
         let aura = Gradient(colors: [tones.light.opacity(0.42), tones.mist.opacity(0.12), .clear])
         ctx.fill(disc(p, r * 6), with: .radialGradient(aura, center: p, startRadius: 0, endRadius: r * 6))
-        ctx.fill(disc(p, r), with: .color(tones.light))
-        if !morning {
-            ctx.fill(disc(CGPoint(x: x + r * 0.39, y: y - r * 0.32), r * 0.95), with: .color(tones.lit))
+        if morning {
+            ctx.fill(disc(p, r), with: .color(tones.light))
+        } else {
+            // a true crescent: the moon where the second disc does not cover it, with no patch over the sky
+            var cut = ctx
+            cut.clip(to: disc(CGPoint(x: p.x + r * 0.39, y: p.y - r * 0.32), r * 0.95), options: .inverse)
+            cut.fill(disc(p, r), with: .color(tones.light))
         }
         for j in 0..<(morning ? 3 : 1) {
             let ring = 1.32 + CGFloat(j) * 0.28
@@ -209,10 +231,16 @@ struct NightSky: View {
                 seed = seed &* 6364136223846793005 &+ 1442695040888963407
                 return CGFloat(seed >> 40) / 16_777_216
             }
+            let orb = moonPlace(size)
             for i in 0..<128 {
-                let point = CGPoint(x: random() * size.width, y: random() * size.height * 0.79)
+                let place = CGPoint(x: random(), y: random() * 0.79)
+                let point = CGPoint(x: place.x * size.width, y: place.y * size.height)
                 let r = 0.35 + CGFloat(i % 3) * 0.22
-                if i.isMultiple(of: 19) {
+                if let orb, hypot(point.x - orb.at.x, point.y - orb.at.y) < orb.radius * 1.7 { continue } // no star inside the crescent
+                if words.contains(place) {
+                    let dot = CGRect(x: point.x - 0.45, y: point.y - 0.45, width: 0.9, height: 0.9)
+                    ctx.fill(Path(ellipseIn: dot), with: .color(.white.opacity(0.07 + Double(i % 3) * 0.035)))
+                } else if i.isMultiple(of: 19) {
                     ctx.fill(skyStar(point, 2.7), with: .color(Ink.honey.opacity(0.87)))
                 } else {
                     let dot = CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)

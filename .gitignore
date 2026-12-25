@@ -29,3 +29,4 @@ grant.sql
 .render/
 __pycache__/
 .ci-device/
+.ci-ios/

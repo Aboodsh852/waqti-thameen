@@ -1,7 +1,7 @@
 import Foundation
 
 enum StudyMode: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
-    case ask, page, explain, compare, words, people, hadith, summary, quiz
+    case ask, page, explain, compare, words, people, hadith, summary, quiz, heirs
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -14,6 +14,7 @@ enum StudyMode: String, CaseIterable, Codable, Hashable, Identifiable, Sendable 
         case .hadith: return "خرّج الأحاديث"
         case .summary: return "لخّص الصفحة"
         case .quiz: return "اختبر فهمي"
+        case .heirs: return "قسمة تركة"
         }
     }
     var icon: String {
@@ -27,6 +28,7 @@ enum StudyMode: String, CaseIterable, Codable, Hashable, Identifiable, Sendable 
         case .hadith: return "scroll"
         case .summary: return "text.alignright"
         case .quiz: return "checklist"
+        case .heirs: return "person.3"
         }
     }
 }
@@ -42,6 +44,10 @@ struct StudyPrompt: Hashable, Codable, Sendable {
     var page: Int = -1
     var pick = ""
     var pageText = ""
+    /// the heirs as the reader set them, and the estate; missing in questions kept before there was a table for them
+    var heirs: [String: Int]?
+    var sum: Double?
+    var unit: String?
     var title: String { text.trimmed.or(mode.label) }
     var local: Bool { book?.local == true }
 
@@ -74,6 +80,8 @@ struct StudyPrompt: Hashable, Codable, Sendable {
     var body: JSON {
         var result: JSON = ["q": text.trimmed.clipped(600), "mode": mode.rawValue]
         if deep { result["deep"] = true }
+        if let heirs { result["heirs"] = heirs }
+        if let sum, sum > 0 { result["sum"] = ["n": sum, "unit": unit ?? ""] as JSON }
         if !categories.isEmpty { result["scope"] = ["cats": Array(categories.prefix(12))] }
         if let only, only.shamela > 0 { result["scope"] = ["books": [only.shamela]] }
         if !before.trimmed.isEmpty { result["before"] = before.clipped(700) }
@@ -122,6 +130,12 @@ struct Citation: Hashable, Sendable {
     let quote: String
     let number: Int
     let here: Bool
+    /// the chapter of the book in which the passage stands
+    let chapter: String
+    let fatwa: Bool
+    /// the page of the source on the web, and the house it was taken through
+    let link: URL?
+    let via: String
 
     init(_ item: JSON, field: String = "quote") {
         bookNumber = item.int("b")
@@ -132,11 +146,21 @@ struct Citation: Hashable, Sendable {
         quote = item.str(field)
         number = item.int("n")
         here = item.flag("here")
+        chapter = item.str("chapter").trimmed
+        fatwa = item.str("of") == "fatwa"
+        link = item.str("url").hasPrefix("https://") ? URL(string: item.str("url")) : nil
+        via = item.str("via")
     }
 
+    var inLibrary: Bool { here || (bookNumber > 0 && page > 0) }
+    var opens: Bool { inLibrary || link != nil }
+
+    /// the house and the number of the fatwa, or the author of the book
+    var house: String { [author, place].filter { !$0.trimmed.isEmpty }.joined(separator: "، ") }
+
     var source: String {
-        let label = place.trimmed.or(page > 0 ? "ص " + ar(page) : "")
-        return [title.components(separatedBy: " - ").first ?? title, author, label]
+        // the number of a page inside the library is not its printed number, so it is never shown in its place
+        return [title.components(separatedBy: " - ").first ?? title, author, place.trimmed]
             .filter { !$0.trimmed.isEmpty }.joined(separator: "، ")
     }
 
@@ -158,6 +182,46 @@ struct Citation: Hashable, Sendable {
 struct StudyPoint: Sendable {
     let text: String
     let sources: [Citation]
+    /// rest (the part another text answers), proof, more, school, book or fatwa; empty in answers of the older kind
+    var kind = ""
+    var note = ""
+    var verdict = ""
+}
+
+/// A verse in the drawing of the mushaf. It is shown only in the Hafs face.
+struct StudyVerse: Sendable {
+    let name: String
+    let number: Int
+    let text: String
+    init(_ j: JSON) { name = j.str("name"); number = j.int("aya"); text = j.str("text") }
+}
+
+/// An heir: the share in the words of the jurists, and the parts of the whole.
+struct StudyHeir: Sendable {
+    let who: String
+    let count: Int
+    let share: String
+    let why: String
+    let parts: Int
+    let percent: Double
+    let money: String
+    let moneyEach: String
+    init(_ j: JSON) {
+        who = j.str("who"); count = j.int("n", 1); share = j.str("share"); why = j.str("why"); parts = j.int("parts")
+        percent = (j["percent"] as? NSNumber)?.doubleValue ?? 0; money = j.str("money"); moneyEach = j.str("moneyEach")
+    }
+}
+
+/// One way of dividing an estate, and those whom it leaves out, each with the reason.
+struct StudyDivision: Sendable {
+    let name: String
+    let total: Int
+    let heirs: [StudyHeir]
+    let barred: [String]
+    init(_ j: JSON) {
+        name = j.str("name"); total = j.int("total"); heirs = j.rows("table").map(StudyHeir.init)
+        barred = j.rows("barred").map { "\($0.str("who")): \($0.str("why"))" }
+    }
 }
 
 struct StudyQuiz: Sendable {
@@ -170,6 +234,36 @@ struct StudyQuiz: Sendable {
 struct StudyReply: Sendable {
     let lead: String
     let points: [StudyPoint]
+    /// sure: the asker's own matter; near: the nearest in the books; far: a neighbouring matter; books: passages without a fatwa
+    let level: String
+    /// the tool that answered: quran, hadith, saying, people, words, heirs, compare, explain, summary or page; empty for a question of law
+    let kind: String
+    /// it was not taken from the reader's questions
+    let free: Bool
+    let note: String
+    let by: String
+    let beyond: String
+    /// a question that holds several: which of them the text answers
+    let parts: [(ask: String, told: Bool)]
+    let name: String
+    let years: String
+    let word: String
+    let issue: String
+    let hadith: String
+    let grade: String
+    let saying: String
+    let own: Citation?
+    let verses: [StudyVerse]
+    let division: StudyDivision?
+    let other: StudyDivision?
+    let unit: String
+    let sum: String
+    let notes: [String]
+    let womb: [String]
+    /// the books shown differ in this matter: no one saying is called the answer
+    let split: Bool
+    let from: Citation?
+    let asked: String
     let quiz: [StudyQuiz]
     let follow: [String]
     let seen: [Citation]
@@ -179,19 +273,47 @@ struct StudyReply: Sendable {
     let spent: Bool
     let pages: Int
     let books: Int
+    /// everything that was searched: the books and the fatwas of the library
+    let allBooks: Int
+    let allFatwas: Int
 
     init(_ j: JSON) {
         lead = j.str("lead")
         points = j.rows("points").map { p in
-            StudyPoint(text: p.str("text"), sources: p.rows("cites").map { Citation($0) })
+            StudyPoint(text: p.str("text"), sources: p.rows("cites").map { Citation($0) }, kind: p.str("kind"), note: p.str("note"), verdict: p.str("verdict"))
         }
+        level = j.str("level")
+        kind = j.str("kind")
+        free = j.flag("free")
+        note = j.str("note")
+        by = j.str("by")
+        beyond = j.str("beyond")
+        parts = (j["parts"] as? [[Any]] ?? []).compactMap { p in (p.first as? String).map { ($0, (p.last as? Bool) ?? false) } }
+        name = j.str("name")
+        years = j.str("years")
+        word = j.str("word")
+        issue = j.str("issue")
+        hadith = j.str("hadith")
+        grade = j.str("grade")
+        saying = j.str("saying")
+        own = j["own"] is JSON ? Citation(j.obj("own")) : nil
+        verses = j.rows("verse").map(StudyVerse.init)
+        division = j.str("kind") == "heirs" ? StudyDivision(j) : nil
+        other = j["other"] is JSON ? StudyDivision(j.obj("other")) : nil
+        unit = j.str("unit")
+        sum = j.str("sum")
+        notes = j.strings("notes") + j.strings("took")
+        womb = j.strings("womb")
+        split = j.flag("split")
+        from = j["from"] is JSON ? Citation(j.obj("from")) : nil
+        asked = j.str("asked")
         quiz = j.rows("quiz").compactMap { item in
             let right = item.str("right")
             let list = ([right] + item.strings("wrong")).filter { !$0.trimmed.isEmpty }.unique()
             guard list.count > 1, !right.isEmpty else { return nil }
             return StudyQuiz(question: item.str("q"), right: right, answers: list.shuffled(), cite: Citation(item.obj("cite")))
         }
-        follow = j.strings("follow")
+        follow = j.strings("follow").unique()
         seen = j.rows("seen").map { Citation($0, field: "text") }
         none = j.flag("none")
         outside = j.flag("outside")
@@ -199,13 +321,18 @@ struct StudyReply: Sendable {
         spent = j.flag("spent")
         pages = j.obj("stats").int("pages")
         books = j.obj("stats").int("books")
+        allBooks = j.obj("stats").obj("of").int("books")
+        allFatwas = j.obj("stats").obj("of").int("fatwas")
     }
 
     func shared(title: String) -> String {
         let sections = points.map { p in
             ([p.text] + p.sources.map(\.shared).unique()).filter { !$0.isEmpty }.joined(separator: "\n")
         }
-        return ([title, lead] + sections + ["وقتي ثمين"]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let origin = from.map { "[" + [$0.title, $0.house].filter { !$0.isEmpty }.joined(separator: "، ") + "]" } ?? ""
+        let quran = verses.map { "﴿\($0.text)﴾ [\($0.name): \(ar($0.number))]" }
+        let shares = (division?.heirs ?? []).map { "\($0.who): \($0.share)، \(ar($0.parts)) من \(ar(division?.total ?? 0))" + ($0.money.isEmpty ? "" : " = \($0.money) \(unit)") }
+        return ([title] + quran + [lead, origin] + shares + sections + ["وقتي ثمين"]).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }
 
@@ -219,6 +346,8 @@ struct StudyEntry: Codable, Identifiable, Sendable {
 struct StudyStage: Sendable {
     var title = "نفهم سؤالك"
     var detail = ""
+    /// 0 the question, 1 the search, 2 the reading, 3 the review
+    var step = 0
     var sources: [Citation] = []
 
     mutating func receive(_ event: JSON) {
@@ -230,12 +359,13 @@ struct StudyStage: Sendable {
         switch event.str("s") {
         case "page": title = "نقرأ الصفحة"
         case "search": title = "نبحث في الكتب"
-        case "read": title = "نقرأ المواضع"
-        case "write": title = "نكتب الجواب من النصوص"
-        case "check": title = "نطابق الاقتباسات بنصوص الصفحات"
+        case "read": title = "نقرأ ما وجدنا"
+        case "write": title = sources.isEmpty ? "نختار الجواب من النصوص" : "وجدنا هذا، ونكتب الجواب"
+        case "check": title = "نراجع الجواب على سؤالك"
         default: title = "نفهم سؤالك"
         }
+        step = ["search": 1, "read": 2, "write": 2, "check": 3][event.str("s")] ?? step
         if !event.strings("phrases").isEmpty { detail = event.strings("phrases").prefix(4).joined(separator: "، ") }
-        if event.int("pages") > 0 { detail = "\(ar(event.int("pages"))) صفحة من \(ar(event.int("books"))) كتاب" }
+        if event.int("pages") > 0 { detail = "\(pagesCounted(event.int("pages"))) من \(booksCounted(event.int("books")))" }
     }
 }

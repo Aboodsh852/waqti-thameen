@@ -48,7 +48,9 @@ struct FocusView: View {
     @State private var headerHeight: CGFloat = 44
     @State private var captionHeight: CGFloat = 119
     @State private var controlsHeight: CGFloat = 222
+    @State private var overrun = false
     @AppStorage("show.focus.activity") private var showActivity = false
+    @AppStorage("focus.full") private var full = false
 
     private var state: ClockFace { snapshot ?? clock.face() }
     private var orbit: ReadingOrbit {
@@ -68,13 +70,22 @@ struct FocusView: View {
     }
 
     private var book: Book? { store.find(clock.record.bookID) }
+    /// the whole screen while it counts: no bars and no buttons; one touch brings them back
+    private var whole: Bool { full && state.running && !state.finished }
+
+    private func widen(_ on: Bool) {
+        full = on
+        if on { lastTouch = Date().addingTimeInterval(-60) } else { wake() }
+    }
 
     var body: some View {
         GeometryReader { box in
-            let layout = ClockLayout(size: box.size, accessible: typeSize.isAccessibilitySize, calm: calm,
+            let layout = ClockLayout(size: box.size, accessible: typeSize.isAccessibilitySize, calm: calm, full: calm && whole,
                                      header: headerHeight, caption: captionHeight, controls: controlsHeight)
             ZStack {
-                NightSky(horizon: 0.67, glowX: layout.wide ? 0.72 : 0.5, glowY: layout.wide ? 0.5 : 0.34, style: store.sky).ignoresSafeArea()
+                NightSky(horizon: 0.67, glowX: layout.wide ? 0.72 : 0.5, glowY: layout.wide ? 0.5 : 0.34, style: store.sky,
+                         words: layout.wide ? CGRect(x: 0, y: 0, width: 0.56, height: 1) : CGRect(x: 0, y: 0.5, width: 1, height: 0.5),
+                         moon: layout.wide ? CGPoint(x: 0.6, y: 0.26) : CGPoint(x: 0.105, y: 0.15)).ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: layout.gap) {
                         if !calm { header.measureClockHeight($headerHeight) }
@@ -104,6 +115,8 @@ struct FocusView: View {
             })
         }
         .preferredColorScheme(.dark)
+        .statusBarHidden(whole)
+        .persistentSystemOverlays(whole ? .hidden : .automatic)
         .accessibilityAction(.escape) { close() }
         .onAppear {
             visible = true
@@ -140,6 +153,13 @@ struct FocusView: View {
             sheet(item).presentationDetents([.medium, .large])
                 .preferredColorScheme(nil)
         }
+        .confirmationDialog("هل كنت تقرأ كل هذا الوقت؟", isPresented: $overrun, titleVisibility: .visible) {
+            Button("نعم، احسبها كلها") { clock.finish(in: store); close() }
+            Button("احسب \(minutesName(clock.allowed)) فقط") { clock.finish(in: store, most: clock.allowed); close() }
+            Button("العودة إلى الساعة", role: .cancel) {}
+        } message: {
+            Text("مضى على الساعة \(minutesName((state.seconds + 30) / 60)). إن كنت نسيتها فاحسب ما قرأته وحده.")
+        }
         .confirmationDialog("إلغاء الجلسة؟", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("إلغاء من دون تسجيل", role: .destructive) { clock.reset(); close() }
             Button("متابعة", role: .cancel) {}
@@ -157,8 +177,15 @@ struct FocusView: View {
             Spacer()
             RoundButton("hourglass", "الساعات والرمل", tint: .white, fill: .white.opacity(0.13)) { pane = .studio }
                 .accessibilityIdentifier("focus.studio")
-            RoundButton("paintpalette", "سماء القراءة", tint: .white, fill: .white.opacity(0.13)) { pane = .sky }
-                .accessibilityIdentifier("focus.sky")
+            if state.running {
+                RoundButton(full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                            full ? "اخرج من ملء الشاشة" : "ملء الشاشة",
+                            tint: full ? Ink.honey : .white, fill: .white.opacity(0.13)) { widen(!full) }
+                    .accessibilityIdentifier("focus.full")
+            } else {
+                RoundButton("paintpalette", "سماء القراءة", tint: .white, fill: .white.opacity(0.13)) { pane = .sky }
+                    .accessibilityIdentifier("focus.sky")
+            }
             RoundButton("slider.horizontal.3", "خيارات الجلسة", tint: .white, fill: .white.opacity(0.13)) { pane = .options }
         }
         .padding(.horizontal, 18)
@@ -255,7 +282,7 @@ struct FocusView: View {
                 }.buttonStyle(Pressed())
                 if let book, book.readable {
                     Button("اقرأ") {
-                        clock.finish(in: store, show: false)
+                        clock.finish(in: store, show: false, most: clock.forgotten ? clock.allowed : 600)
                         close()
                         store.open(book)
                     }.font(.waqti(14, bold: true)).foregroundColor(Ink.sea)
@@ -313,7 +340,8 @@ struct FocusView: View {
     private func toggle() {
         guard !turning else { return }
         wake()
-        if state.canBreak { clock.finish(in: store, takeBreak: true) }
+        if state.canBreak && clock.forgotten { clock.pause(); overrun = true }
+        else if state.canBreak { clock.finish(in: store, takeBreak: true) }
         else if state.running { clock.pause() }
         else if state.canFlip || state.rest > 0 { flip() }
         else { start() }
@@ -353,6 +381,7 @@ struct FocusView: View {
     }
 
     private func finish() {
+        if clock.forgotten { clock.pause(); overrun = true; return }
         clock.finish(in: store)
         close()
     }
@@ -393,7 +422,7 @@ struct FocusView: View {
             if snapshot != value { snapshot = value }
             if phase == .active && visible {
                 let shouldHide = value.running && !voiceOver && !value.finished && pane == nil &&
-                    Date().timeIntervalSince(lastTouch) > 12
+                    Date().timeIntervalSince(lastTouch) > (full ? 4 : 12)
                 if calm != shouldHide { calm = shouldHide }
             }
             do { try await Task.sleep(for: .seconds(value.running || value.rest > 0 ? max(0.002, clock.nextTick) : 1)) } catch { return }
@@ -481,6 +510,8 @@ struct FocusView: View {
                     }
                 }
             } else { Hint("يمكنك تغيير المدّة وعدد الجولات قبل بدء جلسة جديدة.") }
+            Toggle("ملء الشاشة عند العد", isOn: $full)
+            RowAction(icon: "paintpalette", title: "سماء القراءة") { pane = .sky }
             if motion.available {
                 Toggle("ابدأ بقلب الهاتف على وجهه", isOn: $faceControl)
                 if faceControl { Hint("تعمل هذه الخاصية في شاشة الساعة وتتوقف الجلسة مؤقتًا عند رفع الهاتف.") }

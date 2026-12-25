@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge()
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff05262B.toInt()))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff092C3D.toInt()))
         Art.open(this)
         Art.warm(glasses[5], 226 * resources.displayMetrics.density)
         if (saved == null) want = intent.getStringExtra("open").orEmpty()
@@ -71,6 +71,9 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     val holder = rememberSaveableStateHolder()
     val snack = remember { SnackbarHostState() }
     var opening by rememberSaveable { mutableStateOf(true) }
+    // the first page is prepared while the mark is resting, so a weak device spends its strength on the film
+    var warm by remember { mutableStateOf(!opening) }
+    LaunchedEffect(Unit) { delay(FILM_MS - 1000); warm = true }
     var hello by rememberSaveable { mutableStateOf(!s.flag("hello") && s.allMinutes == 0 && !s.logged) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) s.runTask { n.read(s.import(uri)) } }
     val import = { pick.launch(arrayOf("application/pdf", "text/plain")) }
@@ -96,7 +99,8 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     CompositionLocalProvider(LocalStore provides s, LocalNav provides n) {
         Box(Modifier.fillMaxSize().background(P.bg)) {
             val here = top ?: Screen("tab" + n.tab)
-            AnimatedContent(here, Modifier.fillMaxSize().imePadding(), contentKey = { it.key }, label = "screen", transitionSpec = {
+            val covered = if (opening || hello) Modifier.clearAndSetSemantics { } else Modifier
+            if (warm) AnimatedContent(here, Modifier.fillMaxSize().imePadding().then(covered), contentKey = { it.key }, label = "screen", transitionSpec = {
                 val deeper = !targetState.name.startsWith("tab")
                 val out = !initialState.name.startsWith("tab")
                 when {
@@ -133,6 +137,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                         "author" -> AuthorPage(screen.text)
                         "review" -> Review()
                         "about" -> About()
+                        "blocks" -> Blocks()
                         "admin" -> Dashboard(screen.book, screen.arg)
                         "desk" -> MajlisDesk(screen.text)
                         "ward" -> WardPage(screen.arg)
@@ -140,7 +145,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                 } }
             }
             Band(n.strips[here.key] == true && here.name !in listOf("reader", "focus", "finished"))
-            AnimatedVisibility(top == null && !hello, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) { Dock(focus) }
+            AnimatedVisibility(warm && top == null && !hello, Modifier.align(Alignment.BottomCenter).then(covered), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) { Dock(focus) }
             if (s.busy) LinearProgressIndicator(fill.align(Alignment.TopCenter).statusBarsPadding(), color = P.gold, trackColor = Color.Transparent)
             AnimatedVisibility(s.harvest != null && top?.name != "reader", enter = fadeIn(tween(400)), exit = fadeOut(tween(260))) {
                 var last by remember { mutableStateOf(s.harvest) }
@@ -162,10 +167,12 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                 "conflict" -> ConflictSheet()
                 else -> k?.let { }
             }
+            Cards.asked?.let { CardSheet(it) }
             Gained()
             BackHandler(s.harvest != null && top?.name != "reader") { s.harvest = null }
-            AnimatedVisibility(hello, enter = EnterTransition.None, exit = fadeOut(tween(500))) { Welcome { hello = false } }
-            AnimatedVisibility(opening, enter = EnterTransition.None, exit = fadeOut(tween(420)) + scaleOut(tween(420), 1.06f)) { Opening { opening = false } }
+            AnimatedVisibility(opening || hello, enter = EnterTransition.None, exit = fadeOut(tween(260))) {
+                Opening(opening, hello, done = { opening = false }, begin = { hello = false })
+            }
         }
     }
 }

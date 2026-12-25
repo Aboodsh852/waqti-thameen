@@ -39,7 +39,9 @@ private class Leaf(val page: Int, val index: Int, val of: Int, val slices: List<
 private class Unwan(val title: TextLayoutResult, val author: TextLayoutResult, val height: Float)
 
 /** موضع داخل النص: صفحة الشاملة وفقرتها وحرفها. يبقى صحيحًا مهما تغيّر حجم الخط. */
-data class Spot(val page: Int, val para: Int, val at: Int)
+data class Spot(val page: Int, val para: Int, val at: Int) : Comparable<Spot> {
+    override fun compareTo(other: Spot) = compareValuesBy(this, other, Spot::page, Spot::para, Spot::at)
+}
 
 private class Look(val paper: Paper, val face: FontFamily, val size: Int, val tall: Float, val even: Boolean) {
     fun of(p: Para): TextStyle {
@@ -89,6 +91,9 @@ private fun paginate(m: TextMeasurer, info: ShPage, page: Int, title: String, co
     return pages.mapIndexed { i, (s, r) -> Leaf(page, i, pages.size, s, r, info, head, place, line(if (pages.size > 1) "${ar(page + 1)}  (${ar(i + 1)}/${ar(pages.size)})" else ar(page + 1), width), crown.takeIf { i == 0 }) }
 }
 
+/** صفحة الكتاب الطويلة تنقسم على أكثر من ورقة. هنا ما بقي من أوراقها بعد التي أمام القارئ. */
+object Turned { var rest by mutableIntStateOf(0) }
+
 /** نطاق المقتطف داخل الفقرة. إن أُخفي التشكيل بعد حفظه بحثنا عن نصه. */
 fun rangeOf(q: org.json.JSONObject, text: String): IntRange? {
     val x = q.optString("x")
@@ -104,7 +109,7 @@ fun rangeOf(q: org.json.JSONObject, text: String): IntRange? {
 @Composable
 fun PaperBook(
     b: Book, count: Int, start: Spot, jump: Int, paper: Paper, face: FontFamily, size: Int, tall: Float, side: Int, even: Boolean, frame: Boolean, marks: Boolean, bars: PaddingValues,
-    load: suspend (Int) -> ShPage, moved: (Spot) -> Unit, turned: () -> Unit, centre: () -> Unit, hold: (ShPage, Int, Int) -> Unit, touch: (ShPage, Int, Int) -> Boolean, before: () -> Boolean, end: () -> Unit, mark: String = "", target: Spot? = null
+    load: suspend (Int) -> ShPage, moved: (Spot) -> Unit, turned: () -> Unit, centre: () -> Unit, k: Picking, touch: (ShPage, Int, Int) -> Boolean, before: () -> Boolean, end: () -> Unit, mark: String = "", target: Spot? = null
 ) {
     val s = lib
     val density = LocalDensity.current
@@ -131,15 +136,17 @@ fun PaperBook(
         val made = remember(shape) { mutableStateMapOf<Int, List<Leaf>>() }
         var problem by remember { mutableStateOf("") }
         var again by remember { mutableIntStateOf(0) }
+        var sought0 by remember { mutableIntStateOf(-1) }
         val old = remember { jump }
         LaunchedEffect(jump) { if (jump >= 0 && jump != old) spot = Spot(jump % 1_000_000, 0, 0) }
         LaunchedEffect(spot.page, shape, again) {
-            problem = ""
+            if (sought0 != spot.page) { problem = ""; sought0 = spot.page } // في إعادة المحاولة تبقى الرسالة حتى يصل النص
             made.keys.filter { abs(it - spot.page) > 2 }.forEach { made.remove(it) }
             for (p in listOf(spot.page, spot.page + 1, spot.page - 1, spot.page + 2)) if (p in 0 until count && p !in made) {
                 try {
                     val info = load(p)
                     made[p] = withContext(Dispatchers.Default) { paginate(m, info, p, b.title, count, look, textW, textH, size * .50f * px, crown.takeIf { p == 0 && frame }) }
+                    if (p == spot.page) problem = ""
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { if (p == spot.page) { problem = message(e); break } }
             }
         }
@@ -166,8 +173,11 @@ fun PaperBook(
         fun leafAt(x: Spot): Leaf? = made[x.page]?.let { l -> if (x.at == Int.MAX_VALUE) l.last() else l.lastOrNull { f -> f.slices.firstOrNull()?.let { it.para < x.para || it.para == x.para && it.layout.getLineStart(it.from) <= x.at } ?: true } ?: l.first() }
         fun first(l: Leaf) = l.slices.firstOrNull()?.let { Spot(l.page, it.para, it.layout.getLineStart(it.from)) } ?: Spot(l.page, 0, 0)
         val leaf = leafAt(spot)
+        LaunchedEffect(leaf) { Turned.rest = leaf?.let { it.of - it.index - 1 } ?: 0 }
+        DisposableEffect(Unit) { onDispose { Turned.rest = 0 } }
         fun beside(step: Int): Spot? {
-            val l = leaf ?: return null
+            // صفحة لم يصل نصها بعد: يُرجع منها إلى ما قبلها، ولا يُتجاوز ما لم يُقرأ
+            val l = leaf ?: return if (step < 0 && spot.page > 0) Spot(spot.page - 1, 0, Int.MAX_VALUE) else null
             val all = made[l.page] ?: return null
             return when {
                 l.index + step in all.indices -> first(all[l.index + step])
@@ -181,7 +191,7 @@ fun PaperBook(
 
         // ما يُرسم فوق الورق يُحفظ في لوح، فلا يُعاد رسم النص مع كل حركة إصبع
         val plates = plates()
-        val kept = s.quotes.filter { it.optString("b") == b.id }
+        val kept = s.inked.filter { it.optString("b") == b.id }
         val keptKey = kept.joinToString { "${it.optInt("p")}/${it.optInt("q")}/${it.optInt("s")}/${it.optInt("e")}/${it.optInt("c")}/${it.optString("x").hashCode()}" }
         val flags = s.markers(b).toList()
 
@@ -189,7 +199,7 @@ fun PaperBook(
             ground(paper, edge, px, ((count - (l?.page ?: spot.page)) / count.toFloat()).coerceIn(0f, 1f))
             val left = margin + edge
             if (l == null) {
-                for (k in 0..11) { val ww = textW * (if (k % 4 == 3) .55f else 1f - (k * 7 % 5) * .012f); drawRoundRect(paper.fg.copy(.10f), Offset(left + textW - ww, topY + k * 38 * px), Size(ww, 10 * px), CornerRadius(9 * px)) }
+                if (problem.isEmpty()) for (k in 0..11) { val ww = textW * (if (k % 4 == 3) .55f else 1f - (k * 7 % 5) * .012f); drawRoundRect(paper.fg.copy(.10f), Offset(left + textW - ww, topY + k * 38 * px), Size(ww, 10 * px), CornerRadius(9 * px)) }
                 return
             }
             drawText(l.head, topLeft = Offset(left + textW - l.head.size.width, topY - 28 * px))
@@ -215,9 +225,7 @@ fun PaperBook(
                 if (frame && l.info.paras.getOrNull(c.para)?.head == true) heading(paper, left, topY + c.y - size * .20f * px, textW.toFloat(), c.height + size * .40f * px, px)
                 clipRect(0f, topY + c.y - 3 * px, this.size.width, topY + c.y + c.height + 3 * px) {
                     translate(left, topY + c.y - c.top) {
-                        mine.filter { it.optInt("q") == c.para }.forEach { q ->
-                            rangeOf(q, c.layout.layoutInput.text.text)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), inks[q.optInt("c").coerceIn(0, 3)].copy(if (paper.dark) .28f else .42f)) }
-                        }
+                        layers(mine.filter { it.optInt("q") == c.para }, c.layout.layoutInput.text.text).forEach { (r, ink) -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), inks[ink].copy(if (paper.dark) .28f else .42f)) }
                         glow(c.layout, l.page, c.para)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), P.gold.copy(if (paper.dark) .30f else .34f)) }
                         drawText(c.layout, shadow = ink)
                     }
@@ -240,17 +248,63 @@ fun PaperBook(
             val c = l.slices.firstOrNull { y >= it.y - 4 * px && y <= it.y + it.height + 4 * px } ?: return null
             return Triple(l.info, c.para, c.layout.getOffsetForPosition(Offset(o.x - margin - edge, y - c.y + c.top)))
         }
+        /** أقرب حرف إلى الإصبع، ولو كانت بين سطرين أو خارج الهامش. */
+        fun near(o: Offset): Triple<Slice, Int, Float>? {
+            val y = o.y - topY
+            val c = leaf?.slices?.minByOrNull { if (y < it.y) it.y - y else (y - it.y - it.height).coerceAtLeast(0f) } ?: return null
+            val x = o.x - margin - edge
+            val at = c.layout.getOffsetForPosition(Offset(x, (y - c.y).coerceIn(1f, (c.height - 1f).coerceAtLeast(1f)) + c.top))
+            return Triple(c, at.coerceIn(c.layout.getLineStart(c.from), c.layout.getLineEnd(c.to - 1, true)), x)
+        }
+        fun grips(l: Leaf, p: Pick) = listOf(false to p.a, true to p.z).mapNotNull { (end, at) ->
+            if (at.page != l.page) return@mapNotNull null
+            val c = l.slices.firstOrNull { it.para == at.para && it.layout.getLineForOffset(if (end) (at.at - 1).coerceAtLeast(0) else at.at) in it.from until it.to } ?: return@mapNotNull null
+            end to rim(c.layout, at.at, end).translate(margin + edge, topY + c.y - c.top)
+        }
+        fun DrawScope.chosen(l: Leaf) {
+            val p = k.now ?: return
+            l.slices.forEach { c -> p.within(l.page, c.para)?.let { r ->
+                clipRect(0f, topY + c.y - 3 * px, this.size.width, topY + c.y + c.height + 3 * px) {
+                    translate(margin + edge, topY + c.y - c.top) { drawPath(c.layout.getPathForRange(r.first, r.last + 1), pickInk.copy(if (paper.dark) .40f else .26f)) }
+                }
+            } }
+            grips(l, p).forEach { (_, r) -> grip(r, Offset.Zero, px) }
+        }
+        // جملة لم تتم في هذه الورقة: يمتد التحديد إلى التي بعدها
+        val picked = if (k.busy) null else k.now
+        val rest = if (picked == null || leaf == null || picked.z.page != leaf.page) null else next?.let { n -> leafAt(n)?.let { t -> t.slices.firstOrNull { !t.info.paras[it.para].foot }?.let { c -> Triple(n, t, c) } } }
+        val last = leaf?.slices?.lastOrNull { leaf.info.paras.getOrNull(it.para)?.foot != true }
+        val far = rest != null && last != null && picked!!.z.para == last.para && last.layout.getLineForOffset((picked.z.at - 1).coerceAtLeast(0)) >= last.to - 2
+        SideEffect {
+            k.far = far
+            k.next = { rest?.let { (n, t, c) -> k.extend(t.info, t.page, c.para, c.layout.getLineStart(c.from), c.layout.getLineEnd(c.to - 1, true)); spot = n } }
+        }
         val label = remember(leaf) { leaf?.slices?.joinToString(" ") { c -> c.layout.layoutInput.text.text.substring(c.layout.getLineStart(c.from), c.layout.getLineEnd(c.to - 1)) } ?: "تُجلب الصفحة" }
         val around = mapOf(0 to leaf, 1 to next?.let { leafAt(it) }, -1 to prev?.let { leafAt(it) })
         Flip(
-            paper, px, label, next != null, prev != null, { d -> (if (d > 0) next else prev)?.let { spot = it } }, turned, centre, before, end,
-            { o -> o.x > w * .10f && o.x < w * .90f && hit(o)?.let { touch(it.first, it.second, it.third) } == true }, { o -> hit(o)?.let { hold(it.first, it.second, it.third) } }
+            paper, px, label, next != null, prev != null, { d -> (if (d > 0) next else prev)?.let { spot = it } }, turned, centre, { if (k.now != null) { if (k.dismiss()) centre(); true } else before() },
+            { if (leaf != null && leaf.page == count - 1) end() }, // «آخر صفحة» لآخر صفحة وحدها، لا لصفحة تأخر وصولها
+            { o -> o.x > w * .10f && o.x < w * .90f && hit(o)?.let { k.low = o.y > h * .58f; touch(it.first, it.second, it.third) } == true },
+            { o -> hit(o)?.let { k.low = o.y > h * .58f; k.begin(it.first, leaf!!.page, it.second, it.third) } },
+            grab = { o ->
+                val p = k.now
+                val held = if (p == null || leaf == null) null else grips(leaf, p).map { it to (o - Offset(it.second.left, it.second.bottom + 8 * px)).getDistance() }.filter { it.second < 30 * px }.minByOrNull { it.second }?.first
+                held?.let { (end, r) -> k.hold(end, Offset(r.left, (r.top + r.bottom) / 2) - o) }
+                held != null
+            },
+            drag = { o ->
+                k.low = o.y > h * .58f
+                if (k.held) near(k.aim(o))?.let { (c, at, x) -> k.pull(leaf!!.info, leaf.page, c.para, settle(c.layout, at, x, 9 * px)) }
+                else near(o)?.let { (c, at, _) -> k.reach(leaf!!.info, leaf.page, c.para, at) }
+            },
+            drop = { k.drop() }
         ) { step, show ->
             val l = around[step]
             if (l != null || show) with(plates) { plate(listOf(l ?: "blank", paper, keptKey, l != null && l.page in flags, mark, target), show) { sheet(l) } }
+            if (show && step == 0 && l != null) chosen(l)
         }
-        if (problem.isNotEmpty() && leaf == null) Box(Modifier.fillMaxSize().padding(40.dp), androidx.compose.ui.Alignment.Center) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) { Txt(problem, 16, paper.fg, center = true); Big("أعد المحاولة", I.Refresh, Modifier) { again++ } }
+        if (leaf == null) Box(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 84.dp), if (problem.isEmpty()) androidx.compose.ui.Alignment.BottomCenter else androidx.compose.ui.Alignment.Center) {
+            if (problem.isEmpty()) key(spot.page) { SlowNote("تُجلب الصفحة", paper.dim) } else Lost(problem, paper.fg, paper.dim) { again++ }
         }
     }
 }
@@ -324,7 +378,7 @@ private fun DrawScope.heading(paper: Paper, left: Float, top: Float, w: Float, h
 @Composable
 private fun Flip(
     paper: Paper, px: Float, label: String, canNext: Boolean, canPrev: Boolean, step: (Int) -> Unit, turned: () -> Unit, centre: () -> Unit, before: () -> Boolean, end: () -> Unit,
-    touch: (Offset) -> Boolean = { false }, hold: ((Offset) -> Unit)? = null, pinch: (() -> Unit)? = null, draw: DrawScope.(Int, Boolean) -> Unit
+    touch: (Offset) -> Boolean = { false }, hold: ((Offset) -> Unit)? = null, pinch: (() -> Unit)? = null, grab: (Offset) -> Boolean = { false }, drag: (Offset) -> Unit = {}, drop: () -> Unit = {}, draw: DrawScope.(Int, Boolean) -> Unit
 ) {
     val s = lib
     val ctx = LocalContext.current
@@ -345,6 +399,9 @@ private fun Flip(
     val touchNow by rememberUpdatedState(touch)
     val holdNow by rememberUpdatedState(hold)
     val pinchNow by rememberUpdatedState(pinch)
+    val grabNow by rememberUpdatedState(grab)
+    val dragNow by rememberUpdatedState(drag)
+    val dropNow by rememberUpdatedState(drop)
     fun settle(done: Boolean, speed: Float = 0f) {
         scope.launch {
             val d = dir
@@ -370,17 +427,32 @@ private fun Flip(
     }.pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown()
+            if (dir == 0 && grabNow(d.position)) { // الإصبع على مقبض التحديد: لا تنقلب الورقة
+                d.consume()
+                var moved = false
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        c.consume(); if (!c.pressed) break
+                        if ((c.position - d.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (moved) dragNow(c.position)
+                    }
+                } finally { dropNow() }
+                if (!moved) beforeNow() // لمسة على المقبض بلا سحب كاللمسة على الصفحة
+                return@awaitEachGesture
+            }
             val w = size.width.toFloat(); val h = size.height.toFloat()
             var long = false
             var moving = 0
             val tracker = VelocityTracker()
             val begun = d.uptimeMillis
-            while (true) {
+            try { while (true) {
                 val e = if (moving == 0 && !long) withTimeoutOrNull((430 - (currentEvent.changes.first().uptimeMillis - begun)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
                 if (e == null) { long = true; holdNow?.let { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); it(d.position) }; continue }
                 if (moving == 0 && pinchNow != null && e.changes.count { it.pressed } > 1) { pinchNow?.invoke(); break }
                 val c = e.changes.firstOrNull { it.id == d.id } ?: break
                 tracker.addPosition(c.uptimeMillis, c.position)
+                if (long && holdNow != null) { c.consume(); if (c.pressed) dragNow(c.position) }
                 val dx = c.position.x - d.position.x
                 if (!long && moving == 0 && abs(dx) > viewConfiguration.touchSlop && dir == 0) {
                     val want = if (dx > 0) 1 else -1
@@ -404,7 +476,7 @@ private fun Flip(
                     }
                     break
                 }
-            }
+            } } finally { if (long) dropNow() }
         }
     }) {
         val d = dir

@@ -117,19 +117,19 @@ class WalkTest {
     private fun saved(name: String) = org.json.JSONObject(javaClass.getResourceAsStream("/$name")!!.bufferedReader().readText())
     private fun ui(block: (Library) -> Unit) { val s = store(); c.runOnUiThread { block(s) } }
 
-    @Test(timeout = 560_000) fun reader() {
+    @Test(timeout = 1500000) fun reader() {
         c.mainClock.autoAdvance = false
-        for (k in 1..60) { tick(48); Thread.sleep(30); if (k % 6 == 0) shot("opening-$k") }; rest(60)
-        wait("كم تقرأ كل يوم"); shot("welcome"); tap("ابدأ"); rest(30); shot("today-new"); drag(.5f, .8f, .5f, .2f); shot("today-new-2"); drag(.5f, .2f, .5f, .9f)
+        for (k in 1..96) { tick(48); Thread.sleep(20); if (k % 12 == 0) shot("opening-$k") }; rest(60)
+        wait("كم من الوقت تريد أن تقرأ"); shot("welcome"); tap("ابدأ"); rest(30); shot("today-new"); drag(.5f, .8f, .5f, .2f); shot("today-new-2"); drag(.5f, .2f, .5f, .9f)
         tap("المكتبة"); wait("كتابًا"); rest(); shot("library"); drag(.5f, .8f, .5f, .2f); shot("library-2"); drag(.5f, .8f, .5f, .2f); shot("library-3")
         look("الرقائق والآداب"); tap("الرقائق والآداب", true); rest(40); shot("hall"); tap("عرض القائمة"); rest(); shot("hall-list"); back()
         repeat(4) { drag(.5f, .3f, .5f, .95f) }; tap("كتاب أو مؤلف أو عبارة"); rest()
-        c.onAllNodes(hasSetTextAction())[0].performTextInput("صيد الخاطر"); rest(); shot("search-title")
+        c.onAllNodes(hasSetTextAction())[0].performTextInput("صيد الخاطرر"); rest(50); shot("search-near"); if (!seen("أقربها إليه")) failures += "no nearest title"; tap("مسح"); rest(); c.onAllNodes(hasSetTextAction())[0].performTextInput("صيد الخاطر"); rest(); shot("search-title")
         tap("داخل النصوص"); wait("ابن الجوزي", 45); rest(); shot("search-text"); back()
 
         look("قيمة الوقت"); tap("قيمة الوقت"); rest(); shot("path"); tap("قيمة الزمن عند العلماء"); wait("زمن القراءة", 45); rest(); shot("book")
         tap("عن الكتاب"); rest(); shot("book-about"); drag(.5f, .3f, .5f, .9f)
-        tap("اقرأ", settle = 10); shot("cover-opening"); rest(70); waitPage(); shot("leaf-first")
+        tap("اقرأ", settle = 10); shot("cover-opening"); rest(70); waitPage(); shot("first-look"); if (seen("ابدأ القراءة")) tap("ابدأ القراءة") else failures += "no first look"; rest(30); shot("leaf-first")
         root().performTouchInput { down(Offset(width * .12f, height * .80f)) }; rest(2)
         for (k in 1..9) { root().performTouchInput { moveTo(Offset(width * (.12f + k * .055f), height * (.80f - k * .006f))) }; tick(32) }
         shot("leaf-curl"); gpu("gpu-curl")
@@ -146,7 +146,7 @@ class WalkTest {
         if (!seen("أغلق الكتاب")) touch(.5f, .5f)
         tap("بحث"); rest(); tap("كامل الكتاب عبر الإنترنت"); rest(); runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("الوقت") }.onFailure { failures += "no search field" }; rest(6); tap("ابحث", last = true); wait("ص ", 30); rest(); shot("reader-search"); back()
         if (seen("أغلق الكتاب")) touch(.5f, .5f)
-        root().performTouchInput { longClick(Offset(width * .6f, height * .34f), 900) }; rest(30); shot("word")
+        root().performTouchInput { longClick(Offset(width * .6f, height * .34f), 900) }; rest(30); shot("picked"); if (seen("معنى وبحث")) { tap("معنى وبحث"); rest(30) }; shot("word")
         if (seen("المعاجم")) { tap("المعاجم"); rest(); settle(); shot("word-lexicon"); tap("الجملة"); rest(); shot("sentence"); tap("لون ٢") } else failures += "no passage sheet"
         rest(30); shot("highlighted")
 
@@ -158,7 +158,8 @@ class WalkTest {
         runCatching { c.onAllNodes(hasText("ترتيب الأعمال من الأفضل إلى الأفضل"), true)[0].performTouchInput { click() } }; rest(30); shot("ask-quiz-right"); back(); rest(30)
         tick(30000)
         ui { it.set("ruler", 1); it.set("warm", 45) }; rest(); shot("ruler-warm"); ui { it.set("ruler", 0); it.set("warm", 0); it.set("mode", 2) }; rest(50); shot("flow"); ui { it.set("mode", 0) }; rest(50)
-        if (!seen("أغلق الكتاب")) touch(.5f, .5f)
+        // وسط الصفحة مظلَّل: اللمسة الأولى تحدّده، والثانية تفتح الأدوات
+        repeat(2) { if (!seen("أغلق الكتاب")) { touch(.5f, .5f); rest(16) } }
         tap("أغلق الكتاب"); rest(60); shot("harvest"); tap("تمّ"); rest(40); shot("book-started")
         tap("خطة ختم"); rest(); shot("plan"); tap("ابدأ الخطة"); rest(50); tap("إلى رف"); rest(); runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("كتب العمر") }; rest(6); tap("أنشئ الرف", part = true); rest(); shot("rack"); back(); back(); back()
 
@@ -171,7 +172,12 @@ class WalkTest {
         rest(30); shot("ask-live"); log("live " + if (seen("والاقتباسات مطابقة لنصها")) "answer" else if (seen("هذه مواضع تتصل بسؤالك")) "passages" else "nothing"); if (!seen("افتح")) failures += "no live answer"
         tap("افتح"); rest(70); waitPage(); shot("arrived"); if (!seen("أغلق الكتاب")) touch(.5f, .5f); tap("أغلق الكتاب"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); back()
         ui { s -> val q = question("ما حكم صيام الست من شوال؟ وهل خالف فيه أحد؟"); s.keepAsk(q.toString(), q, saved("answer.json")) }
-        rest(); tap("مسح"); look("ما حكم صيام الست"); tap("ما حكم صيام الست", true); rest(50); shot("answer"); drag(.5f, .8f, .5f, .2f); shot("answer-2"); drag(.5f, .8f, .5f, .2f); shot("answer-3"); back()
+        rest(); if (seen("مسح", false)) tap("مسح"); look("ما حكم صيام الست"); tap("ما حكم صيام الست", true); rest(50); shot("answer"); drag(.5f, .8f, .5f, .2f); shot("answer-2"); drag(.5f, .8f, .5f, .2f); shot("answer-3"); back()
+        // جواب من نصوص الكتب: المؤكد، ثم القريب في الليل
+        ui { s -> val q = question("أنا مرضع وخفت على ولدي فأفطرت أياما من رمضان، ماذا علي؟"); s.keepAsk(q.toString(), q, saved("found.json")) }
+        rest(); if (seen("مسح", false)) tap("مسح"); look("أنا مرضع وخفت"); tap("أنا مرضع وخفت", true); rest(50); if (!seen("جواب مسألتك")) failures += "no found answer"; shot("found"); drag(.5f, .8f, .5f, .2f); shot("found-2"); drag(.5f, .8f, .5f, .2f); shot("found-3"); /* the last line of the page: already in sight, and never in the middle */ tap("أبلغ عن خطأ في هذا الجواب"); rest(30); shot("flag-answer"); if (!seen("ليس جواب سؤالي")) failures += "an answer cannot be reported"; back(); back()
+        ui { s -> val q = question("مرضع في السفر أفطرت خوفا على رضيعها، هل تطعم؟"); s.keepAsk(q.toString(), q, saved("found.json").put("level", "near")); s.set("theme", 2) }
+        rest(); if (seen("مسح", false)) tap("مسح"); look("مرضع في السفر"); tap("مرضع في السفر", true); rest(50); shot("found-near"); back(); ui { it.set("theme", 1) }; rest()
 
         // صحيح البخاري: تراجم الرواة
         ui { it.position(Shamela.book(1681)!!, 24, 11208) }; rest(); tap("اليوم"); rest(40); tap("أكمل"); rest(80); waitPage(); shot("bukhari")
@@ -197,7 +203,7 @@ class WalkTest {
         for (d in 4..52 step 4) { root().performTouchInput { moveTo(around(d.toDouble())) }; tick(24) }
         rest(6); shot("focus-turning"); for (d in 56..148 step 4) { root().performTouchInput { moveTo(around(d.toDouble())) }; tick(24) }; rest(4); shot("focus-turning-2")
         root().performTouchInput { up() }; rest(60); if (!seen("توقّف")) tap("ابدأ"); rest(60); Thread.sleep(1500); rest(6); shot("focus-running"); tap("رجوع"); rest(30); shot("dock-running")
-        tap("حسابي"); rest(40); shot("account"); look("وِردي اليومي"); tap("وِردي اليومي", true); rest(40); shot("goal"); back(); look("مجلس القراءة"); shot("account-2")
+        tap("حسابي"); rest(40); shot("account"); look("وِردي اليومي"); tap("وِردي اليومي", true); rest(40); shot("goal"); back(); look("احفظ نسخة احتياطية"); shot("account-2"); look("حساب جديد"); tap("حساب جديد"); rest(30); look("سياسة الخصوصية"); shot("register"); if (!seen("توافق على شروط الاستخدام")) failures += "no terms at registration"; tap("تسجيل الدخول"); rest()
 
          drag(.5f, .2f, .5f, .9f); drag(.5f, .2f, .5f, .9f)
         tap("رحلتي وأوسمتي"); rest(50); shot("journey"); drag(.5f, .8f, .5f, .2f); shot("journey-2"); drag(.5f, .8f, .5f, .2f); shot("journey-3"); drag(.5f, .85f, .5f, .1f); shot("journey-4"); back()
@@ -209,7 +215,13 @@ class WalkTest {
         c.runOnUiThread {
             val a = c.activity
             fun keep(b: Bitmap, name: String) = File("build/walk/%02d-%s.png".format(java.util.Locale.ROOT, ++n, name)).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
-            keep(quoteCard(a, "الوقتُ أنفسُ ما عُنيتَ بحفظه وأراه أسهلَ ما عليك يضيعُ", "قيمة الزمن عند العلماء", "عبد الفتاح أبو غدة، ص ٥٨"), "card")
+            keep(quoteCard(a, "الوقتُ أنفسُ ما عُنيتَ بحفظه وأراه أسهلَ ما عليك يضيعُ", "قيمة الزمن عند العلماء", "عبد الفتاح أبو غدة، ص ٥٨", 45), "card")
+            keep(quoteCard(a, "العلم يهتف بالعمل، فإن أجابه وإلا ارتحل.", "اقتضاء العلم العمل", "الخطيب البغدادي، ص ٣٦", 28), "card-short")
+            keep(quoteCard(a, List(9) { "ينبغي للإنسان أن يعرف شرف زمانه، وقدر وقته، فلا يضيع منه لحظة في غير قربة." }.joinToString(" "), "صيد الخاطر", "ابن الجوزي، ص ٣٣", 357), "card-long")
+            // المناظر كلها تُقرأ وتُرسم، ولا يعود منظر قبل أن تمر كلها
+            val all = Bitmap.createBitmap(20 * 162, 25 * 54, Bitmap.Config.ARGB_8888); val sheet = Canvas(all)
+            for (i in 0 until Cards.COUNT) { val one = Cards.scene(a, i); assertTrue("scene $i", one.shapes > 1); sheet.save(); sheet.translate(i % 20 * 162f, i / 20 * 54f); sheet.scale(.15f, .15f); sheet.clipRect(0f, 0f, 1080f, 260f); sheet.drawColor(one.sky); one.draw(sheet); sheet.restore() }
+            keep(all, "scenes"); assertTrue(List(Cards.COUNT) { Cards.deal(a) }.toSet().size == Cards.COUNT)
             for ((i, f) in listOf(0f, .3f, .7f, 1f).withIndex()) keep(glassBitmap(glasses[i], f, 560, 900).let { g -> Bitmap.createBitmap(560, 900, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).apply { drawColor(0xff0A555E.toInt()); drawBitmap(g, 0f, 0f, null) } } }, "glass-$i")
         }
         File("build/walk/missing.txt").writeText(failures.joinToString("\n"))
@@ -217,12 +229,12 @@ class WalkTest {
     }
 
     /** المجلس كما يعيشه عضو ثم مدير، بخادم تمثيلي داخل الاختبار. */
-    @Test(timeout = 420_000) fun majlis() {
+    @Test(timeout = 1260000) fun majlis() {
         n = 100
         c.mainClock.autoAdvance = false
         val today = LocalDate.now()
         val people = listOf("سلمى", "عمر", "أنت", "هدى", "مالك")
-        var source = "sh-96882"; var done = 3; var answered = false; var wrote = false; var points = 47
+        var source = "sh-96882"; var done = 3; var answered = false; var settled = false; var wrote = false; var points = 47
         fun days(start: LocalDate) = org.json.JSONArray((0 until 10).map { obj("day" to start.plusDays(it.toLong()).toString(), "from" to 5 + it * 4, "to" to 8 + it * 4) })
         fun circle() = obj("id" to "club-test", "title" to "قيمة الزمن عند العلماء", "author" to "عبد الفتاح أبو غدة", "pdf_id" to source, "prompt" to "نقرأ على مهل، ونكتب فائدة واحدة على الأقل كل يوم.", "days" to days(today.minusDays(3)),
             "today" to today.toString(), "joined" to true, "members" to 23, "points" to points, "rank" to 3, "wards" to org.json.JSONArray((0..3).map { obj("part" to it, "n" to 21 - it * 4) }),
@@ -242,7 +254,12 @@ class WalkTest {
                 path.startsWith("majlis/benefit") -> { wrote = true; points += 5; obj("gained" to 5) }
                 path == "majlis" -> circle()
                 path == "role" -> obj("admin" to true)
-                path == "admin" -> obj("today" to today.toString(), "metrics" to obj("members" to 41), "quiz" to org.json.JSONArray(), "plans" to org.json.JSONArray(), "reports" to org.json.JSONArray(), "posts" to org.json.JSONArray())
+                path == "blocks" -> obj("items" to org.json.JSONArray(listOf(obj("id" to "r9", "name" to "زائر"))))
+                path == "block" || path == "unblock" -> obj("ok" to true)
+                path == "admin/answer" -> { settled = true; obj("ok" to true) }
+                path == "admin" -> obj("asks" to obj("days" to org.json.JSONArray((0L..6L).map { obj("day" to today.minusDays(it).toString(), "count" to (31 - it * 3).toInt(), "readers" to 9) }), "sure" to 96, "books" to 44, "none" to 9, "failed" to 5, "spent" to 38, "cents" to 126,
+                    "flagged" to org.json.JSONArray(if (settled) emptyList<Any>() else listOf(obj("id" to "a1", "q" to "ما أفضل أوقات الحفظ عند المتقدمين؟", "lead" to "أجود الأوقات الأسحار ثم أنصاف النهار.", "reasons" to "wrong,matter", "flags" to 2)))),
+                    "today" to today.toString(), "metrics" to obj("members" to 41, "today" to 12, "active" to 27, "fresh" to 6, "minutes" to 8420, "completed" to 19, "books" to 133, "answers" to 14, "posts" to 22, "reports" to 1), "quiz" to org.json.JSONArray((0L..6L).map { obj("day" to today.minusDays(it).toString(), "count" to (14 - it).toInt()) }), "plans" to org.json.JSONArray(), "reports" to org.json.JSONArray(), "posts" to org.json.JSONArray())
                 path.startsWith("admin/majlis?") -> circle().put("wards", org.json.JSONArray((0..3).map { obj("part" to it, "done" to 21 - it * 4, "answered" to 18 - it * 4, "correct" to 13 - it * 3) })).put("questions", org.json.JSONArray((0..4).map { question(true).put("part", it) }))
                     .put("flags", org.json.JSONArray(listOf(obj("id" to "b9", "name" to "زائر", "body" to "إعلان لا صلة له بالكتاب"))))
                 else -> throw ServiceError("network")
@@ -253,17 +270,21 @@ class WalkTest {
             @Suppress("UNCHECKED_CAST") (f.get(s) as androidx.compose.runtime.MutableState<org.json.JSONObject?>).value = obj("id" to "test", "name" to "أحمد", "token" to "test")
             s.set("hello", true); s.admin = true; s.showCircle(circle())
         }
-        rest(90); if (seen("كم تقرأ كل يوم")) { tap("ابدأ"); rest(40) }
+        rest(90); if (seen("كم من الوقت تريد أن تقرأ")) { tap("ابدأ"); rest(40) }
         wait("اليوم"); settle(); drag(.5f, .8f, .5f, .45f); shot("m-today"); look("مجلس القراءة"); tap("مجلس القراءة"); rest(40); settle(); drag(.5f, .3f, .5f, .9f); shot("m-council"); drag(.5f, .8f, .5f, .25f); shot("m-council-2"); drag(.5f, .8f, .5f, .2f); shot("m-council-3")
         drag(.5f, .2f, .5f, .9f); drag(.5f, .2f, .5f, .9f); tap("كيف تُحسب النقاط؟"); rest(30); shot("m-points"); back()
-        look("اقرأ الورد"); tap("اقرأ الورد"); rest(70); waitPage(); shot("m-reading")
+        look("اقرأ الورد"); tap("اقرأ الورد"); rest(70); waitPage()
+        if (seen("المس الوسط")) { if (seen("بقي ٤ صفحات") || seen("بقي ٣ صفحات")) failures += "the ward button covers the first look"; tap("ابدأ القراءة"); rest(50) }
+        shot("m-reading")
         val end = System.currentTimeMillis() + 60000
         while (!seen("أتممت الورد") && System.currentTimeMillis() < end) { touch(.1f, .5f); rest(26) }
         shot("m-ward-end"); tap("أتممت الورد", settle = 10); shot("m-gained"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); rest(40); wait("سؤال الورد"); shot("m-ward")
-        tap("برأس المال الذي ينقص كل لحظة"); rest(60); shot("m-answered"); drag(.5f, .75f, .5f, .35f); shot("m-benefits"); drag(.5f, .8f, .5f, .3f); shot("m-benefits-2")
+        tap("برأس المال الذي ينقص كل لحظة"); rest(60); shot("m-answered"); drag(.5f, .75f, .5f, .35f); shot("m-benefits"); drag(.5f, .8f, .5f, .3f); shot("m-benefits-2"); tap("أبلغ"); rest(30); shot("m-flag"); if (!seen("احظر")) failures += "a writer cannot be blocked"; tap("تراجع"); rest(30)
         runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("سأجعل أول ساعة من يومي للقراءة قبل أي شاشة") }.onFailure { failures += "no benefit field" }; rest(20); look("انشرها في المجلس"); tap("انشرها في المجلس"); rest(60); shot("m-posted"); back(); rest(30)
         repeat(5) { drag(.5f, .8f, .5f, .2f) }; tap("إدارة هذا المجلس"); rest(40); shot("m-desk"); drag(.5f, .8f, .5f, .3f); shot("m-desk-2"); drag(.5f, .3f, .5f, .9f); tap("الورد الأول"); rest(30); shot("m-question"); back(); back(); rest(20); back(); rest(20)
-        tap("حسابي"); rest(40); look("إدارة المبادرة"); tap("إدارة المبادرة"); rest(40); tap("مجلس جديد"); rest(30); shot("m-new"); tap("كتاب ورقي"); rest(10)
+        tap("حسابي"); rest(40); look("إدارة المبادرة"); tap("إدارة المبادرة"); rest(40); shot("m-admin"); drag(.5f, .8f, .5f, .2f); shot("m-admin-2"); drag(.5f, .8f, .5f, .2f); shot("m-admin-3"); repeat(3) { drag(.5f, .2f, .5f, .9f) }
+        tap("البلاغات"); rest(20); if (!seen("ما أفضل أوقات الحفظ عند المتقدمين؟")) failures += "no reported answer"; shot("m-admin-flags"); tap("أزله"); rest(20); tap("أكّد"); rest(30); if (seen("ما أفضل أوقات الحفظ عند المتقدمين؟")) failures += "the reported answer stayed"
+        tap("مجلس جديد"); rest(30); shot("m-new"); tap("كتاب ورقي"); rest(10)
         for ((i, v) in listOf("أدب الطلب", "الشوكاني", "1", "180").withIndex()) runCatching { c.onAllNodes(hasSetTextAction())[i].performTextReplacement(v) }.onFailure { failures += "new majlis field $i" }
         rest(20); drag(.5f, .8f, .5f, .3f); shot("m-new-2"); tap("اعقد المجلس"); rest(30); shot("m-new-sure"); back()
         ui { it.showCircle(circle().put("done", org.json.JSONArray((0 until 10).map { i -> obj("part" to i, "choice" to 1, "wrote" to 1) })).put("days", days(today.minusDays(9))).put("points", 214).put("rank", 1)) }

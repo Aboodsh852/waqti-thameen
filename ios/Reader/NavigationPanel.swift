@@ -49,7 +49,7 @@ struct NavigationPanel: View {
                 ForEach(quotes) { quote in
                     Button { reader.seek(quote.spot, store: store, mark: quote.text) } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(quote.text).font(.manuscript(20)).lineLimit(4).foregroundColor(Ink.text)
+                            Text(quote.text.upTo(120)).font(.manuscript(20)).lineLimit(7).foregroundColor(Ink.text)
                             Text(quote.place).font(.waqti(13)).foregroundColor(Ink.brass)
                         }.tile(Ink.swatch(quote.color).opacity(0.13)).multilineTextAlignment(.leading)
                     }.buttonStyle(Pressed())
@@ -94,7 +94,7 @@ struct SessionPanel: View {
                 NextGlass(dark: true)
             }
             .padding(15).frame(maxWidth: .infinity)
-            .background(NightSky(horizon: 0.72, style: store.sky))
+            .background(NightSky(horizon: 0.72, style: store.sky, words: CGRect(x: 0, y: 0.5, width: 1, height: 0.5), moon: CGPoint(x: 0.13, y: 0.17), lowSun: false))
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             Facts([(ar(store.sitting?.seen.count ?? 0), "صفحات"), (ar(store.sitting?.words ?? 0), "كلمة"),
                    (ar(store.minutes), "دقيقة اليوم")]).tile()

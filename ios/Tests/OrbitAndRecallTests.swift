@@ -1,3 +1,4 @@
+import Metal
 import XCTest
 @testable import Waqti
 
@@ -24,11 +25,25 @@ final class OrbitAndRecallTests: XCTestCase {
         }
     }
 
-    func testOpeningHourglassSettlesBeforeTheStreamStarts() {
-        XCTAssertEqual(OpeningLayout.turn(-0.25), 0)
-        XCTAssertEqual(OpeningLayout.turn(0.58), 0.5, accuracy: 0.0001)
-        XCTAssertEqual(OpeningLayout.turn(1.06), 1, accuracy: 0.0001)
-        XCTAssertEqual(OpeningLayout.turn(1.84), 1)
+    /// every phone and tablet, and every moment of the drawing: the hourglass at first and the whole mark at last are never cut
+    func testOpeningKeepsTheWholeMarkInSight() {
+        XCTAssertNotNil(Assets.url("opening_night", "webp", folder: "Brand"))
+        XCTAssertGreaterThan(OpeningMark.path(Assets.text("opening_word", "path", folder: "Brand")).boundingBox.width, 100)
+        for (w, h) in [(320.0, 568.0), (375, 667), (430, 932), (834, 1194), (1366, 1024), (852, 393)] {
+            for moment in [0, 1.5, 1.8, 2.2, 2.6, 2.95, 3.3, 5] {
+                let eye = OpeningEye(width: w, height: h, at: moment), whole = moment >= 2.95
+                XCTAssertGreaterThanOrEqual(eye.py(40), 0)
+                XCTAssertLessThanOrEqual(eye.py(whole ? 1520 : 770), h)
+                XCTAssertGreaterThanOrEqual(eye.px(whole ? 75 : 375), 0)
+                XCTAssertLessThanOrEqual(eye.px(whole ? 1190 : 830), w)
+            }
+        }
+    }
+
+    func testOpeningSandIsBuiltWhereThereIsAGraphicsCard() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("no graphics card here") }
+        XCTAssertNoThrow(try device.makeLibrary(source: SandEngine.source, options: nil))
+        XCTAssertNotNil(SandEngine(device: device, clock: OpeningClock()))
     }
 
     func testTimebaseAtLastMillisecondAndAfterPause() {

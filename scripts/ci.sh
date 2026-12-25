@@ -17,7 +17,7 @@ git read-tree HEAD; git add -A 2>/dev/null
 bad=$(git ls-files | grep -E '(^|/)(Admin\.txt|\.dev\.vars|.*\.jks|.*\.keystore)$' || true)
 [ -z "$bad" ] || { echo "REFUSED, secret files in snapshot: $bad"; exit 1; }
 sha=$(git commit-tree "$(git write-tree)" -p HEAD -m "ci snapshot"); rm -f "$GIT_INDEX_FILE"; unset GIT_INDEX_FILE
-git push -qf origin "$sha:refs/heads/ci/$run"; echo "sent $sha"
+for try in 1 2 3 4 5 6; do git push -qf origin "$sha:refs/heads/ci/$run" && break; [ $try = 6 ] && exit 1; sleep $((try * 10)); done; echo "sent $sha"
 for i in $(seq 1 120); do
   sleep 20
   git fetch -q --depth 1 origin +refs/heads/ci-results:refs/ci/results 2>/dev/null || continue
@@ -25,4 +25,4 @@ for i in $(seq 1 120); do
 done
 [ -n "${msg:-}" ] || { echo "no result yet: see the repository's Actions tab"; exit 1; }
 rm -rf "$out"; mkdir "$out"; git archive refs/ci/results | tar -x -C "$out"
-echo "$msg"; grep -hE "^e: |went wrong|FAILED|AssertionError" -A2 .ci/build/build.txt .ci/shots/walk.txt | head -60 || true; cat .ci/shots/missing*.txt 2>/dev/null || true
+echo "$msg"; grep -hE "^e: |went wrong|FAILED|AssertionError" -A2 .ci/build/build.txt .ci/shots/walk*.txt | head -60 || true; cat .ci/shots/missing*.txt 2>/dev/null || true

@@ -53,7 +53,7 @@ fun Halls(import: () -> Unit) {
                 Row(Modifier.weight(1.22f).heightIn(min = 62.dp).press { n.open("quotes") }
                     .background(P.cream, round).padding(horizontal = 8.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     Icon(I.FormatQuote, null, Modifier.size(20.dp), P.amber)
-                    Txt("مقتطفاتي · ${ar(s.quotes.size)}", 14, P.amber, true, center = true)
+                    Txt(if (s.quotes.isEmpty()) "مقتطفاتي" else "مقتطفاتي · ${ar(s.quotes.size)}", 14, P.amber, true, center = true)
                 }
             }
         }
@@ -100,7 +100,7 @@ private fun HallCard(i: Int, mod: Modifier) {
                 x += ww + 2.dp.toPx()
             }
         }
-        Column(Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) { Head(hall.title, 16, lines = 1); Txt(ar("%,d".format(java.util.Locale.ROOT, total).replace(',', '٬')) + " كتابًا", 12, P.muted) }
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) { Head(hall.title, 16, lines = 1); Txt(booksWord(total), 12, P.muted) }
     }
 }
 
@@ -156,11 +156,13 @@ fun HallPage(index: Int, age: Boolean) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column((if (lines) Modifier else Modifier.layoutWide(12.dp)).padding(bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
                 if (cats.size > 1) LazyRow(fill, contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(listOf(0) + cats) { c -> Chip(if (c == 0) "الكل" else categories[c], c == cat) { cat = c } } }
-                Txt(listOf("ترتيب الشاملة", "الأقدم أولًا", "الأقصر أولًا", "أبجديًّا")[order], 13, P.amber, true, side.press { order = (order + 1) % 4 }.padding(vertical = 6.dp))
+                Row(side.press { order = (order + 1) % 4 }.semantics(true) { contentDescription = "غيّر الترتيب" }.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Icon(I.Filter, null, Modifier.size(17.dp), P.amber); Txt(listOf("ترتيب المكتبة", "الأقدم أولًا", "الأقصر أولًا", "أبجديًّا")[order], 13, P.amber, true)
+                }
             }
         }
         items(books, key = { it.id }) { b ->
-            if (lines) Box(side) { BookLine(b) }
+            if (lines) Box(side) { BookLine(b, topic = age) }
             else Column(Modifier.padding(horizontal = 11.dp, vertical = 10.dp).press { n.open("book", b) }.semantics(true) { contentDescription = b.title + "، " + b.author }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 Binding(b, Modifier.fillMaxWidth()); Spacer(Modifier.height(2.dp)); if (s.progress(b) > 0f) Meter(s.progress(b), height = 3) else Txt(b.author, 11, P.muted, lines = 1, center = true, tall = 1.4f)
             }
@@ -184,15 +186,28 @@ fun PathPage(i: Int) {
     }
 }
 
+/** ما بحث عنه القارئ، على هاتفه وحده. */
+private class Sought(ctx: android.content.Context) {
+    private val p = ctx.getSharedPreferences("sought", 0)
+    fun list() = p.getString("all", "").orEmpty().split('\n').filter { it.isNotBlank() }
+    fun add(t: String): List<String> { val v = t.trim().replace('\n', ' ').take(80); if (v.length < 2) return list(); val all = (listOf(v) + list().filter { it != v }).take(8); p.edit().putString("all", all.joinToString("\n")).apply(); return all }
+    fun clear(): List<String> { p.edit().clear().apply(); return emptyList() }
+}
+
 // ================================================================ البحث
 @Composable
 fun Search(start: String = "", deep: Boolean = false) {
     val s = lib
     val n = nav
+    val ctx = LocalContext.current
     var q by rememberSaveable { mutableStateOf(start) }
     var inside by rememberSaveable { mutableIntStateOf(if (deep) 1 else 0) }
     var hall by rememberSaveable { mutableIntStateOf(0) }
     var books by remember { mutableStateOf<List<Book>>(emptyList()) }
+    var near by remember { mutableStateOf<List<Book>>(emptyList()) }
+    val sought = remember { Sought(ctx) }
+    var past by remember { mutableStateOf(sought.list()) }
+    fun keep(t: String) { past = sought.add(t) }
     var hits by remember { mutableStateOf<List<Hit>?>(null) }
     var more by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
@@ -201,7 +216,7 @@ fun Search(start: String = "", deep: Boolean = false) {
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val keys = LocalSoftwareKeyboardController.current
-    LaunchedEffect(q, s.ready) { delay(140); books = withContext(Dispatchers.Default) { Shamela.find(q) } }
+    LaunchedEffect(q, s.ready) { delay(140); val found = withContext(Dispatchers.Default) { Shamela.find(q) }; near = if (found.isEmpty() && q.trim().length > 2) withContext(Dispatchers.Default) { Shamela.near(q) } else emptyList(); books = found }
     suspend fun look(next: Int) {
         busy = true; error = ""
         try {
@@ -210,7 +225,7 @@ fun Search(start: String = "", deep: Boolean = false) {
             more = r.more; page = next
         } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) } finally { busy = false }
     }
-    LaunchedEffect(term, hall, inside) { if (inside == 1 && term.length > 1) { hits = null; look(1) } }
+    LaunchedEffect(term, hall, inside) { if (inside == 1 && term.length > 1) { keep(term); hits = null; look(1) } }
     val list = rememberLazyListState()
     Strip(list)
     LazyColumn(Modifier.fillMaxSize().background(P.bg).imePadding(), list, verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -218,9 +233,22 @@ fun Search(start: String = "", deep: Boolean = false) {
         item { Box(side) { Field(q, if (inside == 0) "عنوان كتاب أو اسم مؤلف" else "كلمة أو عبارة داخل الكتب", icon = I.Search, done = { keys?.hide(); term = q.trim(); if (inside == 0 && books.isEmpty()) inside = 1 }) { q = it } } }
         item { Chips(listOf("أسماء الكتب", "داخل النصوص"), inside, fill.then(side)) { inside = it; if (it == 1 && q.isNotBlank()) { keys?.hide(); term = q.trim() } } }
         if (inside == 0) {
-            if (q.isBlank()) item { Txt("جرّب «صيد الخاطر» أو «النووي» أو «رحلة».", 14, P.muted, mod = side) }
-            else if (books.isEmpty()) item { Column(side, Arrangement.spacedBy(12.dp)) { Txt("لا يوجد كتاب بهذا الاسم.", 15); Big("ابحث عنه داخل النصوص", I.ManageSearch, kind = 1) { keys?.hide(); inside = 1; term = q.trim() } } }
-            items(books, key = { it.id }) { Box(side) { BookLine(it) } }
+            if (q.isBlank()) {
+                item { Column(side.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { Txt("جرّب", 14, P.muted); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("صيد الخاطر", "النووي", "رحلة").forEach { t -> Chip(t, false) { q = t } } } } }
+                if (past.isNotEmpty()) {
+                    item { Box(side.padding(top = 14.dp)) { Section("بحثت عنه من قبل", "امسحه") { past = sought.clear() } } }
+                    items(past, key = { "past-$it" }) { t -> Box(side) { Line(I.History, t) { q = t } } }
+                }
+            } else {
+                val shown = books.ifEmpty { near }
+                if (books.isEmpty()) item { Txt(if (near.isEmpty()) "لا كتاب ولا مؤلف بهذا الاسم." else "لا كتاب بهذا الاسم. أقربها إليه:", 15, P.muted, mod = side.padding(top = 4.dp)) }
+                items(shown, key = { it.id }) { b -> Box(side) { BookLine(b) { keep(q); n.open("book", b) } } }
+                // ليست الأسماء كل ما في المكتبة: الكلمات نفسها داخل النصوص، أو سؤال عنها
+                item { Column(side.padding(top = 4.dp)) {
+                    Line(I.ManageSearch, "ابحث عن «${q.trim()}» داخل النصوص") { keys?.hide(); inside = 1; term = q.trim() }
+                    if (q.trim().length > 2) Line(I.Ask, "اسأل الكتب عن «${q.trim()}»") { keep(q); n.open("answer", text = question(q.trim()).toString()) }
+                } }
+            }
         } else {
             item { LazyRow(fill, contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(listOf("كل المجالات") + halls.map { it.title }) { i, t -> Chip(t, i == hall) { hall = i } } } }
             if (error.isNotEmpty()) item { Box(side) { Oops(error) { scope.launch { look(page) } } } }
@@ -275,7 +303,7 @@ fun MyShelf(import: () -> Unit) {
             else list.forEach { BookLine(it) }
         }
         Spacer(Modifier.height(8.dp))
-        Big("مقتطفاتي ${ar(s.quotes.size)}", I.FormatQuote, kind = 1) { n.open("quotes") }
+        Big(if (s.quotes.isEmpty()) "مقتطفاتي" else "مقتطفاتي ${ar(s.quotes.size)}", I.FormatQuote, kind = 1) { n.open("quotes") }
     }
 }
 
@@ -287,7 +315,7 @@ fun QuoteTile(q: org.json.JSONObject) {
     val n = nav
     val line = inks[q.optInt("c").coerceIn(0, 3)]
     Column(fill.press { n.ask("quote", text = q.optString("i")) }.background(P.cream, RoundedCornerShape(20.dp)).padding(horizontal = 17.dp, vertical = 14.dp), Arrangement.spacedBy(6.dp)) {
-        Txt(q.optString("x"), 18, P.ink, lines = 7, font = Taha, tall = 1.85f)
+        Excerpt(q.optString("x"), 18, 7, 1.85f)
         if (q.optString("k").isNotBlank()) Txt(q.optString("k"), 14, P.link)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(line, CircleShape)); Txt(listOf(q.optString("t"), q.optString("n")).filter { it.isNotBlank() }.joinToString("، "), 12, P.amber, lines = 1)
@@ -308,7 +336,7 @@ fun Quotes() {
         item { Crown("مقتطفاتي", extra = { if (s.quotes.isNotEmpty()) Round(I.Share, "صدّر المقتطفات", Color.White, Color.White.copy(.13f)) { shareText(ctx, s.quotes.joinToString("\n\n") { x -> "«${x.optString("x")}»\n${listOf(x.optString("t"), x.optString("a"), x.optString("n")).filter { it.isNotBlank() }.joinToString("، ")}" + (x.optString("k").takeIf { it.isNotBlank() }?.let { "\nخاطرتي: $it" } ?: "") }) } }) }
         if (s.due().isNotEmpty()) item { Box(side) { Big("راجع ${ar(s.due().size)} اليوم", I.Cards, kind = 2) { n.open("review") } } }
         if (s.quotes.size > 4) item { Box(side) { Field(q, "ابحث في مقتطفاتك", icon = I.Search) { q = it } } }
-        if (s.quotes.isEmpty()) item { Txt("أثناء القراءة اضغط مطوّلًا على أي فقرة لتحفظها هنا مع اسم الكتاب ورقم الصفحة.", 15, P.muted, mod = side) }
+        if (s.quotes.isEmpty()) item { Txt("أثناء القراءة اضغط مطوّلًا ثم اسحب إصبعك لتحدّد ما شئت، واختر لونًا فيُحفظ هنا مع اسم الكتاب ورقم الصفحة.", 15, P.muted, mod = side) }
         items(shown, key = { it.optString("i") }) { Box(side) { QuoteTile(it) } }
         item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
     }
@@ -330,7 +358,7 @@ fun QuoteSheet(id: String) {
                 if (text != q.optString("k")) s.thought(id, text)
                 s.find(q.optString("b"))?.let { n.read(it, q.optInt("p"), q.optString("x")) } ?: run { s.notice = "هذا الكتاب لم يعد متاحًا" }
             }
-            Big("بطاقة", I.Image, Modifier.weight(1f), 1) { shareCard(ctx, q.optString("x"), q.optString("t"), listOf(q.optString("a"), q.optString("n")).filter { it.isNotBlank() }.joinToString("، ")) }
+            Big("بطاقة", I.Image, Modifier.weight(1f), 1) { if (text != q.optString("k")) s.thought(id, text); n.sheet = null; shareCard(q.optString("x"), q.optString("t"), listOf(q.optString("a"), q.optString("n")).filter { it.isNotBlank() }.joinToString("، ")) }
         }
         Txt("احذف المقتطف", 14, Color(0xffB4483F), true, Modifier.press { s.dropQuote(id); n.sheet = null }.padding(8.dp))
     }
@@ -347,7 +375,11 @@ fun BookPage(b: Book) {
     var go by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(b.id, go) {
-        if (b.sh > 0) { error = ""; try { card = Shamela.card(b.sh) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) } }
+        if (b.sh > 0) {
+            try { card = Shamela.card(b.sh); error = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = message(e) }
+            // الصفحات الأولى تصل والقارئ ينظر في الغلاف، فيفتح الكتاب بلا انتظار
+            card?.let { k -> val at = s.int("pos-" + b.id) + 1; try { for (p in at..minOf(k.pages, at + 2)) Shamela.page(b.sh, p, s.int("vowels", 1) == 1) } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+        }
     }
     val started = s.int("total-" + b.id) > 0
     val list = rememberLazyListState()
@@ -383,10 +415,10 @@ fun BookPage(b: Book) {
                 Round(if (s.saved(b)) I.Bookmark else I.BookmarkBorder, if (s.saved(b)) "محفوظ" else "احفظ", if (s.saved(b)) P.gold else P.link, size = 50) { s.save(b) }
             }
         }
-        val pages = card?.pages ?: s.int("total-" + b.id)
+        val pages = card?.pages ?: s.int("total-" + b.id).takeIf { it > 0 } ?: b.length
         if (pages > 0) item {
             val pace = s.pace(b).let { if (it > 0) it else 75 }
-            Box(side) { Facts(ar(pages) to "صفحة", hours((pages.toLong() * pace / 60).toInt().coerceAtLeast(1)) to "زمن القراءة", (if (s.int("bs-" + b.id) >= 60) hours(s.int("bs-" + b.id) / 60) to "قرأت فيه" else if (b.death > 0) ar(century(b.death)) to "القرن" else ar(b.volumes) to "الأجزاء")) }
+            Box(side) { Facts(ar(pages) to unit(pages, "صفحات", "صفحة"), hours((pages.toLong() * pace / 60).toInt().coerceAtLeast(1)) to "زمن القراءة", (if (s.int("bs-" + b.id) >= 60) hours(s.int("bs-" + b.id) / 60) to "قرأت فيه" else if (b.death > 0) ar(century(b.death)) to "القرن" else ar(b.volumes) to "الأجزاء")) }
         }
         if (started && !b.club) item {
             Column(side, Arrangement.spacedBy(7.dp)) { Meter(s.progress(b)); Txt(if (s.done(b)) "ختمت هذا الكتاب" else "وصلت إلى الصفحة ${ar(s.int("pos-" + b.id) + 1)} من ${ar(s.int("total-" + b.id))}", 13, P.muted) }
@@ -399,6 +431,7 @@ fun BookPage(b: Book) {
                 Small(if (s.done(b)) "لم أختمه" else "ختمته", I.TaskAlt, Modifier.weight(1f)) { if (!s.done(b)) { s.finish(b, true); n.open("finished", b) } else s.finish(b, false) }
             }
         }
+        if (b.sh > 0 && card != null) item { KeepLine(b, card!!.pages, fill.then(side)) }
         if (b.sh > 0) {
             item { Chips(listOf("الفهرس", "عن الكتاب", "آراء القرّاء"), tab, fill.then(side)) { tab = it } }
             if (error.isNotEmpty() && tab < 2) item { Box(side) { Oops(error) { go++ } } }
@@ -416,7 +449,7 @@ fun BookPage(b: Book) {
                     1 -> item {
                         Column(side, Arrangement.spacedBy(8.dp)) {
                             k.about.split('\n').filter { it.isNotBlank() }.forEach { line -> Txt(ar(line.trim()), 16, P.ink, font = Taha, tall = 1.85f) }
-                            Offline(b, k)
+                            Forget(b)
                         }
                     }
                     else -> item { Column(side, Arrangement.spacedBy(12.dp)) { Feed(b) } }
@@ -475,33 +508,12 @@ fun Contents(b: Book, k: ShCard, now: Int, open: (Int) -> Unit) {
     }
 }
 
-/** حفظ صفحات قادمة للقراءة بلا اتصال، بتمهّل لا يثقل على موقع الشاملة. */
+/** لمن أراد مساحة: يحذف ما حُفظ من هذا الكتاب وحده. */
 @Composable
-private fun Offline(b: Book, k: ShCard) {
-    val s = lib
+private fun Forget(b: Book) {
     val scope = rememberCoroutineScope()
     var kept by remember { mutableIntStateOf(Shamela.stored(b.sh)) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    var done by remember { mutableIntStateOf(0) }
-    val from = s.int("pos-" + b.id) + 1
-    val ahead = (from..minOf(k.pages, from + 99)).toList()
-    Head("القراءة بلا اتصال", 17, mod = Modifier.padding(top = 10.dp))
-    Txt("كل صفحة تفتحها تبقى محفوظة على هاتفك. المحفوظ من هذا الكتاب ${pagesWord(kept)}.".replace("٠ صفحة", "لا شيء بعد"), 14, P.muted)
-    if (job != null) { Meter(done.toFloat() / ahead.size); Big("أوقف الحفظ", kind = 1) { job?.cancel(); job = null } }
-    else Row(fill, Arrangement.spacedBy(10.dp)) {
-        Big("احفظ ${pagesWord(ahead.size)} قادمة", I.DownloadForOffline, Modifier.weight(1f), 1) {
-            done = 0
-            job = scope.launch {
-                try {
-                    ahead.forEach { p ->
-                        if (!Shamela.has(b.sh, p)) { try { Shamela.page(b.sh, p) } catch (e: ServiceError) { }; delay(220) }
-                        done++
-                    }
-                } catch (e: java.io.IOException) { s.notice = message(e) } finally { job = null; kept = Shamela.stored(b.sh) }
-            }
-        }
-        if (kept > 0) Round(I.DeleteOutline, "احذف الصفحات المحفوظة", size = 50) { scope.launch { withContext(Dispatchers.IO) { Shamela.forget(b.sh) }; kept = 0 } }
-    }
+    if (kept > 0) Txt("احذف المحفوظ منه على الهاتف (${pagesWord(kept)})", 14, P.link, true, Modifier.press { scope.launch { withContext(Dispatchers.IO) { Shamela.forget(b.sh) }; kept = 0 } }.padding(vertical = 10.dp))
 }
 
 @Composable

@@ -113,6 +113,7 @@ fun Feed(book: Book?) {
         val mine = p.getInt("mine") == 1
         Sheet(if (mine) "احذف مشاركتك؟" else "أبلغ عن المشاركة وأخفها؟", { confirm = null }) {
             Big(if (mine) "احذف" else "أبلغ وأخفِ", enabled = !s.busy) { s.runTask { request(if (mine) "remove" else "report", obj("id" to p.getString("id")), s.token); confirm = null; update++ } }
+            if (!mine) Big("احظر ${p.getString("name")}", kind = 1, enabled = !s.busy) { s.runTask { request("block", obj("post" to p.getString("id")), s.token); confirm = null; update++; s.notice = "لن ترى ما يكتبه بعد الآن، ولن يرى ما تكتب" } }
             Big("تراجع", kind = 1) { confirm = null }
         }
     }
@@ -143,8 +144,8 @@ fun Account() {
             }
         }
         Row(fill.press { n.open("journey") }, Arrangement.SpaceBetween) {
-            Fact(hours(s.allMinutes), "قرأت", color = white, quiet = white.copy(.76f)); Fact(ar(s.streak), "أيام متتابعة", color = white, quiet = white.copy(.76f))
-            if (s.finished > 0) Fact(ar(s.finished), "كتب ختمتها", color = white, quiet = white.copy(.76f)) else Fact(ar(s.allPages), "صفحة", color = white, quiet = white.copy(.76f)); Fact(ar(s.grains), "حبّة", color = P.honey, quiet = white.copy(.76f))
+            Fact(hours(s.allMinutes), "قرأت", color = white, quiet = white.copy(.76f)); Fact(ar(s.streak), unit(s.streak, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع"), color = white, quiet = white.copy(.76f))
+            if (s.finished > 0) Fact(ar(s.finished), unit(s.finished, "كتب ختمتها", "كتابًا ختمته", "كتاب ختمته"), color = white, quiet = white.copy(.76f)) else Fact(ar(s.allPages), unit(s.allPages, "صفحات", "صفحة"), color = white, quiet = white.copy(.76f)); Fact(ar(s.grains), unit(s.grains, "حبّات", "حبّة"), color = P.honey, quiet = white.copy(.76f))
         }
     }) {
         if (s.conflict) Big("راجع التعارض", I.Info) { n.ask("conflict") }
@@ -180,6 +181,7 @@ fun Account() {
         }
         if (!s.logged) { Section("حساب للقراءة معًا"); SignIn() }
         Column(Modifier.padding(top = 10.dp)) {
+            if (s.logged) Line(I.Forum, "المحظورون") { n.open("blocks") }
             Line(I.Info, "عن وقتي ثمين") { n.open("about") }
             if (s.logged) Line(I.Logout, "تسجيل الخروج") { s.runTask { s.leave(); n.go(0) } }
             if (s.logged && !s.admin) Line(I.DeleteOutline, "احذف الحساب وبياناته", "", red, red) { n.ask("delete") }
@@ -233,7 +235,12 @@ private fun SignIn() {
         Field(identifier, if (phone) "الرقم مع رمز الدولة ‎+962" else "البريد الإلكتروني", keyboard = if (phone) KeyboardType.Phone else KeyboardType.Email) { identifier = it }
         Txt(if (phone) "استخدم البريد بدلًا منه" else "استخدم رقم الهاتف بدلًا منه", 14, P.link, true, Modifier.press { phone = !phone; identifier = "" }.padding(vertical = 4.dp))
         Field(password, "كلمة المرور، ١٢ حرفًا على الأقل", 128, secret = true) { password = it }
-        if (register) Txt("احفظ كلمة المرور جيدًا، فلا يمكن استعادتها في هذه النسخة.", 14, P.muted)
+        if (register) {
+            val browser = LocalUriHandler.current
+            Txt("احفظ كلمة المرور جيدًا، فلا يمكن استعادتها.", 14, P.muted)
+            Txt("بإنشاء الحساب توافق على شروط الاستخدام وقواعد المجلس، ولا مكان فيه للإساءة.", 13, P.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { Txt("الشروط والقواعد", 14, P.link, true, Modifier.press { browser.openUri(PAGES + "terms") }.padding(vertical = 4.dp)); Txt("سياسة الخصوصية", 14, P.link, true, Modifier.press { browser.openUri(PAGES + "privacy") }.padding(vertical = 4.dp)) }
+        }
         Big(if (register) "أنشئ الحساب" else "ادخل", enabled = !s.busy && identifier.isNotBlank() && password.trim().length >= 12 && (!register || name.trim().length > 1)) {
             s.runTask { s.auth(if (register) "register" else "login", obj("identifier" to identifier, "name" to name, "password" to password)); password = "" }
         }
@@ -263,6 +270,26 @@ fun ConflictSheet() {
     }
 }
 
+/** الصفحات العامة: السياسة والشروط والدعم وحذف الحساب. */
+const val PAGES = "https://waqti.alerteqaa.org/"
+
+/** من حظره القارئ، ليرفع الحظر عنه إن شاء. */
+@Composable
+fun Blocks() {
+    val s = lib
+    var list by remember { mutableStateOf<List<JSONObject>?>(null) }
+    var error by remember { mutableStateOf("") }
+    var go by remember { mutableIntStateOf(0) }
+    LaunchedEffect(go) { error = ""; try { list = arr(request("blocks", null, s.token).optJSONArray("items")) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = message(e) } }
+    Page("المحظورون") {
+        Txt("لا ترى ما يكتبه من حظرته، ولا يرى ما تكتب.", 15, P.muted)
+        if (error != "") Oops(error) { go++ }
+        else if (list == null) Wait("نقرأ القائمة")
+        else if (list!!.isEmpty()) Txt("لم تحظر أحدًا.", 16)
+        list?.forEach { x -> Tile { Row(fill, verticalAlignment = Alignment.CenterVertically) { Txt(x.getString("name"), 16, P.ink, true, Modifier.weight(1f)); Txt("ارفع الحظر", 14, P.link, true, Modifier.press(!s.busy) { s.runTask { request("unblock", obj("id" to x.getString("id")), s.token); go++ } }.padding(8.dp)) } } }
+    }
+}
+
 @Composable
 fun About() {
     val browser = LocalUriHandler.current
@@ -285,6 +312,11 @@ fun About() {
         }
         Big("قناة المبادرة", I.OpenInNew) { browser.openUri(CHANNEL) }
         Big("أرشيف المبادرة في جمعية الارتقاء", I.History, kind = 1) { browser.openUri("https://alerteqaa.org/archive/p-waqti-thameen") }
-        Txt("نسخة تجريبية. متابعة الأوراد هنا لا تسجّلك في سحوبات الجمعية.", 14, P.muted)
+        Column {
+            Line(I.Lock, "سياسة الخصوصية") { browser.openUri(PAGES + "privacy") }
+            Line(I.Forum, "شروط الاستخدام وقواعد المجلس") { browser.openUri(PAGES + "terms") }
+            Line(I.Info, "الدعم والتواصل") { browser.openUri(PAGES + "support") }
+        }
+        Txt("متابعة الأوراد هنا لا تسجّلك في سحوبات الجمعية.", 14, P.muted)
     }
 }

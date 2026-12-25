@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path')
-const data=path.resolve(__dirname,'../../ios/Resources')+path.sep
+const data=path.resolve(__dirname,'../../ios/Content')+path.sep
 let html=fs.readFileSync(path.join(__dirname,'clock.html'),'utf8')
 const url=(n,type)=>'data:'+type+';base64,'+fs.readFileSync(data+n).toString('base64')
 for(let [k,v] of Object.entries({PLEX:'plex',BOLD:'plexbold',TITLE:'kingdom'}))html=html.replace('__'+k+'__',url('Fonts/'+v+'.ttf','font/ttf'))

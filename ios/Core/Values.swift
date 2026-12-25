@@ -66,6 +66,42 @@ func ar(_ value: Any) -> String {
     })
 }
 
+/// ٨٬٥٩٨
+func grouped(_ n: Int) -> String { n < 1000 ? ar(n) : ar(n / 1000) + "٬" + ar(String(format: "%03d", n % 1000)) }
+/// A counted noun. pagesCounted and booksCounted follow a verb or a preposition (صفحتين), pagesNamed and booksNamed stand alone (صفحتان).
+func counted(_ n: Int, one: String, two: String, few: String, many: String) -> String {
+    switch n {
+    case 1: return one
+    case 2: return two
+    default: return grouped(n) + " " + ((3...10).contains(n % 100) ? few : many)
+    }
+}
+/// The noun alone, when its number stands above it: ٣ أيام، ٦٣ يومًا، ١٠٠ يوم.
+func unit(_ n: Int, _ few: String, _ many: String, _ one: String? = nil) -> String {
+    switch n % 100 {
+    case 3...10: return few
+    case 11...99: return many
+    default: return one ?? many
+    }
+}
+/// A rough length in everyday words, after «نحو»: ساعتين ونصف.
+func roughly(_ minutes: Int) -> String {
+    let half = (minutes + 15) / 30, h = half / 2, more = half % 2 == 1 ? " ونصف" : ""
+    switch (half, h) {
+    case (0, _): return "ربع ساعة"
+    case (_, 0): return "نصف ساعة"
+    case (_, 1): return "ساعة" + more
+    case (_, 2): return "ساعتين" + more
+    default: return ar(h) + " " + unit(h, "ساعات", "ساعة") + more
+    }
+}
+/// Words between quotation marks. A line that begins with a mark has no direction of its own, so it is told: right to left.
+func quoted(_ text: String) -> String { "\u{200F}«\(text)»\u{200F}" }
+func pagesCounted(_ n: Int) -> String { counted(n, one: "صفحة واحدة", two: "صفحتين", few: "صفحات", many: "صفحة") }
+func pagesNamed(_ n: Int) -> String { counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة") }
+func booksNamed(_ n: Int) -> String { counted(n, one: "كتاب واحد", two: "كتابان", few: "كتب", many: unit(n, "كتب", "كتابًا", "كتاب")) }
+func booksCounted(_ n: Int) -> String { counted(n, one: "كتاب واحد", two: "كتابين", few: "كتب", many: "كتابًا") }
+
 func durationText(_ minutes: Int) -> String {
     let h = minutes / 60
     let m = minutes % 60
@@ -93,6 +129,15 @@ extension String {
     var number: Int? { Int(trimmed.latinDigits).map { $0.bounded(-2_147_483_648...2_147_483_647) } }
 
     // Kotlin String.length and NSRange both use UTF-16. Keep whole characters at field limits.
+    /// For the screen only, never for copied text: a number does not leave its word at the end of a line (ص ٢٦٣، فتوى ١٧٩١٧).
+    var held: String {
+        replacingOccurrences(of: "(?<=(?:^|[\\s،])(?:ص|فتوى|ج)|/) (?=[٠-٩])", with: "\u{00A0}", options: .regularExpression)
+    }
+    /// Shortened at the last whole word: a word of a verse or a hadith is never cut in the middle.
+    func upTo(_ limit: Int) -> String {
+        guard count > limit, let space = prefix(limit).lastIndex(where: { $0.isWhitespace }) else { return self }
+        return String(self[..<space]).trimmingCharacters(in: CharacterSet(charactersIn: " ،:؛")) + "\u{00A0}…"
+    }
     func clipped(_ limit: Int) -> String {
         guard limit > 0 else { return "" }
         if utf16.count <= limit { return self }
@@ -190,16 +235,16 @@ enum Day {
     static func label(_ key: String, format: String = "d MMMM") -> String {
         guard let date = date(key) else { return key }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "ar")
+        f.locale = Locale(identifier: "ar_JO") // كانون الأول، as on Android
         f.calendar = calendar
         f.dateFormat = format
-        return f.string(from: date)
+        return ar(f.string(from: date))
     }
 }
 
 enum Assets {
     static func url(_ name: String, _ ext: String, folder: String = "") -> URL? {
-        let directory = folder.isEmpty ? "Resources" : "Resources/" + folder
+        let directory = folder.isEmpty ? "Content" : "Content/" + folder // never «Resources»: iOS takes a bundle with that folder for another kind and refuses to install it
         return Bundle.main.url(forResource: name, withExtension: ext, subdirectory: directory)
     }
 

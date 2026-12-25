@@ -36,7 +36,7 @@ fun Dashboard(book: Book?, first: Int = 0) {
             when (tab) {
                 0 -> {
                     val m = j.getJSONObject("metrics")
-                    listOf("members" to "حسابات", "active" to "قرؤوا هذا الأسبوع", "minutes" to "دقائق مسجّلة", "completed" to "كتب خُتمت", "books" to "كتب فُتحت", "answers" to "إجابات اليوم", "posts" to "مشاركات", "reports" to "بلاغات").chunked(2).forEach { line ->
+                    listOf("members" to "حسابات", "today" to "قرؤوا اليوم", "active" to "قرؤوا هذا الأسبوع", "fresh" to "حسابات جديدة هذا الأسبوع", "minutes" to "دقائق مسجّلة", "completed" to "كتب خُتمت", "books" to "كتب فُتحت", "answers" to "إجابات اليوم", "posts" to "مشاركات", "reports" to "بلاغات").chunked(2).forEach { line ->
                         Row(fill, Arrangement.spacedBy(12.dp)) { line.forEach { (k, v) -> Tile(Modifier.weight(1f), gap = 2) { Txt(ar(m.optLong(k)), 25, P.link, true); Txt(v, 14, P.muted) } } }
                     }
                     val quiz = arr(j.optJSONArray("quiz"))
@@ -48,6 +48,24 @@ fun Dashboard(book: Book?, first: Int = 0) {
                             val d = today.minusDays(i).toString()
                             val c = quiz.find { it.optString("day") == d }?.optInt("count") ?: 0
                             Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(5)), 13, P.muted); Box(Modifier.weight(1f)) { Meter(c.toFloat() / high) }; Txt(ar(c), 14, P.link, true) }
+                        }
+                    }
+                    j.optJSONObject("asks")?.let { a ->
+                        val days = arr(a.optJSONArray("days"))
+                        val week = days.sumOf { it.optInt("count") }
+                        Tile {
+                            Txt("«اسأل الكتب» خلال الأسبوع", 16, P.ink, true)
+                            Txt("${ar(week)} من الأسئلة، منها ${ar(days.find { it.optString("day") == today.toString() }?.optInt("count") ?: 0)} اليوم", 14, P.muted)
+                            val top = days.maxOfOrNull { it.optInt("count") }?.coerceAtLeast(1) ?: 1
+                            (6L downTo 0L).forEach { i ->
+                                val d = today.minusDays(i).toString()
+                                val c = days.find { it.optString("day") == d }?.optInt("count") ?: 0
+                                Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(5)), 13, P.muted); Box(Modifier.weight(1f)) { Meter(c.toFloat() / top) }; Txt(ar(c), 14, P.link, true) }
+                            }
+                            listOf("sure" to "أجوبة جازمة", "books" to "مواضع من الكتب بلا جزم", "none" to "لم يوجد لها جواب", "failed" to "تعطّلت").forEach { (k, v) ->
+                                Row(fill, Arrangement.SpaceBetween) { Txt(v, 14, P.muted); Txt(ar(a.optInt(k)), 15, P.link, true) }
+                            }
+                            Txt("استُهلك ${ar(a.optInt("spent"))}٪ من حدّ الخادم اليوم. والكلفة التقديرية لهذا الأسبوع ${ar("%.2f".format(java.util.Locale.ROOT, a.optInt("cents") / 100f).replace('.', '٫'))} دولار.", 13, P.muted)
                         }
                     }
                     Txt("الأرقام من آخر مزامنة للحسابات. لا تظهر هنا أسماء القرّاء ولا ملاحظاتهم.", 13, P.muted)
@@ -65,7 +83,21 @@ fun Dashboard(book: Book?, first: Int = 0) {
                 }
                 else -> {
                     val flags = arr(j.optJSONArray("flags"))
-                    if (flags.isEmpty()) Txt("لا بلاغات تنتظرك.", 15, P.muted)
+                    val doubted = arr(j.optJSONObject("asks")?.optJSONArray("flagged"))
+                    if (flags.isEmpty() && doubted.isEmpty()) Txt("لا بلاغات تنتظرك.", 15, P.muted)
+                    if (doubted.isNotEmpty()) Head("أجوبة أبلغ عنها القرّاء", 17)
+                    doubted.forEach { a ->
+                        Tile {
+                            Txt(a.optString("q"), 15, P.link, true); Txt(a.optString("lead"), 16, lines = 8)
+                            val why = mapOf("matter" to "ليس عن السؤال", "wrong" to "خطأ", "improper" to "غير لائق", "other" to "سبب آخر")
+                            Txt("البلاغات: ${ar(a.optInt("flags"))}، ${a.optString("reasons").split(',').mapNotNull { why[it] }.joinToString("، ")}", 13, P.muted)
+                            Row(fill, Arrangement.spacedBy(10.dp)) {
+                                Big("سليم", mod = Modifier.weight(1f), kind = 1) { ask("إبقاء الجواب وإغلاق البلاغ؟", "admin/answer", obj("id" to a.getString("id"), "action" to "keep")) }
+                                Big("أزله", mod = Modifier.weight(1f)) { ask("إزالة هذا الجواب، ليُبحث عنه من جديد إن سُئل؟", "admin/answer", obj("id" to a.getString("id"), "action" to "remove")) }
+                            }
+                        }
+                    }
+                    if (flags.isNotEmpty() && doubted.isNotEmpty()) Head("مشاركات أبلغ عنها القرّاء", 17)
                     flags.forEach { p ->
                         Tile {
                             Txt(p.getString("title"), 15, P.link, true); Txt(p.getString("body"), 16); Txt("البلاغات: ${ar(p.getInt("flags"))}", 13, P.muted)
@@ -73,6 +105,7 @@ fun Dashboard(book: Book?, first: Int = 0) {
                                 Big("أبقِها", mod = Modifier.weight(1f), kind = 1) { ask("إبقاء المشاركة وإغلاق البلاغ؟", "admin/moderate", obj("id" to p.getString("id"), "action" to "keep")) }
                                 Big("احذفها", mod = Modifier.weight(1f)) { ask("حذف المشاركة؟", "admin/moderate", obj("id" to p.getString("id"), "action" to "remove")) }
                             }
+                            Txt("احذفها وأوقف كاتبها عن الكتابة", 14, P.amber, true, Modifier.press { ask("حذف المشاركة وإيقاف كاتبها؟", "admin/moderate", obj("id" to p.getString("id"), "action" to "mute")) }.padding(vertical = 6.dp))
                         }
                     }
                 }

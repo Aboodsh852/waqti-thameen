@@ -54,8 +54,8 @@ fun Journey() {
     val mine = myGlass()
     Page("رحلتي", extra = { Round(I.Share, "شارك رحلتك", white, white.copy(.13f)) { shareHarvest(ctx, mine, s.allMinutes, s.allPages, s.streak, "") } }, gap = 22, head = {
         Row(fill.padding(top = 12.dp, bottom = 4.dp), Arrangement.SpaceBetween) {
-            Fact(hours(s.allMinutes), "قرأت", color = white, quiet = white.copy(.78f)); Fact(ar(s.streak), "يومًا متتابعًا", color = white, quiet = white.copy(.78f))
-            Fact(ar(s.allPages), "صفحة", color = white, quiet = white.copy(.78f)); if (s.finished > 0) Fact(ar(s.finished), "ختمة", color = white, quiet = white.copy(.78f)) else Fact(ar(s.readingDays), "أيام قراءة", color = white, quiet = white.copy(.78f))
+            Fact(hours(s.allMinutes), "قرأت", color = white, quiet = white.copy(.78f)); Fact(ar(s.streak), unit(s.streak, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع"), color = white, quiet = white.copy(.78f))
+            Fact(ar(s.allPages), unit(s.allPages, "صفحات", "صفحة"), color = white, quiet = white.copy(.78f)); if (s.finished > 0) Fact(ar(s.finished), unit(s.finished, "ختمات", "ختمة"), color = white, quiet = white.copy(.78f)) else Fact(ar(s.readingDays), unit(s.readingDays, "أيام قراءة", "يوم قراءة"), color = white, quiet = white.copy(.78f))
         }
     }) {
         Cabinet()

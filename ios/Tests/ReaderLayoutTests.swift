@@ -68,6 +68,24 @@ final class ReaderLayoutTests: XCTestCase {
         XCTAssertNil(page.selection(NSRange(location: start, length: Int.max)))
     }
 
+    /// A selection goes on through leaves of one page and then to the next page, without the notes between them.
+    @MainActor func testSelectionGoesOnToTheNextLeaf() async throws {
+        let a = Leaf(id: 1, printed: 1, paragraphs: [Paragraph(text: "أول الكلام في الصفحة"), Paragraph(text: "ثم بقيته"), Paragraph(text: "(١) حاشية", footnote: true)])
+        let b = Leaf(id: 2, printed: 2, paragraphs: [Paragraph(text: "وتمامه هنا. ثم غيره")])
+        let one = Typesetter.compose([a], settings: settings()), two = Typesetter.compose([b], settings: settings())
+        let start = one.positions.index(at: Spot(page: 0, paragraph: 0, offset: 4))
+        XCTAssertEqual(one.text.string.slice(NSRange(location: 0, length: one.bodyEnd)), "أول الكلام في الصفحة\nثم بقيته")
+        let carry = Carry(before: nil, content: one, start: start)
+        XCTAssertEqual(carry.joined(one, end: one.positions.index(at: Spot(page: 0, paragraph: 1, offset: 2)))?.text, "الكلام في الصفحة\nثم")
+        let whole = try XCTUnwrap(carry.joined(two, end: 10))
+        XCTAssertEqual(whole.text, "الكلام في الصفحة\nثم بقيته\nوتمامه هنا")
+        XCTAssertEqual(whole.fragments.map(\.page), [0, 0, 1])
+        XCTAssertEqual(carry.onward(two).joined(two, end: 10)?.text, whole.text)
+        let flow = Typesetter.compose([a, b], settings: settings(), flow: true)
+        let all = try XCTUnwrap(flow.selection(NSRange(location: flow.positions.index(at: Spot(page: 0, paragraph: 1, offset: 0)), length: flow.text.length - flow.positions.index(at: Spot(page: 0, paragraph: 1, offset: 0)))))
+        XCTAssertEqual(all.fragments.map(\.page), [0, 1])
+    }
+
     func testPDFTextMappingDisambiguatesRepeatedLinesAndSkipsBlankLines() throws {
         let text = "📖 هذا هو النص\r\n\r\nهذا هو النص\nهذا هو النص"
         let map = LocalTextIndex(text, page: 4)

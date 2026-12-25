@@ -23,7 +23,7 @@ struct CouncilLine: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").foregroundColor(Ink.honey)
             }.multilineTextAlignment(.leading).padding(16).frame(maxWidth: .infinity)
-                .background(NightSky()).clipShape(RoundedRectangle(cornerRadius: 22))
+                .background(NightSky(words: NightSky.allWords, moon: nil)).clipShape(RoundedRectangle(cornerRadius: 22))
         }.buttonStyle(Pressed())
     }
 
@@ -83,7 +83,9 @@ struct CouncilView: View {
             } else if !store.circleKnown && store.circleError.isEmpty {
                 Loading("نفتح المجلس…")
             } else if store.circleError.isEmpty {
-                Hint("نعلن هنا عن الكتاب القادم وخطة قراءته.", icon: "books.vertical")
+                Text("لا مجلس منعقدًا الآن").font(.titleInk(21)).foregroundColor(Ink.text)
+                Text("حين تختار الإدارة كتابًا جديدًا يظهر هنا، ويُقسَّم أورادًا نقرؤها معًا.").font(.waqti(15)).foregroundColor(Ink.muted)
+                HowWeRead()
                 if store.admin {
                     ActionButton("اختر كتاب المجلس", "plus") { store.push(.adminPlan(nil)) }
                 }
@@ -116,8 +118,8 @@ struct CouncilView: View {
     }
 
     @ViewBuilder private func membership(_ c: Council) -> some View {
-        Facts([(ar(c.points), "نقطة"), (c.rank == 0 ? "—" : ar(c.rank), "ترتيبك"),
-               ("\(ar(c.done.count)) / \(ar(c.days.count))", "أورادك")]).tile(Ink.mist)
+        Facts([(ar(c.points), "نقاطك"), (c.rank == 0 ? "—" : ar(c.rank), "ترتيبك"),
+               ("\(ar(c.done.count)) من \(ar(c.days.count))", "أورادك")]).tile(Ink.mist)
         if c.complete {
             VStack(spacing: 13) {
                 Image(systemName: "checkmark.seal.fill").font(.largeTitle).foregroundColor(Ink.brass)
@@ -229,7 +231,7 @@ private struct CouncilBanner: View {
                 if circle.members > 0 { Meter(fraction: circle.together) }
             }
             Spacer(minLength: 0)
-        }.padding(16).background(NightSky(glowX: 0.76)).clipShape(RoundedRectangle(cornerRadius: 25))
+        }.padding(16).background(NightSky(glowX: 0.76, words: NightSky.allWords, moon: nil)).clipShape(RoundedRectangle(cornerRadius: 25))
     }
 }
 
@@ -275,5 +277,26 @@ private struct CouncilRules: View {
             }
             Hint("يفتح كل وِرد في يومه بعد إتمام ما قبله. يمكنك تدارك ما فاتك بالترتيب.")
         }
+    }
+}
+
+/// Before a circle opens: what waits for the reader in it.
+private struct HowWeRead: View {
+    private let steps = [("كتاب واحد", "تختاره الإدارة، ويُقسَّم أورادًا قصيرة بأيامها."), ("وِردك كل يوم", "تقرؤه متى شئت من يومك، وتسجّل إتمامه."),
+                         ("سؤال وفائدة", "تجيب عن سؤال الورد، وتكتب ما بقي معك، وتقرأ فوائد غيرك."), ("شهادة إتمام", "لمن ختم الكتاب مع المجلس.")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("كيف نقرأ معًا؟").font(.titleInk(19)).foregroundColor(Ink.text)
+            ForEach(steps.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 14) {
+                    Text(ar(i + 1)).font(.waqti(14, bold: true)).foregroundColor(Ink.brass)
+                        .frame(width: 30, height: 30).overlay(Circle().stroke(Ink.gold, lineWidth: 1.2))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(steps[i].0).font(.waqti(16, bold: true)).foregroundColor(Ink.text)
+                        Text(steps[i].1).font(.waqti(14)).foregroundColor(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }.tile(radius: 24, padding: 18)
     }
 }

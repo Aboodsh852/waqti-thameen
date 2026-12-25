@@ -52,32 +52,35 @@ private class Desk(val title: String, val cats: List<Int>)
 private val desks = listOf(Desk("المعاجم", listOf(30, 29)), Desk("التفسير", listOf(3)), Desk("كتب السنّة", listOf(6)), Desk("شروح الحديث", listOf(7)), Desk("الأدب", listOf(32, 34)), Desk("كل المكتبة", emptyList()))
 
 @Composable
-fun PassageSheet(b: Book, page: ShPage, para: Int, at: Int, index: Int, ask: (String, String) -> Unit, close: () -> Unit) {
+fun PassageSheet(b: Book, page: ShPage, para: Int, at: Int, index: Int, pick: Pick? = null, ask: (String, String) -> Unit, close: () -> Unit) {
     val s = lib
     val n = nav
     val ctx = LocalContext.current
     val p = page.paras.getOrNull(para) ?: return
     val full = p.text
-    var level by remember { mutableIntStateOf(if (at < 0) 2 else 0) }
+    var level by remember { mutableIntStateOf(if (pick != null) (if (pick.text.any(Char::isWhitespace)) 3 else 0) else if (at < 0) 2 else 0) }
     val range = remember(level) { scopeOf(full, at.coerceAtLeast(0), level) }
-    val text = full.substring(range.first, range.last + 1)
-    val whole = range.first == 0 && range.last == full.lastIndex
-    val old = s.quotes.filter { it.optString("b") == b.id && it.optInt("p") == index && it.optInt("q") == para }
+    val chosen = remember(level) { pick?.takeIf { level == 3 } ?: Pick(mapOf(index to page), Spot(index, para, range.first), Spot(index, para, range.last + 1)) }
+    val text = chosen.text
+    val old = s.quotes.filter { it.optString("b") == b.id && shards(it).any(chosen::meets) }
     val source = listOf(b.title, b.author, page.place).filter { it.isNotBlank() }.joinToString("، ")
     var desk by remember { mutableIntStateOf(-1) }
     Sheet("", close) {
-        Row(fill, Arrangement.spacedBy(8.dp)) { listOf("الكلمة", "الجملة", "الفقرة").forEachIndexed { i, t -> Chip(t, level == i) { level = i; desk = -1 } } }
+        Row(fill, Arrangement.spacedBy(8.dp)) {
+            if (pick != null) Chip("التحديد", level == 3) { level = 3; desk = -1 }
+            listOf("الكلمة", "الجملة", "الفقرة").forEachIndexed { i, t -> Chip(t, level == i) { level = i; desk = -1 } }
+        }
         SelectionContainer { Txt(text, if (level == 0) 30 else 20, P.ink, level == 0, font = Taha, tall = 1.8f, lines = 12) }
         Txt(source, 12, P.amber, lines = 2)
         Row(fill.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             Chip("اسأل عنها", true, I.Ask) { ask(text, "") }
-            if (level == 0) Chip("معناها من المعاجم", false, I.Words) { ask(text, "words") }
+            if (level == 0) Chip("معناها من المعاجم", false, I.MenuBook) { ask(text, "words") }
             else { Chip("اشرح", false, I.Explain) { ask(text, "explain") }; Chip("قارن بكتب أخرى", false, I.Compare) { ask(text, "compare") }; Chip("خرّج الحديث", false, I.Scroll) { ask(text, "hadith") } }
         }
         Row(fill, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Txt("ظلّل", 15, mod = Modifier.weight(1f))
             inks.forEachIndexed { i, c ->
-                Box(Modifier.size(36.dp).press { s.addQuote(b, index, para, page.place, text, i, if (whole) -1 else range.first, if (whole) -1 else range.last + 1); close(); s.notice = "حُفظ في مقتطفاتك" }.background(c, CircleShape).semantics { contentDescription = "لون ${ar(i + 1)}" })
+                Box(Modifier.size(36.dp).press { if (s.highlight(b, chosen, i)) close() }.background(c, CircleShape).semantics { contentDescription = "لون ${ar(i + 1)}" })
             }
         }
         Row(fill, Arrangement.spacedBy(8.dp)) {
@@ -85,7 +88,7 @@ fun PassageSheet(b: Book, page: ShPage, para: Int, at: Int, index: Int, ask: (St
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("وقتي ثمين", "$text\n[$source]"))
                 s.notice = "نُسخ النص ومصدره"; close()
             }
-            Mini("بطاقة", I.Image, Modifier.weight(1f)) { shareCard(ctx, text, b.title, listOf(b.author, page.place).filter { it.isNotBlank() }.joinToString("، ")); close() }
+            Mini("بطاقة", I.Image, Modifier.weight(1f)) { shareCard(text, b.title, listOf(b.author, page.place).filter { it.isNotBlank() }.joinToString("، ")); close() }
             Mini("شارك", I.Share, Modifier.weight(1f)) { shareText(ctx, "$text\n[$source]"); close() }
             if (old.isNotEmpty()) Mini("أزل", I.DeleteOutline, Modifier.weight(1f)) { old.forEach { s.dropQuote(it.optString("i")) }; close() }
         }

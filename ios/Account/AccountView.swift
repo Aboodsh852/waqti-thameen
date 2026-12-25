@@ -25,8 +25,8 @@ struct AccountView: View {
             }.frame(width: 52, height: 52).foregroundColor(Ink.honey)
         } content: {
             Button { store.push(.journey) } label: {
-                Facts([(durationText(store.totals.minutes), "قرأت"), (ar(store.totals.streak), "أيام متتابعة"),
-                       (ar(store.finished), "ختمة"), (ar(store.grains), "حبّة")]).tile(Ink.parchment)
+                Facts([(durationText(store.totals.minutes), "قرأت"), (ar(store.totals.streak), unit(store.totals.streak, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع")),
+                       (ar(store.finished), unit(store.finished, "ختمات", "ختمة")), (ar(store.grains), unit(store.grains, "حبّات", "حبّة"))]).tile(Ink.parchment)
             }.buttonStyle(Pressed())
             if store.conflict {
                 ActionButton("راجع تعارض المزامنة", "arrow.triangle.2.circlepath") { pane = .resolve }
@@ -51,6 +51,7 @@ struct AccountView: View {
             RowAction(icon: "arrow.down.circle", title: "التنزيلات", detail: "الكتب المحفوظة دون اتصال ومساحتها") {
                 store.push(.downloads)
             }
+            if store.logged { RowAction(icon: "hand.raised", title: "المحظورون", detail: "من لا ترى مشاركاتهم") { store.push(.blocked) } }
             RowAction(icon: "info.circle", title: "عن وقتي ثمين", detail: "المبادرة والمصادر والخصوصية") { store.push(.about) }
             if store.logged {
                 RowAction(icon: "rectangle.portrait.and.arrow.right", title: "تسجيل الخروج") { logout = true }
@@ -89,7 +90,7 @@ struct AccountView: View {
             Heading("مكتبتي")
             RowAction(icon: "chart.bar.fill", title: "رحلتي وأوسمتي", detail: streakLabel(store.totals.streak)) { store.push(.journey) }
             RowAction(icon: "books.vertical", title: "كتبي ورفوفي") { store.push(.shelf) }
-            RowAction(icon: "quote.opening", title: "دفتر القراءة", detail: "\(ar(store.quotes.count)) مقتطف") {
+            RowAction(icon: "quote.opening", title: "دفتر القراءة", detail: store.quotes.isEmpty ? "لا مقتطفات بعد" : counted(store.quotes.count, one: "مقتطف واحد", two: "مقتطفان", few: "مقتطفات", many: "مقتطفًا")) {
                 store.push(.notebook(nil))
             }
             if !store.quotes.isEmpty {
@@ -97,7 +98,7 @@ struct AccountView: View {
                     store.push(.review)
                 }
             }
-            RowAction(icon: "clock.arrow.circlepath", title: "أسئلتي", detail: "\(ar(desk.entries.count)) إجابة محفوظة") { store.push(.history) }
+            RowAction(icon: "clock.arrow.circlepath", title: "أسئلتي", detail: desk.entries.isEmpty ? "لا أسئلة بعد" : counted(desk.entries.count, one: "إجابة محفوظة", two: "إجابتان محفوظتان", few: "إجابات محفوظة", many: "إجابة محفوظة")) { store.push(.history) }
             Heading("نقرأ معًا")
             RowAction(icon: "person.3", title: "مجلس القراءة", detail: store.circle?.title ?? "") { store.push(.council) }
             RowAction(icon: "bubble.left.and.bubble.right", title: "آراء القرّاء") { store.push(.posts(nil)) }
@@ -163,7 +164,14 @@ private struct AccountSignIn: View {
                 SecureField("كلمة المرور، ١٢ حرفًا على الأقل", text: $password)
                     .textContentType(register ? .newPassword : .password).field()
                 if password.utf16.count > 128 { InlineProblem("أقصى طول لكلمة المرور ١٢٨ حرفًا.") }
-                if register { Hint("احفظ كلمة المرور جيدًا. لا تتوفر استعادة كلمة المرور حاليًّا.") }
+                if register {
+                    Hint("احفظ كلمة المرور جيدًا، فلا يمكن استعادتها.")
+                    Text("بإنشاء الحساب توافق على شروط الاستخدام وقواعد المجلس، ولا مكان فيه للإساءة.").font(.waqti(14)).foregroundColor(Ink.muted)
+                    HStack(spacing: 18) {
+                        Link("الشروط والقواعد", destination: URL(string: Web.pages + "terms")!)
+                        Link("سياسة الخصوصية", destination: URL(string: Web.pages + "privacy")!)
+                    }.font(.waqti(15, bold: true)).tint(Ink.teal)
+                }
                 InlineProblem(error)
                 ActionButton(store.authBusy ? "لحظة من فضلك…" : (register ? "أنشئ الحساب" : "ادخل"), "person.crop.circle") {
                     Task {

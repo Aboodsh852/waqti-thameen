@@ -107,10 +107,10 @@ struct LocalTextIndex {
 
     func sourceRange(paragraph: Int, start: Int, end: Int, matching text: String) -> NSRange? {
         guard let run = runs[safe: paragraph], let body = leaf.paragraphs[safe: paragraph]?.text else { return nil }
-        if start < 0 && body.trimmed.clipped(420) == text { return run.range }
+        if start < 0 && body.trimmed.clipped(ReadingQuote.limit) == text { return run.range }
         if start >= 0 && end > start && end <= run.range.length {
             let local = NSRange(location: start, length: end - start)
-            if body.slice(local).trimmed.clipped(420) == text.clipped(420) {
+            if body.slice(local).trimmed.clipped(ReadingQuote.limit) == text.clipped(ReadingQuote.limit) {
                 return NSRange(location: run.range.location + start, length: end - start)
             }
         }

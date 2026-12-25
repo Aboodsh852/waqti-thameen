@@ -56,6 +56,7 @@ struct HarvestView: View {
                         NextGlass(dark: true).tile(Ink.deep.opacity(0.5))
                     }
                     ActionButton("تمّ", "checkmark", tint: .gilded, action: close)
+                        .accessibilityIdentifier("harvest.done")
                     HStack {
                         if let book = harvest.book {
                             ActionButton("دوّن فائدة", "square.and.pencil", tint: .glass) { close(); store.push(.notebook(book)) }
@@ -69,7 +70,7 @@ struct HarvestView: View {
                 .readingWidth(510).frame(minHeight: area.size.height)
             }
         }
-        .background(NightSky(horizon: 0.67, style: skyWon?.id ?? store.sky).ignoresSafeArea())
+        .background(NightSky(horizon: 0.67, style: skyWon?.id ?? store.sky, words: CGRect(x: 0, y: 0.44, width: 1, height: 0.56), moon: CGPoint(x: 0.13, y: 0.11), lowSun: false).ignoresSafeArea())
         .accessibilityAction(.escape) { close() }
         .sheet(item: $share) { ActivitySheet(item: $0) }
         .task {
@@ -79,11 +80,12 @@ struct HarvestView: View {
     }
 
     private func facts(_ progress: Double) -> [(String, String)] {
+        let minutes = (harvest.seconds + 30) / 60
         func value(_ n: Int) -> String { ar(Int((Double(n) * progress).rounded())) }
-        var values = [(value((harvest.seconds + 30) / 60), "دقيقة")]
-        if harvest.pages > 0 { values.append((value(harvest.pages), "صفحة")) }
-        if harvest.words > 0 { values.append((value(harvest.words), "كلمة")) }
-        values.append(("+" + value(harvest.earned), "حبّة"))
+        var values = [(value(minutes), unit(minutes, "دقائق", "دقيقة"))]
+        if harvest.pages > 0 { values.append((value(harvest.pages), unit(harvest.pages, "صفحات", "صفحة"))) }
+        if harvest.words > 0 { values.append((value(harvest.words), unit(harvest.words, "كلمات", "كلمة"))) }
+        values.append(("+" + value(harvest.earned), unit(harvest.earned, "حبّات", "حبّة")))
         return values
     }
 }
@@ -139,7 +141,7 @@ struct FinishedView: View {
                 }
                 .multilineTextAlignment(.center).padding(26).readingWidth(480).frame(minHeight: area.size.height)
             }
-        }.background(NightSky().ignoresSafeArea())
+        }.background(NightSky(words: CGRect(x: 0, y: 0.44, width: 1, height: 0.56), moon: CGPoint(x: 0.13, y: 0.11), lowSun: false).ignoresSafeArea())
             .onAppear { withAnimation(reduce ? nil : .spring(response: 0.7, dampingFraction: 0.7)) { appeared = true } }
             .accessibilityAction(.escape) { store.pop() }
             .sheet(item: $share) { ActivitySheet(item: $0) }

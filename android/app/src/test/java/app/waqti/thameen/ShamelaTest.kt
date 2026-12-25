@@ -41,4 +41,11 @@ class ShamelaTest {
         assertEquals(7, century(676)); assertEquals(1, century(100)); assertEquals(0, century(0))
         assertEquals("٣ أيام", daysWord(3)); assertEquals("١١ يومًا", daysWord(11))
     }
+
+    @Test fun aSlipOfTheFingerStillFinds() {
+        assertEquals(1, apart("خاطر", "خاطؤ", 2)); assertEquals(1, apart("النووي", "النوري", 2)); assertEquals(1, apart("سيرة", "سرية", 2)); assertEquals(3, apart("كتاب", "رحلة", 2))
+        val keys = listOf("صيد الخاطر ابن الجوزي", "رياض الصالحين النووي", "فتح الباري ابن حجر", "الرحيق المختوم المباركفوري").map(::normalize)
+        assertEquals(listOf(0), nearKeys(keys, "صيد الخاطرر", 5)); assertEquals(listOf(1), nearKeys(keys, "رياض الصلحين", 5)); assertEquals(listOf(3), nearKeys(keys, "الرحيق المختم", 5))
+        assertEquals(emptyList<Int>(), nearKeys(keys, "طبخ", 5)); assertEquals(emptyList<Int>(), nearKeys(keys, " ", 5))
+    }
 }

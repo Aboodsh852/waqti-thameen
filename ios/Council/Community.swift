@@ -100,6 +100,11 @@ struct PostsFeed: View {
                         Button(post.mine ? "احذف" : "أبلغ وأخفِ", role: .destructive) {
                             Task { await load(action: post.mine ? "remove" : "report", data: ["id": post.id]) }
                         }
+                        if !post.mine {
+                            Button("احظر \(post.person)", role: .destructive) {
+                                Task { await load(action: "block", data: ["post": post.id]) }
+                            }
+                        }
                         Button("إلغاء", role: .cancel) {}
                     }
             }
@@ -134,6 +139,43 @@ struct PostsFeed: View {
             let query = book.map { "?book=" + $0.id.urlValue } ?? ""
             let result = try await store.authorized("posts" + query)
             posts = result.rows("items").map(BookPost.init)
+        } catch { self.error = problem(error) }
+    }
+}
+
+/// Those whom the reader blocked, to lift it when they wish.
+struct BlockedReaders: View {
+    @EnvironmentObject private var store: Store
+    @State private var list: [JSON]?
+    @State private var error = ""
+    @State private var busy = false
+
+    var body: some View {
+        PageScreen("المحظورون") {
+            Hint("لا ترى ما يكتبه من حظرته، ولا يرى ما تكتب.")
+            if !error.isEmpty { Retry(text: error) { Task { await load() } } }
+            if let list {
+                if list.isEmpty { Text("لم تحظر أحدًا.").font(.waqti(16)).foregroundColor(Ink.text) }
+                ForEach(list.indices, id: \.self) { i in
+                    HStack {
+                        Text(list[i].str("name")).font(.waqti(16, bold: true)).foregroundColor(Ink.text)
+                        Spacer()
+                        Button("ارفع الحظر") { Task { await load(lifting: list[i].str("id")) } }
+                            .font(.waqti(15, bold: true)).foregroundColor(Ink.teal).disabled(busy)
+                    }.tile()
+                }
+            } else if error.isEmpty { Loading("نقرأ القائمة…") }
+        }.task { await load() }
+    }
+
+    private func load(lifting id: String? = nil) async {
+        guard store.logged, !busy else { return }
+        busy = true
+        error = ""
+        defer { busy = false }
+        do {
+            if let id { _ = try await store.authorized("unblock", ["id": id]) }
+            list = try await store.authorized("blocks").rows("items")
         } catch { self.error = problem(error) }
     }
 }

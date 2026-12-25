@@ -12,13 +12,18 @@ struct LibraryView: View {
     @State private var matches = [Book]()
     @State private var more = false
     @State private var searching = false
+    /// nothing had that name, and these are the nearest
+    @State private var nearest = false
+    /// what the reader looked for before, on this device alone
+    @AppStorage("library.sought") private var sought = ""
+    private var past: [String] { sought.split(separator: "\n").map(String.init) }
 
     var body: some View {
-        PageScreen("المكتبة", subtitle: store.ready ? "\(ar(store.catalog.books.count)) كتابًا من المكتبة الشاملة" : "مكتبتك بين يديك", back: false) {
+        PageScreen("المكتبة", subtitle: store.ready ? booksNamed(store.catalog.books.count) + " من المكتبة الشاملة" : "مكتبتك بين يديك", back: false) {
             RoundButton("books.vertical", "كتبي", tint: .white, fill: .white.opacity(0.14)) { store.push(.shelf) }
         } content: {
             QueryBar("كتاب أو مؤلّف أو عبارة", query: $draft.text).accessibilityIdentifier("library.search")
-            if draft.text.trimmed.isEmpty { directory } else { searchResults }
+            if draft.text.trimmed.isEmpty { looked; directory } else { searchResults }
         }
         .task(id: "\(draft.text)|\(draft.field.rawValue)|\(draft.limit)|\(store.ready)") { await search() }
         .onChange(of: draft.text) { _ in draft.limit = 36 }
@@ -28,7 +33,7 @@ struct LibraryView: View {
     @ViewBuilder private var directory: some View {
         HStack(spacing: 10) {
             ActionButton("افتح ملفًا", "doc.badge.plus") { store.importing = true }
-            ActionButton("مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
+            ActionButton(store.quotes.isEmpty ? "مقتطفاتي" : "مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
         }
         if !store.books.isEmpty {
             Heading("على رفّك", more: "كتبي") { store.push(.shelf) }
@@ -53,18 +58,47 @@ struct LibraryView: View {
         }
     }
 
+    @ViewBuilder private var looked: some View {
+        if !past.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(past, id: \.self) { term in Chip(term, icon: "clock.arrow.circlepath") { draft.text = term } }
+                    RoundButton("xmark", "امسح ما بحثت عنه", tint: Ink.muted, fill: .clear, size: 36) { sought = "" }
+                }
+            }
+        }
+    }
+
+    private func keep(_ text: String) {
+        let term = text.trimmed.replacingOccurrences(of: "\n", with: " ").clipped(80)
+        guard term.count > 1 else { return }
+        sought = ([term] + past.filter { $0 != term }).prefix(6).joined(separator: "\n")
+    }
+
     @ViewBuilder private var searchResults: some View {
         Choices(SearchField.allCases.map(\.rawValue), SearchField.allCases.firstIndex(of: draft.field) ?? 0) { i in
             draft.field = SearchField.allCases[i]
         }
-        RowAction(icon: "text.magnifyingglass", title: "ابحث داخل النصوص", detail: draft.text.trimmed.clipped(140)) {
-            store.push(.fullText(draft.text.trimmed, []))
-        }
         if searching { Loading("نبحث في الفهرس…") }
-        else if matches.isEmpty { Hint("لم نجد عنوانًا أو مؤلّفًا بهذا الاسم. يمكنك البحث داخل النصوص.") }
-        ForEach(matches) { b in BookRow(book: b); Divider() }
+        else if matches.isEmpty { Hint("لا كتاب ولا مؤلّف بهذا الاسم.") }
+        else if nearest { Text("لا كتاب بهذا الاسم. أقربها إليه:").font(.waqti(15)).foregroundColor(Ink.muted) }
+        ForEach(matches) { b in
+            BookRow(book: b) { keep(draft.text); store.push(.book(b)) }
+            Divider()
+        }
         if more && !searching {
             ActionButton("عناوين أخرى", "plus", tint: .secondary) { draft.limit += 48 }
+        }
+        // titles are not all there is: the same words inside the books, or a question about them
+        RowAction(icon: "text.magnifyingglass", title: "ابحث عن «\(draft.text.trimmed.clipped(60))» داخل النصوص") {
+            keep(draft.text)
+            store.push(.fullText(draft.text.trimmed, []))
+        }
+        if draft.text.trimmed.count > 2 {
+            RowAction(icon: "questionmark.bubble", title: "اسأل الكتب عن «\(draft.text.trimmed.clipped(60))»") {
+                keep(draft.text)
+                store.push(.ask(StudyPrompt(text: draft.text.trimmed)))
+            }
         }
     }
 
@@ -86,11 +120,13 @@ struct LibraryView: View {
                 return words.allSatisfy { folded.contains($0) }
             }
             let titles = library.find(term, field: selected, limit: cap + 1)
-            return Array((mine + titles).prefix(cap + 1))
+            let all = Array((mine + titles).prefix(cap + 1))
+            return all.isEmpty && term.count > 2 ? (library.near(term), true) : (all, false)
         }.value
         guard !Task.isCancelled else { return }
-        matches = Array(results.prefix(cap))
-        more = results.count > cap
+        matches = Array(results.0.prefix(cap))
+        nearest = results.1
+        more = results.0.count > cap
         searching = false
     }
 }
@@ -101,29 +137,37 @@ private struct HallTile: View {
     let group: DirectoryGroup
     private let colors: [Color] = [Color(rgb: 0x0D626B), Color(rgb: 0x143F42), Ink.gold,
                                    Color(rgb: 0xE5DCC4), Color(rgb: 0x3F8785)]
+    /// One small book on the tile's shelf. Typed step by step so the compiler never has to guess.
+    private func spine(_ j: Int) -> some View {
+        let color: Color = colors[(j + j * index + index) % colors.count]
+        let step: Int = ((index + 7) * (j + 13) * 7) % 17
+        let height: CGFloat = CGFloat(27 + step)
+        let width: CGFloat = CGFloat(6 + (j + index) % 4)
+        let tilt: Double = j == 0 ? -7 : 0
+        return RoundedRectangle(cornerRadius: 1).fill(color)
+            .frame(width: width, height: height)
+            .overlay {
+                VStack(spacing: 2) {
+                    Color.white.opacity(0.57).frame(height: 1)
+                    Color.white.opacity(0.47).frame(height: 1)
+                    Spacer()
+                    Color.white.opacity(0.54).frame(height: 1)
+                }.padding(.vertical, 4)
+            }
+            .rotationEffect(.degrees(tilt), anchor: .bottom)
+    }
+
     var body: some View {
         Button { store.push(.hall(index)) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(group.title).font(.titleInk(18)).foregroundColor(Ink.text)
                     .lineLimit(2).minimumScaleFactor(0.8)
-                Text("\(ar(store.catalog.count(in: group.numbers))) كتابًا").font(.waqti(12)).foregroundColor(Ink.muted)
+                Text(booksNamed(store.catalog.count(in: group.numbers))).font(.waqti(12)).foregroundColor(Ink.muted)
                 Spacer(minLength: 1)
                 HStack(alignment: .bottom, spacing: 2) {
                     Spacer()
                     ForEach(0..<6, id: \.self) { j in
-                        let color = colors[(j + j * index + index) % colors.count]
-                        let height = CGFloat(27 + ((index + 7) * (j + 13) * 7) % 17)
-                        RoundedRectangle(cornerRadius: 1).fill(color)
-                            .frame(width: CGFloat(6 + (j + index) % 4), height: height)
-                            .overlay {
-                                VStack(spacing: 2) {
-                                    Color.white.opacity(0.57).frame(height: 1)
-                                    Color.white.opacity(0.47).frame(height: 1)
-                                    Spacer()
-                                    Color.white.opacity(0.54).frame(height: 1)
-                                }.padding(.vertical, 4)
-                            }
-                            .rotationEffect(.degrees(j == 0 ? -7 : 0), anchor: .bottom)
+                        spine(j)
                     }
                 }
                 .padding(.trailing, 13)
@@ -217,7 +261,7 @@ struct CenturiesView: View {
                 let name = "القرن " + store.catalog.directory.centuries[i]
                 let list = store.catalog.books.filter { $0.century == i }
                 if !list.isEmpty {
-                    Heading(name, more: "\(ar(list.count)) كتاب") { store.push(.browse(name, [], i)) }
+                    Heading(name, more: booksNamed(list.count)) { store.push(.browse(name, [], i)) }
                     BookRail(books: Array(list.prefix(9)), width: 75)
                 }
             }

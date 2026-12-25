@@ -180,7 +180,7 @@ extension Store {
     }
 
     func matchingQuote(_ book: Book, spot: Spot, start: Int, end: Int, text: String) -> ReadingQuote? {
-        let excerpt = text.clipped(420)
+        let excerpt = text.clipped(ReadingQuote.limit)
         return quotes.first { quote in
             guard quote.book == book.id, quote.page == spot.page, quote.paragraph == spot.paragraph,
                   quote.start == start, quote.end == end else { return false }
@@ -197,21 +197,43 @@ extension Store {
                start: Int = -1, end: Int = -1, fragments: [QuoteFragment] = []) -> String {
         let existing = matchingQuote(book, spot: spot, start: start, end: end, text: text)
         let id = existing?.id ?? String(UUID().uuidString.prefix(12))
-        let previous = data.rows("quotes")
+        // What lies wholly under the new highlight and has no thought written about it melts into it.
+        let under = Set(fragments.isEmpty ? [] : quotes.filter { old in
+            old.id != id && old.book == book.id && old.thought.trimmed.isEmpty && old.fragments.allSatisfy { part in
+                fragments.contains { $0.page == part.page && $0.paragraph == part.paragraph && (start < 0 && fragments.count == 1 ||
+                    part.start >= 0 && $0.start <= part.start && $0.end >= part.end) }
+            }
+        }.map(\.id))
+        let previous = data.rows("quotes").filter { !under.contains($0.str("i")) }
+        let room = previous.reduce(text.utf16.count) { $0 + $1.str("x").utf16.count }
+        guard existing != nil || previous.count < 500 && room <= 300_000 else {
+            show("امتلأ دفتر المقتطفات. احذف بعضها ثم ظلّل")
+            return ""
+        }
         var item: JSON = previous.first { $0.str("i") == id } ?? [:]
         let values: JSON = [
             "i": id, "b": book.id, "t": book.title.clipped(90), "a": book.author.clipped(60),
-            "p": spot.page, "q": spot.paragraph, "n": place, "x": text.clipped(420),
-            "c": color.bounded(0...2), "s": start, "e": end, "d": day, "k": existing?.thought ?? ""
+            "p": spot.page, "q": spot.paragraph, "n": place, "x": text.clipped(ReadingQuote.limit),
+            "c": color.bounded(0...3), "s": start, "e": end, "d": day, "k": existing?.thought ?? ""
         ]
         item.merge(values) { _, new in new }
-        item["anchors"] = fragments.count > 1 ? QuoteFragment.decode(fragments.prefix(420).map(\.metadata), text: text.clipped(420)).map(\.metadata) : nil
+        item["anchors"] = fragments.count > 1 ? QuoteFragment.decode(fragments.prefix(420).map(\.metadata), text: text.clipped(ReadingQuote.limit)).map(\.metadata) : nil
         edit { shelf in
             shelf.include(book)
-            shelf["quotes"] = Array(([item] + previous.filter { $0.str("i") != id }).prefix(160))
+            shelf["quotes"] = Array(([item] + previous.filter { $0.str("i") != id }).prefix(500))
             if existing == nil { shelf.increment("qt-" + day) }
         }
         return id
+    }
+
+    /// The highlights that the selection touches.
+    func quotes(under selection: PassageSelection, in book: Book) -> [ReadingQuote] {
+        quotes.filter { quote in
+            quote.book == book.id && quote.fragments.contains { part in
+                selection.fragments.contains { $0.page == part.page && $0.paragraph == part.paragraph &&
+                    (part.start < 0 || $0.start < part.end && part.start < $0.end) }
+            }
+        }
     }
 
     func dropQuote(_ id: String) {

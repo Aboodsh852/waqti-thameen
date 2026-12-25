@@ -22,16 +22,27 @@ struct TypesetPage {
     let positions: RunIndex
     let leaves: [Int: Leaf]
     let mark: NSRange?
+    /// Where each highlight lies in the text, so that a touch on it chooses all of it.
+    var inks: [String: NSRange] = [:]
+
+    /// The end of the text itself, before the notes at the foot of its last page.
+    var bodyEnd: Int {
+        positions.runs.last { leaves[$0.page]?.paragraphs[safe: $0.paragraph]?.footnote == false }.map { NSMaxRange($0.range) } ?? text.length
+    }
 
     func selection(_ range: NSRange) -> PassageSelection? {
         guard range.location != NSNotFound, range.length > 0, range.location < text.length,
               range.location >= 0, range.length <= text.length - range.location else { return nil }
         var selected: PassageSelection?
+        let lastPage = positions.runs.last { $0.range.location < NSMaxRange(range) }?.page
         for run in positions.runs {
             if run.range.location >= NSMaxRange(range) { break }
             let overlap = NSIntersectionRange(run.range, range)
             guard overlap.length > 0, let leaf = leaves[run.page],
                   let paragraph = leaf.paragraphs[safe: run.paragraph]?.text else { continue }
+            // The notes of a page are not part of the text that goes on after it.
+            if let selected, run.page != lastPage, leaf.paragraphs[run.paragraph].footnote,
+               selected.leaf.paragraphs[safe: selected.paragraph]?.footnote != true { continue }
             let local = NSRange(location: overlap.location - run.range.location, length: overlap.length)
             let part = paragraph.slice(local).trimmed
             guard !part.isEmpty else { continue }
@@ -57,8 +68,9 @@ enum Typesetter {
         var byPage: [Int: Leaf] = [:]
         var runs: [ComposedRun] = []
         var mark: NSRange?
-        let highlights = Dictionary(grouping: settings.quotes.flatMap { quote in
-            quote.fragments.map { (part: $0, color: quote.color) }
+        var inks: [String: NSRange] = [:]
+        let highlights = Dictionary(grouping: settings.quotes.reversed().flatMap { quote in // the newest is laid last, so two colours never mix
+            quote.fragments.map { (part: $0, color: quote.color, id: quote.id) }
         }, by: { $0.part.page })
         for leaf in leaves {
             let page = leaf.id - 1
@@ -129,11 +141,13 @@ enum Typesetter {
                     let highlight: NSRange?
                     if q.start < 0 { highlight = valid }
                     else if q.end > q.start && q.end <= count &&
-                                para.text.slice(NSRange(location: q.start, length: q.end - q.start)).trimmed.clipped(420) == q.text {
+                                para.text.slice(NSRange(location: q.start, length: q.end - q.start)).trimmed.hasPrefix(q.text) {
                         highlight = NSRange(location: q.start, length: q.end - q.start)
                     } else { highlight = PassageTools.locate(q.text, in: para.text) }
                     if let highlight {
                         row.addAttribute(.backgroundColor, value: UIColor(rgb: Ink.swatches[highlightPart.color], alpha: 0.32), range: highlight)
+                        let place = NSRange(location: start + highlight.location, length: highlight.length)
+                        inks[highlightPart.id] = inks[highlightPart.id].map { NSUnionRange($0, place) } ?? place
                     }
                 }
                 let match: NSRange?
@@ -153,7 +167,7 @@ enum Typesetter {
         }
         if source.length > 0 { source.deleteCharacters(in: NSRange(location: source.length - 1, length: 1)) }
         return TypesetPage(text: source.copy() as? NSAttributedString ?? source,
-                           positions: RunIndex(runs: runs), leaves: byPage, mark: mark)
+                           positions: RunIndex(runs: runs), leaves: byPage, mark: mark, inks: inks)
     }
 
     static func boldFont(_ face: UIFont, paper: ReadingPaper) -> UIFont {

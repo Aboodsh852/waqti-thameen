@@ -1,0 +1,18 @@
+// A fatwa is no source here, but it knows the way: «Ibn Qudama said in al-Mughni: …». The words it quotes are looked for in the library itself, and what is laid
+// before the judges is the page of the scholar's own book, with its volume and page. No model is asked; a quotation that is not found word for word is left.
+import { ready } from './ready.mjs';
+const bare = t => t.replace(/[\u064b-\u0652\u0640\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+const words = t => bare(t).match(/[ء-ي]+/g) || [], WEAK = /^(الذي|التي|الذين|هذا|هذه|ذلك|كان|كانت|يكون|عليه|عليها|لانه|لانها|قال|قوله|الله|رسول|صلي|وسلم|تعالي|رحمه|ولا|فلا|انما|اذا|وان|فان|علي|الي|ومن|لمن|بعد|قبل|غير|حتي)$/;
+const SAID = /(?:^|[\s.،؛(])(?:و|ف)?(?:قال|قالت|ذكر|جاء|ورد|نقل|قول|وقول|لقول|كما قال|يقول|نص)\s+([^:：.؟«"“\n]{3,90})[:：]\s*[«"“(]?\s*([^»"”]{45,420})/g, HOLY = /(النبي|رسول الله|الله تعالى|تعالى|سبحانه|ﷺ|﵊|عز وجل|﷿|صلى الله)\s*$/;
+/** the sayings that a fatwa quotes: who or where, and the words */
+export function quotes(a) { const out = []; for (const m of (a || '').replace(/\u0001/g, ' ').matchAll(SAID)) { if (HOLY.test(m[1].trim()) || /^(النبي|رسول|الله|تعالى)/.test(m[1].trim())) continue; const w = words(m[2]); if (w.length < 9) continue; out.push({ who: m[1].trim().slice(0, 70), text: m[2].trim().slice(0, 420), w }); if (out.length >= 5) break; } return out; }
+/** where the first words of the saying stand in a passage: they must follow one another, one slip allowed in six */
+export function stands(text, w, n = 14) { const L = []; for (const m of text.matchAll(/[ء-ي\u064b-\u0652\u0640\u0670]+/g)) { const b = bare(m[0]); if (b) L.push([b, m.index]); } const need = w.slice(0, Math.min(n, w.length)); let best = [0, -1]; for (let i = 0; i < L.length; i++) { if (L[i][0] !== need[0] && L[i][0] !== need[1]) continue; let hit = 0, j = i; for (const x of need) { for (let k = j; k < Math.min(j + 3, L.length); k++) if (L[k][0] === x) { hit++; j = k + 1; break; } } if (hit > best[0]) best = [hit, L[i][1]]; } return best[0] >= Math.ceil(need.length * .8) ? best[1] : -1; }
+/** the pages of the books from which the fatwas quote */
+export async function cited(B, cards, { most = 4, each = 6 } = {}) {
+  const Q = [], seen = new Set(); for (const c of cards) for (const q of quotes(c.a)) { const k = q.w.slice(0, 6).join(' '); if (seen.has(k)) continue; seen.add(k); Q.push(q); if (Q.length >= each) break; } if (!Q.length) return [];
+  const found = await Promise.all(Q.slice(0, each).map(async q => { const pick = [...new Set(q.w.slice(0, 16))].filter(x => x.length > 3 && !WEAK.test(x)).sort((x, y) => y.length - x.length).slice(0, 5); if (pick.length < 3) return null; const f = await B.look([pick.map(x => [x])], s => s <= 6 || s === 19 ? 6 : 2), R = await B.read([...new Set([...f.values()].flat().map(x => x[0]))]);
+    const L = R.map(x => ({ x, at: ready(x) ? -1 : stands(x.text, q.w) })).filter(y => y.at >= 0); if (!L.length) return null; const named = y => words(q.who).filter(t => t.length > 3).some(t => words(B.names[y.x.b]?.[0] || '').includes(t) || words(B.names[y.x.b]?.[1] || '').includes(t)) ? 1 : 0; const best = L.sort((p, r) => named(r) - named(p) || p.x.s - r.x.s)[0], x = best.x, from = Math.max(0, Math.max(...['.', '؟', ':', '؛', '\n'].map(c => x.text.lastIndexOf(c, best.at))) + 1), cut = best.at - from > 160 ? best.at : from;
+    return { ...x, text: x.text.slice(cut).trim(), torn: cut > 0 && cut === best.at && cut !== from, who: q.who, cited: true }; }));
+  const out = []; for (const x of found) if (x && x.text.length > 60 && !out.some(y => y.b === x.b && y.p === x.p)) out.push(x); return out.slice(0, most);
+}

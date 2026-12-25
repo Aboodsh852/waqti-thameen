@@ -49,6 +49,8 @@ struct Dock: View {
                 .frame(width: 61, height: 61).overlay(Circle().stroke(Ink.gold, lineWidth: 1))
                 .background(Circle().fill(Ink.canvas).padding(-4))
                 .offset(y: -16).padding(.bottom, -16)
+                // one button, not a button with a second thing inside it: VoiceOver and the tests reached the glass instead
+                .accessibilityHidden(true)
                 if clock.hasSession {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         Text(clock.face().display).lineLimit(1).minimumScaleFactor(0.7)

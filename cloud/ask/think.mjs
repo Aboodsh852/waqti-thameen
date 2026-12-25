@@ -7,9 +7,13 @@ const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 // deep: the hardest questions; write: every other answer; quick: search phrases and checking
 const LADDER = {
   deep: [['google', 'gemini-4-hydrogen'], ['google', 'gemini-3.8-flash'], ['google', 'gemini-3.6-flash']],
-  write: [['google', 'gemma-4-31b-it'], ['google', 'gemini-3.5-flash-lite'], ['google', 'gemini-3.1-flash-lite'], ['google', 'gemma-4-26b-a4b-it'], ['groq', 'openai/gpt-oss-120b'], ['groq', 'qwen/qwen3.8-27b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-120b']],
-  quick: [['google', 'gemma-4-26b-a4b-it'], ['google', 'gemma-4-31b-it'], ['google', 'gemini-3.1-flash-lite'], ['groq', 'openai/gpt-oss-20b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-20b']],
+  write: [['google', 'gemma-4-31b-it'], ['google', 'gemini-3.5-flash-lite'], ['google', 'gemini-3.1-flash-lite'], ['google', 'gemma-4-26b-a4b-it'], ['groq', 'openai/gpt-oss-120b'], ['groq', 'qwen/qwen3.8-27b'], ['cloudflare', '@cf/deepseek-ai/deepseek-v4.1-flash-1214'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/openai/gpt-oss-120b']],
+  quick: [['google', 'gemma-4-26b-a4b-it'], ['google', 'gemma-4-31b-it'], ['google', 'gemini-3.1-flash-lite'], ['groq', 'openai/gpt-oss-20b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/deepseek-ai/deepseek-v4.1-flash-1214'], ['cloudflare', '@cf/openai/gpt-oss-20b']],
 };
+// read: a few thousand words of fatwas and books, answered with line numbers only
+LADDER.read = [['google', 'gemma-4-31b-it'], ['google', 'gemma-4-26b-a4b-it'], ['google', 'gemini-3.1-flash-lite'], ['groq', 'qwen/qwen3.8-27b'], ['cloudflare', '@cf/google/gemma-4-26b-a4b-it'], ['cloudflare', '@cf/deepseek-ai/deepseek-v4.1-flash-1214']];
+// judge: the one who may let an answer be shown as certain; when none of these is awake nothing is called certain
+LADDER.judge = [['google', 'gemini-3.8-flash'], ['google', 'gemma-4-31b-it'], ['groq', 'openai/gpt-oss-120b'], ['cloudflare', '@cf/deepseek-ai/deepseek-v4.1-flash-1214']];
 LADDER.deep.push(...LADDER.write);
 const clean = t => (t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*<\/think>/, '').trim();
 
@@ -72,11 +76,14 @@ async function groq(env, model, system, user, max, signal, tell) {
   const d = await r.json();
   return { text: d.choices?.[0]?.message?.content || '', used: d.usage?.total_tokens || 0 };
 }
+// neurons for each word-piece read and written: what an answer takes from the day's free share
+const PRICE = { '@cf/google/gemma-4-26b-a4b-it': [.0091, .0273], '@cf/deepseek-ai/deepseek-v4.1-flash-1214': [.0273, .109], '@cf/openai/gpt-oss-20b': [.0182, .0273], '@cf/openai/gpt-oss-120b': [.0318, .0682] };
+export const neurons = (model, read, wrote) => { const p = PRICE[model] || [.03, .1]; return read * p[0] + wrote * p[1]; };
 async function cloudflare(env, model, system, user, max, signal, tell) {
-  const oss = model.includes('gpt-oss'), input = { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: max < 400 ? 0 : .15, max_completion_tokens: oss ? max + 600 : max, ...(oss ? { reasoning_effort: 'low' } : { chat_template_kwargs: { enable_thinking: false } }) };
+  const oss = model.includes('gpt-oss'), input = { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: max < 400 ? 0 : .15, max_completion_tokens: oss ? max + 600 : max, ...(oss ? { reasoning_effort: 'low' } : { chat_template_kwargs: { enable_thinking: false, thinking: false } }) };
   if (tell) return pour(() => env.AI.run(model, { ...input, stream: true, stream_options: { include_usage: true } }), tell, system.length + user.length);
   const d = await env.AI.run(model, input);
-  return { text: d.choices?.[0]?.message?.content ?? d.response ?? '', used: d.usage?.total_tokens || 0 };
+  return { text: d.choices?.[0]?.message?.content ?? d.response ?? '', used: d.usage?.total_tokens || 0, took: d.usage?.prompt_tokens ? neurons(model, d.usage.prompt_tokens, d.usage.completion_tokens || 0) : 0 };
 }
 export async function probe(key) {
   const r = await fetch(GOOGLE.slice(0, -1) + '?pageSize=1000', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(9000) });
@@ -90,9 +97,9 @@ const open = { google: e => !!e.GEMINI_KEY, groq: e => !!e.GROQ_KEY, cloudflare:
 const late = (job, ms, signal) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('late')), ms); signal.addEventListener('abort', () => no(new Error('late'))); job.then(ok, no).finally(() => clearTimeout(t)); });
 
 export async function think(env, kind, system, user, max = 900, tell = null) {
-  const ladder = ((env.LADDER && env.LADDER[kind]) || LADDER[kind]).filter(([house]) => open[house](env)), ms = kind === 'quick' ? 14000 : 50000;
+  const ladder = ((env.LADDER && env.LADDER[kind]) || LADDER[kind]).filter(([house, m]) => open[house](env) && !(env.thrift && m.includes('deepseek') && kind !== 'quick' && kind !== 'judge')), ms = kind === 'quick' ? 6500 : kind === 'read' || kind === 'judge' ? 16000 : 45000;
   // a reader's own key has its own allowance, so its rests are its own
-  const rest = env.naps || naps, awake = ladder.filter(([, m]) => (rest.get(m) || 0) <= Date.now());
+  const rest = env.naps || naps, up = ladder.filter(([, m]) => (rest.get(m) || 0) <= Date.now()), awake = up.length ? up : ladder; // all resting: knock anyway rather than give up
   let why = 'none';
   // Respect rate-limit cooldowns. Try each available model once.
   for (const [house, model] of awake) {
@@ -100,7 +107,7 @@ export async function think(env, kind, system, user, max = 900, tell = null) {
     try {
       const out = await late(ROAD[house](env, model, system, user, max, stop.signal, tell), ms, stop.signal), text = clean(out.text);
       const used = out.used || Math.ceil((system.length + user.length + out.text.length) / 2);
-      env.meter?.(house, model, used, Date.now() - t);
+      env.meter?.(house, model, used, Date.now() - t, house === 'cloudflare' ? out.took || neurons(model, used * .85, used * .15) : 0);
       if (text) return { text, used, model, ms: Date.now() - t };
       why = 'empty';
     } catch (e) {
@@ -125,7 +132,7 @@ export const PLAN = `أنت أمين مكتبة تراثية خبير. يسأل�
 عبارة: عبارة يُحتمل أن ترد بلفظها في كتب العلماء القدامى
 من ثلاث إلى خمس سطور «عبارة»، كل عبارة من كلمتين إلى ست كلمات، بلا تشكيل ولا علامات، وكل واحدة من وجه مختلف: لفظ الدليل المشهور، وصيغة الحكم أو القول، والوجه المخالف، والقول المأثور. لا تستعمل صيغة السؤال ولا ألفاظ العصر ولا كلمات مثل: حكم، خلاف، أقوال، فضل، أهمية.
 إن ذكر السائل نص حديث أو قول أو بيت فاجعل أول «عبارة» لفظه كما كتبه.
-مؤلف: ... (فقط إن سمّى السائل عالمًا بعينه وطلب كلامه)
+مؤلف: ... (فقط إن سمّى السائل عالمًا بعينه وطلب رأيه أو كلامه. أما السؤال عن العالم نفسه: من هو، وما كتبه، ومتى عاش، فلا تكتب هذا السطر)
 كتاب: ... (فقط إن سمّى السائل كتابًا بعينه)
 
 مثال: كيف كان العلماء يحافظون على أوقاتهم؟
@@ -178,7 +185,7 @@ const LEAD = `
 export const MODES = {
   ask: `أنت باحث أمين. أمامك سؤال ونصوص مرقّمة منقولة من الكتب. أجب من هذه النصوص وحدها.
 ${RULES}
-٦. في الفقه: لكل مذهب ورد قوله نقطة مستقلة باسم المذهب أو إمامه، مع تعليله إن ذُكر. لا تسكت عن قول مخالف ظهر في النصوص، ولا تنسب إلى المذهب ما قاله رجل واحد منه، ولا ترجّح من عندك. وإن كان السؤال عن أحوال الناس أو أقوالهم فنوّع القائلين ولا تقتصر على واحد. وإن كان السؤال عن رجل فابدأ باسمه الكامل وزمنه إن وردا، ثم ما اشتهر به.
+٦. في الفقه: لكل مذهب ورد قوله نقطة مستقلة باسم المذهب أو إمامه، مع تعليله إن ذُكر. لا تسكت عن قول مخالف ظهر في النصوص، ولا تنسب إلى المذهب ما قاله رجل واحد منه، ولا ترجّح من عندك. وخذ قول كل مذهب من كتبه هو. فإن لم يرد إلا في كتاب مذهب آخر فقل: نقل فلان عنهم. وميّز بين فرض العين وفرض الكفاية والسنة المؤكدة إن وردت. وإن كان السؤال عن أحوال الناس أو أقوالهم فنوّع القائلين ولا تقتصر على واحد. وإن كان السؤال عن رجل فابدأ باسمه الكامل وزمنه إن وردا، ثم ما اشتهر به، وسمِّ أشهر كتبه بأسمائها إن وردت. وإن طلب السائل طريقة أو نصيحة فقدّم الخطوات العملية التي ذكرها العلماء على المواعظ العامة.
 ٧. إن سأل القارئ عن مسألة تخصّه (طلاق، ميراث، يمين، مرض) فانقل كلام العلماء فيها عامةً، ولا تحكم على حالته.
 ٨. إن لم يكن في النصوص جواب فاكتب سطرًا واحدًا فقط: لا جواب
 ${SHAPE}${LEAD}`,

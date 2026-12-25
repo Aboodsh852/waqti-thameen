@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Waqti
 
@@ -141,19 +142,122 @@ final class CouncilAndStudyTests: XCTestCase {
         XCTAssertNil(Citation(["p": 0, "b": 0]).destination(catalog: .empty, prompt: StudyPrompt()))
     }
 
+    func testAnswerFromTheBooksKeepsItsPartsAndItsSource() {
+        let kinds = ["rest", "proof", "more", "school", "book"]
+        let points: [JSON] = kinds.map { kind in
+            let cite: JSON = ["b": 5, "p": 9, "title": "كتاب", "author": "مؤلف", "quote": "نصّ " + kind]
+            let point: JSON = ["text": kind, "kind": kind, "cites": [cite]]
+            return point
+        }
+        let from: JSON = ["b": 2, "p": 3, "title": "عنوان الفتوى", "author": "الجهة", "at": "فتوى 12", "quote": "الحكم"]
+        let follow: [String] = ["مسألة", "مسألة", "أخرى"]
+        let stats: JSON = ["pages": 40, "books": 2]
+        let whole: JSON = ["lead": "الحكم", "level": "sure", "asked": "سؤال صاحبها", "from": from,
+                           "points": points, "follow": follow, "stats": stats]
+        let reply = StudyReply(whole)
+        XCTAssertEqual(reply.points.map(\.kind), kinds)
+        XCTAssertEqual(reply.books, 2)
+        XCTAssertEqual(reply.from?.house, "الجهة، فتوى ١٢")
+        XCTAssertEqual(reply.follow, ["مسألة", "أخرى"])
+        let shared = reply.shared(title: "السؤال")
+        XCTAssertTrue(shared.contains("[عنوان الفتوى، الجهة، فتوى ١٢]"))
+        XCTAssertTrue(shared.contains("«نصّ rest»"))
+        XCTAssertEqual(StudyReply(["lead": "قديم"]).level, "")
+        XCTAssertNil(StudyReply(["lead": "قديم"]).from)
+    }
+
+    func testAnExcerptEndsAtAWholeWord() {
+        XCTAssertEqual("قصير".upTo(20), "قصير")
+        XCTAssertEqual("فقال سبحانه مقسما بالزمن، والعصر".upTo(27), "فقال سبحانه مقسما بالزمن\u{00A0}…")
+        XCTAssertEqual("كلمةواحدةطويلة".upTo(5), "كلمةواحدةطويلة")
+    }
+
+    func testANumberStaysWithItsWord() {
+        XCTAssertEqual("المنهاج القويم، ابن حجر، ص ٢٦٣".held, "المنهاج القويم، ابن حجر، ص\u{00A0}٢٦٣")
+        XCTAssertEqual("إسلام ويب، فتوى ١٧٩١٧".held, "إسلام ويب، فتوى\u{00A0}١٧٩١٧")
+        XCTAssertEqual("الحطاب، ٢/ ٤١٤".held, "الحطاب، ٢/\u{00A0}٤١٤")
+        XCTAssertEqual("تلخيص ٣ كتب".held, "تلخيص ٣ كتب")
+    }
+
+    func testCountsAreWrittenAsPeopleReadThem() {
+        XCTAssertEqual(booksNamed(8598), "٨٬٥٩٨ كتابًا")
+        XCTAssertEqual(booksNamed(1005), "١٬٠٠٥ كتب")
+        XCTAssertEqual(booksNamed(600), "٦٠٠ كتاب")
+        XCTAssertEqual(pagesNamed(139), "١٣٩ صفحة")
+    }
+
+    func testASlipOfTheFingerIsMeasured() {
+        XCTAssertEqual(apart(Array("النووي"), Array("النوري"), most: 2), 1)
+        XCTAssertEqual(apart(Array("سيره"), Array("سريه"), most: 2), 1)
+        XCTAssertEqual(apart(Array("كتاب"), Array("رحله"), most: 2), 3)
+    }
+
+    func testCountedNounsAgree() {
+        XCTAssertEqual(pagesCounted(2) + " من " + booksCounted(2), "صفحتين من كتابين")
+        XCTAssertEqual(pagesCounted(9), "٩ صفحات")
+        XCTAssertEqual(booksCounted(11), "١١ كتابًا")
+        XCTAssertEqual(booksCounted(103), "١٠٣ كتب")
+        XCTAssertEqual([1, 7, 63, 100, 104].map { unit($0, "أيام", "يومًا", "يوم") }, ["يوم", "أيام", "يومًا", "يوم", "أيام"])
+        XCTAssertEqual([20, 62, 155, 240].map(roughly), ["نصف ساعة", "ساعة", "ساعتين ونصف", "٤ ساعات"])
+        XCTAssertEqual([streakLabel(5), streakLabel(63)], ["٥ أيام متتابعة", "٦٣ يومًا متتابعًا"])
+    }
+
     func testSharedAnswerIncludesSourcesAndOnlyQuotedText() {
-        let source: JSON = ["title": "وقت للقراءة", "p": 2, "author": "المبادرة", "quote": "على مهل"]
+        // "p" is the number of the page inside the library: only the printed number, "at", is ever shown
+        let source: JSON = ["title": "وقت للقراءة", "p": 9, "at": "ص ٢", "author": "المبادرة", "quote": "على مهل"]
         let point: JSON = ["text": "عُد إلى السطر.", "cites": [source, source]]
         let response = StudyReply(["lead": "لنقرأ معًا.", "points": [point], "text": "سياق خاص"])
         let expected = "سؤالي\n\nلنقرأ معًا.\n\nعُد إلى السطر.\n«على مهل»\nوقت للقراءة، المبادرة، ص ٢\n\nوقتي ثمين"
         XCTAssertEqual(response.shared(title: "سؤالي"), expected)
         XCTAssertEqual(Citation(["at": "ج 1 ص 3", "p": 10]).source, "ج ١ ص ٣")
         XCTAssertEqual(Citation(["title": "نص"]).shared, "نص")
+        XCTAssertFalse(Citation(["title": "نص", "p": 9]).source.contains("٩"))
     }
 
     func testQuizDistractorsAreUnique() throws {
         let response = StudyReply(["quiz": [["q": "٣ + ٢", "right": "٥", "wrong": ["٤", "٤", "٥", ""]]]])
         let quiz = try XCTUnwrap(response.quiz.first)
         XCTAssertEqual(Set(quiz.answers), Set(["٤", "٥"]))
+    }
+
+    /// the heirs set on the screen reach the server as they were set, and questions kept before there was a table still open
+    func testEstatePrompt() throws {
+        let prompt = EstateSheet.prompt(heirs: ["wife": 1, "son:1": 2, "dau:1": 0], sum: "٢٤٬٠٠٠٫٥", unit: "دينار").bounded
+        XCTAssertEqual(prompt.body.str("mode"), "heirs")
+        XCTAssertEqual(prompt.body["heirs"] as? [String: Int], ["wife": 1, "son:1": 2])
+        XCTAssertEqual(prompt.body.obj("sum")["n"] as? Double, 24000.5)
+        XCTAssertTrue(prompt.text.contains("ابن (٢)"))
+        var old = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(StudyPrompt(text: "سؤال قديم"))) as? JSON)
+        for key in ["heirs", "sum", "unit"] { old[key] = nil }
+        XCTAssertEqual(try JSONDecoder().decode(StudyPrompt.self, from: JSONSerialization.data(withJSONObject: old)).text, "سؤال قديم")
+    }
+
+    /// every kind of answer is read whole: its verses, its shares, and a source that opens nothing has no door
+    func testToldAnswers() throws {
+        XCTAssertEqual(AppSamples.told.count, 7)
+        func reply(_ name: String) throws -> StudyReply { StudyReply(try XCTUnwrap(try JSONSerialization.jsonObject(with: try XCTUnwrap(AppSamples.told[name]).1) as? JSON)) }
+        let estate = try reply("heirsTwo"), division = try XCTUnwrap(estate.division)
+        XCTAssertEqual(division.total, 20)
+        XCTAssertEqual(division.heirs.map(\.parts), [5, 6, 6, 3])
+        XCTAssertEqual(division.heirs.reduce(0) { $0 + $1.percent }, 100, accuracy: 0.05)
+        XCTAssertNotNil(estate.other)
+        XCTAssertEqual(division.barred.count, 1)
+        let quran = try reply("quran")
+        XCTAssertEqual(quran.verses.first?.number, 36)
+        XCTAssertTrue(quran.from?.opens ?? false)
+        XCTAssertFalse(quran.points.first { $0.kind == "words" }?.sources.first?.opens ?? true)
+        XCTAssertEqual(try reply("hadith").from?.link?.host, "hadeethenc.com")
+        XCTAssertNotNil(UIFont(name: "KFGQPCHAFSUthmanicScript-Regula", size: 20), "the verses need the face of the mushaf")
+    }
+
+    func testFiveHundredScenesAreDrawnAndNoneReturnsBeforeAllHavePassed() throws {
+        for i in 0..<CardScene.count { XCTAssertGreaterThan(CardScene(i)?.shapes.count ?? 0, 1, "scene \(i)") }
+        let store = try XCTUnwrap(UserDefaults(suiteName: "cards-test"))
+        store.removePersistentDomain(forName: "cards-test")
+        XCTAssertEqual(Set((0..<CardScene.count).map { _ in CardScene.deal(store) }).count, CardScene.count)
+        let short = CardAsk(text: "العلم يهتف بالعمل، فإن أجابه وإلا ارتحل.", title: "اقتضاء العلم العمل", detail: "الخطيب البغدادي، ص ٣٦")
+        XCTAssertEqual(QuoteCard.image(short, scene: 28)?.size, CGSize(width: 1080, height: 1080))
+        let long = CardAsk(text: String(repeating: "ينبغي للإنسان أن يعرف شرف زمانه، وقدر وقته. ", count: 14), title: "", detail: "")
+        XCTAssertGreaterThan(QuoteCard.image(long, scene: 45)?.size.height ?? 0, 1080)
     }
 }

@@ -38,19 +38,40 @@ import java.net.URL
 const val ASK = "https://waqti-thameen-ask.abdallahshaqoor8.workers.dev/v1/ask"
 
 // ================================================================ الجواب ومصادره
-class Cite(val book: Int, val page: Int, val title: String, val author: String, val at: String, val quote: String, val n: Int, val here: Boolean) {
+/** الموضع لا ينقسم على سطرين: «ص ٢٦٣» و«فتوى ١٧٩١٧». للعرض وحده، فالمنسوخ بمسافات عادية. */
+private val tiedNumber = Regex("(?<=(?:^|[\\s،])(?:ص|فتوى|ج)|/) (?=[٠-٩])")
+internal fun String.held() = replace(tiedNumber, "\u00A0")
+/** [chapter] الباب الذي فيه النص من الكتاب، و[fatwa] موضع من فتوى لا من كتاب. */
+class Cite(val book: Int, val page: Int, val title: String, val author: String, val at: String, val quote: String, val n: Int, val here: Boolean, val chapter: String = "", val fatwa: Boolean = false, val url: String = "", val via: String = "") {
+    /** له موضع يُفتح: صفحة في المكتبة، أو صفحة القارئ، أو رابط المصدر. */
+    val opens get() = here || book > 0 && page > 0 || url.isNotBlank()
     val source get() = listOf(title.substringBefore(" - ").substringBefore(" = "), author, at).filter { it.isNotBlank() }.joinToString("، ")
+    /** اسم الجهة ورقم الفتوى، أو اسم الكتاب ومؤلفه. */
+    val house get() = listOf(author, at).filter { it.isNotBlank() }.joinToString("، ")
     fun open() = Shamela.book(book) ?: Book("sh-$book", title, author)
 }
-private fun cite(j: JSONObject, text: String = "quote") = Cite(j.optInt("b"), j.optInt("p"), j.optString("title"), j.optString("author"), ar(j.optString("at")), j.optString(text), j.optInt("n"), j.optBoolean("here"))
+private fun cite(j: JSONObject, text: String = "quote") = Cite(j.optInt("b"), j.optInt("p"), j.optString("title"), j.optString("author"), ar(j.optString("at")), j.optString(text), j.optInt("n"), j.optBoolean("here"), j.optString("chapter"), j.optString("of") == "fatwa", j.optString("url"), j.optString("via"))
 private fun JSONObject.strings(key: String) = optJSONArray(key)?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
-class Point(val text: String, val cites: List<Cite>)
+/** [kind]: rest تتمة الجواب من نص آخر، proof الدليل، more التفصيل، school قول مذهب، book من كتاب آخر، fatwa من فتوى معاصرة. فارغ في الأجوبة القديمة. */
+class Point(val text: String, val cites: List<Cite>, val kind: String = "", val note: String = "", val verdict: String = "")
+/** آية من المصحف برسمه. لا تُعرض إلا بخط حفص، ففيه علاماتها. */
+class Verse(j: JSONObject) { val aya = j.optInt("aya"); val name: String = j.optString("name"); val text: String = j.optString("text") }
+/** وارث ونصيبه: [share] فرضه بلفظ الفقهاء، و[parts] سهامه من أصل المسألة. */
+class Heir(j: JSONObject) { val who: String = j.optString("who"); val n = j.optInt("n", 1); val share: String = j.optString("share"); val why: String = j.optString("why"); val parts = j.optLong("parts"); val percent = j.optDouble("percent", 0.0).toFloat(); val money: String = j.optString("money"); val moneyEach: String = j.optString("moneyEach") }
+/** قسمة واحدة: أهلها، ومن لا يرث وسبب ذلك. */
+class Division(j: JSONObject) { val name: String = j.optString("name"); val total = j.optLong("total"); val heirs = arr(j.optJSONArray("table")).map(::Heir); val barred = arr(j.optJSONArray("barred")).map { it.optString("who") to it.optString("why") } }
 class Poser(val q: String, val right: String, val wrong: List<String>, val cite: Cite)
 class Reply(j: JSONObject) {
     val lead: String = j.optString("lead")
-    val points = arr(j.optJSONArray("points")).map { Point(it.optString("text"), arr(it.optJSONArray("cites")).map(::cite)) }
+    val points = arr(j.optJSONArray("points")).map { Point(it.optString("text"), arr(it.optJSONArray("cites")).map(::cite), it.optString("kind"), it.optString("note"), it.optString("verdict")) }
+    /** ما الذي يُعرض: sure جواب المسألة نفسها، near أقرب ما في الكتب، far مسألة مجاورة، books نصوص بلا فتوى. فارغ في الأجوبة القديمة. */
+    val level: String = j.optString("level")
+    /** في المسألة أقوال مختلفة في الكتب المعروضة: لا يوصف قول واحد منها بأنه الجواب. */
+    val split = j.optBoolean("split")
+    val from = j.optJSONObject("from")?.let { cite(it) }
+    val asked: String = j.optString("asked")
     val quiz = arr(j.optJSONArray("quiz")).map { Poser(it.optString("q"), it.optString("right"), it.strings("wrong"), cite(it.getJSONObject("cite"))) }
-    val follow = j.strings("follow")
+    val follow = j.strings("follow").distinct()
     val seen = arr(j.optJSONArray("seen")).map { cite(it, "text") }
     val none = j.optBoolean("none")
     val outside = j.optBoolean("outside")
@@ -58,9 +79,39 @@ class Reply(j: JSONObject) {
     val plain = j.optBoolean("plain")
     /** انتهت الحصة المشتركة، فعُرضت المواضع وحدها. */
     val spent = j.optBoolean("spent")
+    /** ما الأداة التي أجابت: quran وhadith وsaying وpeople وwords وheirs وcompare وexplain وsummary وpage. وفارغ في جواب المسائل العام. */
+    val kind: String = j.optString("kind")
+    /** لم يُخصم من أسئلة القارئ. */
+    val free = j.optBoolean("free")
+    val note: String = j.optString("note")
+    val by: String = j.optString("by")
+    val beyond: String = j.optString("beyond")
+    /** سؤال فيه أسئلة: أيها أجاب عنه النص. */
+    val parts = j.optJSONArray("parts")?.let { a -> List(a.length()) { a.getJSONArray(it).let { p -> p.optString(0) to p.optBoolean(1) } } }.orEmpty()
+    val name: String = j.optString("name")
+    val years: String = j.optString("years")
+    val word: String = j.optString("word")
+    val issue: String = j.optString("issue")
+    val hadith: String = j.optString("hadith")
+    val grade: String = j.optString("grade")
+    val saying: String = j.optString("saying")
+    val own = j.optJSONObject("own")?.let { cite(it) }
+    val verses = arr(j.optJSONArray("verse")).map(::Verse)
+    val division = if (j.optString("kind") == "heirs") Division(j) else null
+    /** القسمة على قول آخر معتبر حين تختلف. */
+    val other = j.optJSONObject("other")?.let(::Division)
+    val unit: String = j.optString("unit")
+    val sum: String = j.optString("sum")
+    /** كيف فُهم الورثة من السؤال، وما الذي لا يغيّر القسمة. */
+    val notes = j.strings("notes") + j.strings("took")
+    /** ذُكروا في السؤال وليسوا من أهل الفرض ولا التعصيب. */
+    val womb = j.strings("womb")
     private val stats = j.optJSONObject("stats")
     val pages = stats?.optInt("pages") ?: 0
     val books = stats?.optInt("books") ?: 0
+    /** ما في المكتبة التي بُحث فيها كلها: كتبها وفتاواها. */
+    val allBooks = stats?.optJSONObject("of")?.optInt("books") ?: 0
+    val allFatwas = stats?.optJSONObject("of")?.optInt("fatwas") ?: 0
 }
 
 /** السؤال كما يُرسل. [page] من صفر. */
@@ -117,9 +168,10 @@ object Asker {
     suspend fun ask(s: Library, q: JSONObject, stage: (JSONObject) -> Unit): JSONObject {
         rehearsal?.let { mock -> return mock("ask") ?: throw ServiceError("off") }
         var why = ""
-        try { return stream(s, q, stage) }
+        // انقطع الاتصال؟ يُعاد الطلب مرتين: الخادم يكمل الجواب ولا يحسبه سؤالًا جديدًا. أما نص الكتاب الشخصي فلا يحفظه الخادم، فلا يُعاد
+        for (turn in 0..(if (q.has("text")) 0 else 2)) try { if (turn > 0) delay(1500L * turn); return stream(s, q, stage) }
         catch (e: CancellationException) { throw e }
-        catch (e: ServiceError) { if (e.code in listOf("yours", "question", "page")) throw e; why = e.code }
+        catch (e: ServiceError) { if (e.code in listOf("yours", "question", "page")) throw e; why = e.code; break }
         catch (_: IOException) { }
         // الشرح والتلخيص والاختبار صياغة لا بحث، فلا بديل لها بلا خادم
         if (q.personalPrompt() || (q.optString("pick").isBlank() && q.optString("q").isBlank())) throw ServiceError(if (why == "spent") why else "off")
@@ -150,6 +202,21 @@ object Asker {
             }
             throw IOException("cut")
         } finally { job?.dispose(); runCatching { c.disconnect() } }
+    }
+
+    suspend fun flag(s: Library, q: JSONObject, reason: String, lead: String) {
+        rehearsal?.let { return }
+        withContext(Dispatchers.IO) {
+            val c = URL(ASK.removeSuffix("ask") + "flag").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 12000; c.readTimeout = 20000; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-device", s.device)
+                // نص الكتاب الشخصي لا يُرسل مع البلاغ
+                val ask = JSONObject(q.toString()).apply { remove("_book"); remove("_page"); remove("text") }
+                c.outputStream.use { it.write(obj("ask" to ask, "reason" to reason, "lead" to lead.take(1500)).toString().toByteArray()) }
+                if (c.responseCode !in 200..299) throw ServiceError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") }.getOrDefault("network"))
+            } finally { c.disconnect() }
+        }
     }
 
     private suspend fun library(name: String, args: JSONObject): JSONObject = withContext(Dispatchers.IO) {
@@ -247,11 +314,11 @@ private fun Entry(text: String, hint: String, auto: Boolean = false, plain: Bool
     }
 }
 
-/** أربع حبّات: ما بقي من أسئلة اليوم. */
+/** حبّة لكل سؤال من حصة اليوم، والمضيء منها ما بقي. */
 @Composable
-private fun Drops(left: Int, quiet: Color = Color.White) {
-    Row(Modifier.padding(top = 8.dp).semantics(true) { contentDescription = "بقي لك ${ar(left)} من ٤ أسئلة اليوم" }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        repeat(4) { i -> Box(Modifier.size(9.dp).then(if (i < left) Modifier.background(goldLeaf, CircleShape) else Modifier.border(1.2.dp, quiet.copy(.5f), CircleShape))) }
+private fun Drops(left: Int, cap: Int, quiet: Color = Color.White) {
+    Row(Modifier.padding(top = 8.dp).semantics(true) { contentDescription = "بقي لك من أسئلة اليوم ${ar(left)} من ${ar(cap)}" }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        repeat(cap) { i -> Box(Modifier.size(9.dp).then(if (i < left) Modifier.background(goldLeaf, CircleShape) else Modifier.border(1.2.dp, quiet.copy(.5f), CircleShape))) }
         Txt(when (left) { 0 -> "تتجدد أسئلتك غدًا"; 1 -> "بقي لك سؤال اليوم"; 2 -> "بقي لك سؤالان اليوم"; else -> "بقي لك ${ar(left)} أسئلة اليوم" }, 12, quiet.copy(.86f), tall = 1.4f)
     }
 }
@@ -262,27 +329,28 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
     val n = nav
     val keys = LocalSoftwareKeyboardController.current
     var text by rememberSaveable { mutableStateOf(start) }
-    var deep by rememberSaveable { mutableStateOf(false) }
     var hall by rememberSaveable { mutableIntStateOf(0) }
     var choose by remember { mutableStateOf(false) }
+    var estate by remember { mutableStateOf(false) }
     var books by remember { mutableStateOf<List<Book>>(emptyList()) }
     val saved = s.asks
     val marks = s.quotes
     var matches by remember(s.owner) { mutableStateOf<List<RecallHit>>(emptyList()) }
     LaunchedEffect(s.owner) { s.countAsks() }
-    LaunchedEffect(text, saved, marks, only?.id, hall, deep) {
+    LaunchedEffect(text, saved, marks, only?.id, hall) {
         matches = emptyList()
         if (text.trim().length < 2) return@LaunchedEffect
         val term = text.trim()
         val selectedHall = hall
-        val request = question(term, deep=deep, hall=selectedHall, only=only)
+        val request = question(term, hall=selectedHall, only=only)
         delay(165)
         matches = withContext(Dispatchers.Default) {
             ReadingRecall.find(term,request,saved,marks,only?.id,selectedHall)
         }
     }
     LaunchedEffect(text, s.ready) { delay(140); books = if (text.trim().length < 2 || only != null) emptyList() else withContext(Dispatchers.Default) { Shamela.find(text, 5) } }
-    fun go(t: String) { keys?.hide(); n.open("answer", only, text = question(t, deep = deep, hall = hall, only = only).toString()) }
+    fun go(t: String) { keys?.hide(); n.open("answer", only, text = question(t, hall = hall, only = only).toString()) }
+    if (estate) EstateSheet({ estate = false }) { q -> estate = false; n.open("answer", text = q.toString()) }
     val list = rememberLazyListState()
     Strip(list)
     LazyColumn(Modifier.fillMaxSize().background(P.bg).imePadding(), list) {
@@ -294,17 +362,16 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
                     }
                     Head("اسأل الكتب", 30, Color.White, Modifier.padding(top = 8.dp), center = true)
                     Txt("الجواب من الكتب وحدها، ومع كل قولٍ موضعه", 14, Color.White.copy(.86f), center = true)
-                    Drops(s.asksLeft)
+                    Drops(s.asksLeft, s.asksCap)
                 }
             }
         }
         if (only == null) item {
             Row(fill.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
                 Chip(if (hall == 0) "كل الكتب" else halls[hall - 1].title, hall > 0, I.ExpandMore) { choose = true }
-                Chip(if (deep) "محقّق" else "سريع", deep, if (deep) I.Verified else I.Bolt) { deep = !deep }
+                Chip("قسمة تركة", false, I.Users) { estate = true }
             }
         }
-        if (deep) item { Txt("يبحث مرتين ويتوسّع في الأقوال وأدلتها. أبطأ قليلًا.", 13, P.muted, mod = Modifier.padding(horizontal = 22.dp)) }
         if (matches.isNotEmpty()) item {
             RecallResults(matches) { keys?.hide() }
         }
@@ -336,14 +403,14 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
 }
 
 private val modeNames = mapOf("explain" to "اشرح الصفحة", "compare" to "قارن بكتب أخرى", "words" to "معاني الكلمات", "people" to "من الأعلام هنا؟", "hadith" to "خرّج الأحاديث", "summary" to "لخّص الصفحة", "quiz" to "اختبر فهمي")
-private fun titleOf(q: JSONObject) = q.optString("q").ifBlank { modeNames[q.optString("mode")].orEmpty() }
+internal fun titleOf(q: JSONObject) = q.optString("q").ifBlank { modeNames[q.optString("mode")].orEmpty() }
 
 @Composable
 private fun RecallResults(results: List<RecallHit>, hide: () -> Unit) {
     val n = nav
     val s = lib
     Column(fill.padding(horizontal=18.dp,vertical=8.dp).clip(round).background(P.card).border(1.dp,P.line,round)) {
-        Row(fill.clockHorizon(s.sky,.84f,.36f,true).padding(horizontal=15.dp,vertical=11.dp),
+        Row(fill.clockHorizon(s.sky,.84f,.36f,true,allWords,null).padding(horizontal=15.dp,vertical=11.dp),
             Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
             Icon(I.Bookmark,null,Modifier.size(18.dp),P.honey)
             Head("من قراءاتك",17,Color.White,Modifier.weight(1f))
@@ -446,8 +513,9 @@ fun AnswerPage(raw: String, only: Book?, savedOnly: Boolean = false) {
 }
 
 fun spoken(title: String, r: Reply) = buildString {
-    append(title).append("\n\n"); if (r.lead.isNotBlank()) append(r.lead).append("\n\n")
-    r.points.forEach { p -> append("• ").append(p.text).append('\n'); p.cites.forEach { append("«").append(it.quote).append("» [").append(it.source).append("]\n") }; append('\n') }
+    append(title).append("\n\n"); r.verses.forEach { append("﴿").append(it.text).append("﴾ [").append(it.name).append(": ").append(ar(it.aya)).append("]\n\n") }; if (r.lead.isNotBlank()) { append(r.lead).append("\n"); r.from?.let { append("[").append(it.title).append("، ").append(it.house).append("]\n") }; append("\n") }
+    r.division?.heirs?.forEach { append("• ").append(it.who).append(": ").append(it.share).append("، ").append(ar(it.parts)).append(" من ").append(ar(r.division.total)); if (it.money.isNotBlank()) append(" = ").append(it.money).append(" ").append(r.unit); append('\n') }
+    r.points.forEach { p -> if (p.text.isNotBlank()) append("• ").append(p.text).append('\n'); p.cites.forEach { append("«").append(it.quote).append("» [").append(it.source).append("]\n") }; append('\n') }
     append("من تطبيق وقتي ثمين، والنصوص من المكتبة الشاملة")
 }
 
@@ -475,7 +543,7 @@ fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, savedOnly: Boolean = false
     }
     val r = reply
     when {
-        error.isNotEmpty() -> Column(Modifier.padding(top = 12.dp)) { if (code == "yours") { Head("انتهت أسئلتك الأربعة اليوم", 20); Txt("تتجدد غدًا. وأجوبتك السابقة محفوظة في «أسئلتك».", 15, P.muted) } else Oops(error) { go++ } }
+        error.isNotEmpty() -> Column(Modifier.padding(top = 12.dp)) { if (code == "yours") { Head("انتهت أسئلتك اليوم", 20); Txt("تتجدد غدًا. وأجوبتك السابقة محفوظة في «أسئلتك».", 15, P.muted) } else Oops(error) { go++ } }
         savedOnly && r == null -> Txt("لم يعُد هذا الجواب في سجلّك. لم يُرسل أي سؤال.",15,P.muted)
         r == null && consent -> Column(fill, Arrangement.spacedBy(10.dp)) {
             Head("راجع النص قبل إرساله", 20)
@@ -490,8 +558,8 @@ fun Answer(q: JSONObject, got: (Reply?) -> Unit = {}, savedOnly: Boolean = false
         }
         r == null -> Seeking(stage, open)
         else -> {
-            if (previous != null) Txt("من أسئلتك المحفوظة · لم تُخصم من حصتك", 13, P.link, true)
-            Shown(q, r, open)
+            if (previous != null) Txt("من أسئلتك المحفوظة · لم تُخصم من حصتك", 13, P.link, true, Modifier.padding(bottom = 8.dp))
+            Answered(q, r, open)
         }
     }
 }
@@ -512,8 +580,15 @@ private fun Seeking(list: List<JSONObject>, open: (Cite) -> Unit) {
     val quotes = list.filter { it.optString("t") == "quote" }.map { cite(it) }
     Column(fill.padding(top = 18.dp).animateContentSize(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
         Cased(116, 116, 58) { TurningGlass(Modifier.size(57.dp, 92.dp), myGlass()) }
-        Head(when (last) { "search" -> "نبحث في الكتب"; "read" -> "نقرأ ما وجدنا"; "write" -> if (quotes.isEmpty()) "نكتب من النصوص" else "وجدنا هذا، ونكتب الجواب"; "check" -> "نطابق الاقتباسات بنص الصفحات"; "page" -> "نقرأ الصفحة"; else -> "نفهم سؤالك" }, 18, P.link, center = true)
-        if (read != null && read.optInt("books") > 1) Txt("${pagesWord(read.optInt("pages"))} من ${booksWord(read.optInt("books"))}", 14, P.muted)
+        val at = when (last) { "", "plan" -> 0; "search" -> 1; "read", "write" -> 2; "check" -> 3; else -> -1 }
+        if (at >= 0 && quotes.isEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Path4(at, listOf("نفهم سؤالك" to "", "نبحث في كتب المكتبة كلها" to phrases.take(2).joinToString("، "),
+                "نقرأ ما وجدنا" to if (read != null && read.optInt("books") > 1) (pagesWord(read.optInt("pages")) + " من " + booksWord(read.optInt("books"))).bent() else "", "نراجع الجواب على سؤالك" to ""))
+            return@Column
+        }
+        Head(when (last) { "search" -> "نبحث في الكتب"; "read" -> "نقرأ ما وجدنا"; "write" -> if (quotes.isEmpty()) "نختار الجواب من النصوص" else "وجدنا هذا، ونكتب الجواب"; "check" -> "نراجع الجواب على سؤالك"; "page" -> "نقرأ الصفحة"; else -> "نفهم سؤالك" }, 18, P.link, center = true)
+        if (read != null && read.optInt("books") > 1) Txt("${pagesWord(read.optInt("pages"))} من ${booksWord(read.optInt("books")).bent()}", 14, P.muted)
         else if (read == null && phrases.isNotEmpty()) Txt(phrases.take(4).joinToString("، "), 14, P.muted, center = true, lines = 3)
         if (quotes.isNotEmpty()) Column(fill) { quotes.forEach { q -> key(q.quote) { Arriving { Box(Modifier.padding(bottom = 10.dp)) { Quoted(q, open) } } } } }
         else Column(fill) {
@@ -529,24 +604,26 @@ private fun Seeking(list: List<JSONObject>, open: (Cite) -> Unit) {
 }
 
 @Composable
-private fun Shown(q: JSONObject, r: Reply, open: (Cite) -> Unit) {
+internal fun Answered(q: JSONObject, r: Reply, open: (Cite) -> Unit) {
     val s = lib
     val n = nav
     val ctx = LocalContext.current
     val mode = q.optString("mode")
     Column(fill.padding(top = 4.dp), Arrangement.spacedBy(18.dp)) {
         if (r.none) {
-            Head(if (r.outside) "هذا خارج ما تتناوله هذه الكتب" else if (r.plain) "لم نجد موضعًا بهذه الكلمات" else "لم نجد جوابه في الكتب", 20)
-            Txt(if (r.outside) "اسأل عمّا في كتب التفسير والحديث والفقه والتاريخ والأدب واللغة." else "لا نكتب لك جوابًا بلا نص يدل عليه. جرّب صياغة أخرى أو كلمات أقرب إلى لفظ الكتب.", 15, P.muted)
+            Head(missing[r.kind] ?: if (r.outside) "هذا خارج ما تتناوله هذه الكتب" else if (r.plain) "لم نجد موضعًا بهذه الكلمات" else "لم نجد جوابه في الكتب", 20)
+            if (r.kind !in missing) Txt(if (r.outside) "اسأل عمّا في كتب التفسير والحديث والفقه والتاريخ والأدب واللغة." else "لا نكتب لك جوابًا بلا نص يدل عليه. جرّب صياغة أخرى أو كلمات أقرب إلى لفظ الكتب.", 15, P.muted)
         }
         if (r.plain && !r.none) Txt("هذه مواضع تتصل بسؤالك من المكتبة الشاملة. " + if (r.spent) "انتهت حصة الصياغة الذكية لليوم، وتتجدد غدًا." else "الصياغة الذكية غير متاحة الآن.", 14, P.muted)
+        if (r.kind.isNotBlank() && r.kind != "where" && !r.none) { Told(q, r, open); return@Column }
+        if (r.level.isNotBlank() && !r.none) { Found(q, r, open); return@Column }
         if (r.points.isNotEmpty() && r.pages > 0) {
             val proofs = r.points.flatMap { it.cites }.distinctBy { Triple(it.book, it.page, it.quote) }
             Row(fill.background(P.soft,round).padding(horizontal=13.dp,vertical=11.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                 Icon(I.Verified,null,Modifier.size(22.dp), P.link)
                 Column(Modifier.weight(1f)) {
                     Txt(when (proofs.size) { 1 -> "شاهد من النص"; 2 -> "شاهدان من النص"; in 3..10 -> ar(proofs.size) + " شواهد من النصوص"; else -> ar(proofs.size) + " شاهدًا" },14,P.link,true)
-                    Txt("شمل البحث " + pagesWord(r.pages) + " من " + booksWord(r.books),12,P.muted)
+                    Txt(("شمل البحث " + pagesWord(r.pages) + " من " + booksWord(r.books)).bent(),12,P.muted)
                 }
             }
         }
@@ -578,17 +655,110 @@ private fun Shown(q: JSONObject, r: Reply, open: (Cite) -> Unit) {
                 Chip("شارك", false, I.Share) { shareText(ctx, spoken(titleOf(q), r)) }
             }
             Txt("صاغ الجواب ذكاء اصطناعي من هذه النصوص وحدها. ليس فتوى، فراجع الموضع واسأل أهل العلم في مسألتك.", 12, P.muted, tall = 1.7f)
+            FlagAnswer(q, r)
         }
     }
 }
 
+/** جواب من نصوص الكتب كما هي: الحكم ومصدره، ثم دليله وتفصيله، ثم قول كل مذهب من كتبه. لا جملة فيه من صياغة الآلة. */
 @Composable
-private fun Quoted(c: Cite, open: (Cite) -> Unit) {
-    Column(fill.press { open(c) }.background(P.cream, RoundedCornerShape(18.dp)).padding(start = 16.dp, end = 14.dp, top = 11.dp, bottom = 11.dp), Arrangement.spacedBy(5.dp)) {
-        Txt(c.quote, 18, P.ink, font = Taha, tall = 1.82f, lines = 9)
+private fun Found(q: JSONObject, r: Reply, open: (Cite) -> Unit) {
+    val s = lib
+    val n = nav
+    val ctx = LocalContext.current
+    val sure = r.level == "sure"
+    val from = r.from
+    if (r.lead.isNotBlank() && from != null) Column(fill.background(if (P.dark) Brush.verticalGradient(listOf(P.soft, P.card)) else Brush.verticalGradient(listOf(Color(0xffFFFCF3), P.cream)), RoundedCornerShape(26.dp))
+        .border(1.2.dp, if (sure) goldLeaf else SolidColor(P.line), RoundedCornerShape(26.dp)).padding(horizontal = 18.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(26.dp).background(if (sure) goldLeaf else SolidColor(P.soft), CircleShape), Alignment.Center) { Icon(if (sure && !r.split) I.Check else I.AutoStories, null, Modifier.size(16.dp), if (sure) Color(0xff3A2903) else P.link) }
+            Txt(when (r.level) { "sure" -> if (r.split) "للعلماء في مسألتك أقوال" else "جواب مسألتك"; "part" -> "جواب بعض ما سألت"; "near" -> "أقرب جواب في الكتب"; else -> "مسألة قريبة من مسألتك" }, 14, if (sure) P.amber else P.link, true)
+        }
+        if (r.level == "part") r.parts.forEach { (ask, told) -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(if (told) I.Check else I.Remove, if (told) "أجاب عنه النص" else "لم يجب عنه النص", Modifier.padding(top = 3.dp).size(15.dp), if (told) P.link else P.muted); Txt(ask, 13, if (told) P.ink else P.muted, tall = 1.65f) } }
+        else if (!sure) Txt(if (r.level == "near") "لم نجد في الكتب مسألتك بكل تفاصيلها. قارن بين حالك وحال السائل." else "هذه ليست مسألتك نفسها. اقرأها للفائدة، ولا تأخذ منها حكمك.", 13, P.muted, tall = 1.65f)
+        else if (r.split) Txt("هذا قول منها بلفظ كتابه، وبقية الأقوال تحته من كتبها.", 13, P.muted, tall = 1.65f)
+        if (r.by.isNotBlank()) Txt(r.by, 13, P.muted, tall = 1.65f)
+        SelectionContainer { Txt(r.lead, 20, P.ink, font = Taha, tall = 1.9f) }
+        Row(fill.press { open(from) }.padding(top = 2.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Txt(from.title, 13, P.ink, true, lines = 2, tall = 1.5f); if (from.house.isNotBlank()) Txt(from.house.held(), 12, P.amber, tall = 1.5f); if (from.chapter.isNotBlank()) Txt(from.chapter, 12, P.muted, lines = 1, tall = 1.5f) }
+            Txt(if (from.at.startsWith("ج") || from.at.startsWith("ص")) "افتح الكتاب" else "اقرأها كاملة", 12, P.link, true); Icon(I.ChevronLeft, null, Modifier.size(15.dp), P.link)
+        }
+        if (r.asked.length > 24) {
+            var all by rememberSaveable(r.asked) { mutableStateOf(r.level != "sure") }
+            Column(fill.press { all = !all }.background(if (P.dark) P.bg.copy(.35f) else Color.White.copy(.75f), RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 10.dp).animateContentSize(), Arrangement.spacedBy(4.dp)) {
+                Row(fill, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Txt("سؤال صاحب الفتوى", 12, P.link, true, Modifier.weight(1f))
+                    Icon(I.ExpandMore, if (all) "أخفِ السؤال" else "اعرض السؤال", Modifier.size(17.dp).rotate(if (all) 180f else 0f), P.link)
+                }
+                if (all) Txt(r.asked, 14, P.muted, tall = 1.7f, lines = 9)
+            }
+        }
+    }
+    else Txt("لم نجد نصًّا في مسألتك بعينها، وهذه أقرب نصوص الكتب إليها.", 14, P.muted)
+    val part: @Composable (String, List<Point>) -> Unit = { title, list ->
+        if (list.isNotEmpty()) Column(fill, Arrangement.spacedBy(10.dp)) { Section(title); list.forEach { p -> p.cites.forEach { Quoted(it, open) } } }
+    }
+    if (r.note.isNotBlank()) Row(fill.background(P.soft, round).padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) { Icon(I.Info, null, Modifier.padding(top = 2.dp).size(20.dp), P.link); Txt(r.note, 14, P.ink, mod = Modifier.weight(1f), tall = 1.7f) }
+    part("قول آخر في المسألة", r.points.filter { it.kind == "other" })
+    part("موضع ذكر الخلاف", r.points.filter { it.kind == "dispute" })
+    part("مواضع تكلم فيها العلماء", r.points.filter { it.kind == "place" })
+    part("تتمة الجواب", r.points.filter { it.kind == "rest" })
+    part("الدليل", r.points.filter { it.kind == "proof" })
+    part("تفصيل ينفعك", r.points.filter { it.kind == "more" })
+    val schools = r.points.filter { it.kind == "school" && it.cites.isNotEmpty() }
+    if (schools.isNotEmpty()) {
+        var at by rememberSaveable(r.lead) { mutableIntStateOf(0) }
+        Column(fill, Arrangement.spacedBy(11.dp)) {
+            Section(if (schools.size > 1) "أقوال المذاهب من كتبها" else "من كتب المذهب")
+            Row(fill, Arrangement.spacedBy(7.dp)) {
+                schools.forEachIndexed { i, p ->
+                    val on = i == at.coerceAtMost(schools.lastIndex)
+                    Box(Modifier.weight(1f, schools.size > 2).press { at = i }.background(if (on) P.teal else P.soft, CircleShape).padding(horizontal = 12.dp, vertical = 9.dp), Alignment.Center) { Txt(p.text.removePrefix("عند "), 13, if (on) Color.White else P.link, true, lines = 1) }
+                }
+            }
+            Crossfade(at.coerceAtMost(schools.lastIndex), animationSpec = tween(240), label = "school") { i -> Column(fill.animateContentSize(), Arrangement.spacedBy(10.dp)) { schools[i].cites.forEach { Quoted(it, open) } } }
+        }
+    }
+    part("من كتب أخرى", r.points.filter { it.kind == "book" })
+    part("للاستئناس: من الفتاوى المعاصرة", r.points.filter { it.kind == "fatwa" })
+    if (r.pages > 0) Row(fill.background(P.soft, round).padding(horizontal = 13.dp, vertical = 11.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        Icon(I.Verified, null, Modifier.size(21.dp), P.link)
+        Txt("النصوص منقولة من كتبها بلفظها." + if (r.allBooks > 0) " وبُحث لك في " + booksWord(r.allBooks) + " و" + ar(r.allFatwas / 1000) + " ألف فتوى." else "", 12, P.muted, mod = Modifier.weight(1f), tall = 1.6f)
+    }
+    Row(fill, Arrangement.spacedBy(8.dp)) {
+        Chip("انسخ مع المصادر", false, I.ContentCopy) { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("وقتي ثمين", spoken(titleOf(q), r))); s.notice = "نُسخ الجواب ومصادره" }
+        Chip("شارك", false, I.Share) { shareText(ctx, spoken(titleOf(q), r)) }
+    }
+    if (r.follow.isNotEmpty()) Column { Section("مسائل قريبة"); r.follow.forEach { f -> Line(I.Ask, f) { n.open("answer", text = question(f).toString()) } } }
+    Txt("اختار الذكاء الاصطناعي هذه المواضع، ولم يكتب منها كلمة. ليست فتوى في حالك أنت، فاسأل أهل العلم فيما يخصك.", 12, P.muted, tall = 1.7f)
+    FlagAnswer(q, r)
+}
+
+/** الإبلاغ عن جواب: يصل نص السؤال والجواب والسبب وحدها. وما أبلغ عنه قارئان يُبحث من جديد. */
+@Composable
+internal fun FlagAnswer(q: JSONObject, r: Reply) {
+    val s = lib
+    var asking by remember { mutableStateOf(false) }
+    var sent by rememberSaveable(r.lead) { mutableStateOf(false) }
+    if (sent) Txt("وصلنا بلاغك عن هذا الجواب، شكرًا لك.", 13, P.link, true)
+    else Row(Modifier.press { asking = true }.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(I.Flag, null, Modifier.size(17.dp), P.muted); Txt("أبلغ عن خطأ في هذا الجواب", 13, P.muted, true) }
+    if (asking) Sheet("ما الخطأ في الجواب؟", { asking = false }) {
+        listOf("matter" to "ليس جواب سؤالي", "wrong" to "النص أو المصدر غير صحيح", "improper" to "فيه ما لا يليق", "other" to "سبب آخر").forEach { (key, name) ->
+            Big(name, kind = 1, enabled = !s.busy) { s.runTask { Asker.flag(s, q, key, r.lead.ifBlank { r.points.joinToString("\n") { it.text } }); asking = false; sent = true } }
+        }
+        Txt("يصلنا نص السؤال والجواب والسبب، ولا يصلنا اسمك.", 13, P.muted)
+    }
+}
+
+@Composable
+internal fun Quoted(c: Cite, open: (Cite) -> Unit) {
+    val browser = LocalUriHandler.current
+    val go: () -> Unit = { if (c.here || c.book > 0 && c.page > 0) open(c) else if (c.url.startsWith("https://")) runCatching { browser.openUri(c.url) } }
+    Column(fill.press(c.opens, act = go).background(P.cream, RoundedCornerShape(18.dp)).padding(start = 16.dp, end = 14.dp, top = 11.dp, bottom = 11.dp), Arrangement.spacedBy(5.dp)) {
+        Excerpt(c.quote, 18, 9, 1.82f)
         Row(fill, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Txt(c.source, 12, P.amber, mod = Modifier.weight(1f), lines = 2, tall = 1.5f)
-            Txt(if (c.here) "في صفحتك" else "افتح", 12, P.link, true); Icon(I.ChevronLeft, null, Modifier.size(15.dp), P.link)
+            Column(Modifier.weight(1f)) { Txt(c.source.held(), 12, P.amber, lines = 2, tall = 1.5f); if (c.chapter.isNotBlank()) Txt(c.chapter, 12, P.muted, lines = 1, tall = 1.5f); if (c.via.isNotBlank()) Txt("عن " + c.via, 12, P.muted, lines = 1, tall = 1.5f) }
+            if (c.opens) Txt(if (c.here) "في صفحتك" else if (c.book > 0) "افتح" else "المصدر", 12, P.link, true); if (c.opens) Icon(I.ChevronLeft, null, Modifier.size(15.dp), P.link)
         }
     }
 }
@@ -637,7 +807,7 @@ private fun Exam(list: List<Poser>, open: (Cite) -> Unit) {
 // ================================================================ السؤال من داخل الكتاب
 private class Tool(val mode: String, val title: String, val icon: ImageVector)
 private val tools = listOf(
-    Tool("explain", "اشرح", I.Explain), Tool("compare", "قارن بكتب أخرى", I.Compare), Tool("words", "معاني الكلمات", I.Words), Tool("people", "من الأعلام هنا؟", I.Users),
+    Tool("explain", "اشرح", I.Explain), Tool("compare", "قارن بكتب أخرى", I.Compare), Tool("words", "معاني الكلمات", I.MenuBook), Tool("people", "من الأعلام هنا؟", I.Users),
     Tool("hadith", "خرّج الأحاديث", I.Scroll), Tool("summary", "لخّص", I.Summary), Tool("quiz", "اختبر فهمي", I.Quiz)
 )
 
@@ -660,7 +830,7 @@ fun AskSheet(b: Book, page: Int, place: String, pick: String, own: String, first
         if (now == null) {
             val st = lib
             LaunchedEffect(Unit) { st.countAsks() }
-            Drops(st.asksLeft, P.ink)
+            Drops(st.asksLeft, st.asksCap, P.ink)
             tools.chunked(2).forEachIndexed { i, row ->
                 Row(fill, Arrangement.spacedBy(10.dp)) {
                     row.forEach { t ->
@@ -668,7 +838,6 @@ fun AskSheet(b: Book, page: Int, place: String, pick: String, own: String, first
                             Icon(t.icon, null, Modifier.size(20.dp), if (i == 0) P.honey else P.link); Txt(t.title, 14, if (i == 0) Color.White else P.ink, true, tall = 1.4f, lines = 2)
                         }
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             Entry(text, "اكتب سؤالك عنها", plain = true, send = { q = question(text, "page", b = b, page = page, pick = pick, own = own) }) { text = it }

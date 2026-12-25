@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.*
@@ -37,7 +38,7 @@ fun ClockStudio(close: () -> Unit) {
             Round(I.Close, "إغلاق دون تغيير", size = 44, act = close)
         }
         val time = seconds(playing && move)
-        BoxWithConstraints(fill.clip(round).clockHorizon(s.sky,.81f,.73f)) {
+        BoxWithConstraints(fill.clip(round).clockHorizon(s.sky,.81f,.73f,words = Rect(.24f,0f,.64f,1f),moon = Offset(.10f,.24f))) {
             val h = if (short) 160.dp else 204.dp
             val previewWidth = minOf(h*.65f,maxWidth*.43f)
             Row(fill.padding(horizontal=12.dp,vertical=6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

@@ -1,0 +1,73 @@
+# Builds and tests the iPhone app on a Mac at GitHub. Started by scripts/ios.sh (pushes a snapshot to ios/run).
+# Results come back on the branches ios-part-*. Nothing is signed or published.
+name: ios
+on:
+  push:
+    branches: ['ios/run']
+permissions:
+  contents: write
+concurrency:
+  group: ios
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ${{ matrix.on || 'macos-15' }} # Apple silicon: four times faster, and its simulator draws with a real graphics card
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        # a simulator on these machines is slow: the pictures, the taps and the quiet tests each get their own
+        include:
+          - { part: unit, on: macos-15-intel, only: '-skip-testing:WaqtiUITests' } # another kind of machine: fewer wait for the same one
+          # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures come from it; the quiet tests stay on the one before
+          - { part: gallery, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
+          - { part: hands, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
+          - { part: flows, on: macos-26, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
+          - { part: store-phone, on: macos-26, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
+          - { part: store-pad, on: macos-26, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail; mkdir -p res; xcodebuild -version | tee res/xcode.txt; xcrun simctl list devices available > res/devices.txt; head -40 res/devices.txt
+          xcodebuild build-for-testing -project ios/Waqti.xcodeproj -scheme Waqti -destination 'generic/platform=iOS Simulator' -derivedDataPath dd -IDEBuildingContinueBuildingAfterErrors=YES ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO > res/build.txt 2>&1 || { grep -E "error:" res/build.txt | sort -u | head -60; exit 1; }
+      - name: The bundle is whole
+        run: |
+          A=dd/Build/Products/Debug-iphonesimulator/Waqti.app; ls $A | head -40 | tee res/bundle.txt; ls $A/PlugIns | tee -a res/bundle.txt
+          [ ! -e $A/Resources ] && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $A/Info.plist)" = app.waqti.thameen ]
+      - name: Test
+        timeout-minutes: 55 # ends as a failure, so the results still come back
+        run: |
+          set -o pipefail
+          pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('${{ matrix.device || 'iPhone 1' }}')][-1])"; }
+          # another try only when the machine lost its simulator; a test that fails is a failure the first time
+          for try in 1 2 3; do
+            id=$(pick); rm -rf out.xcresult
+            xcrun simctl boot $id || true; xcrun simctl bootstatus $id || true
+            [ -z "${{ matrix.device }}" ] || xcrun simctl status_bar $id override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 || true
+            xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination "id=$id" ${{ matrix.only }} -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance ${{ matrix.allow || 600 }} -maximum-test-execution-time-allowance ${{ matrix.allow || 600 }} CODE_SIGNING_ALLOWED=NO > res/test.txt 2>&1 || true
+            cp res/test.txt res/test-$try.txt
+            grep -qE 'Timed out while launching application|Unable to find a device|Timed out waiting for AX loaded|Timed out while requesting screenshot|never finished bootstrapping' res/test.txt || break
+            echo "try $try: the simulator was lost" | tee -a res/simulator.txt
+            xcrun simctl shutdown all || true; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; sleep 15
+          done
+          xcrun xcresulttool get test-results summary --path out.xcresult > res/summary.json || true
+          xcrun xcresulttool export attachments --path out.xcresult --output-path res/pictures || true
+          grep -q 'TEST EXECUTE SUCCEEDED' res/test.txt
+      - name: Send back through git
+        if: ${{ !cancelled() }}
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A -f; git commit -qm "${{ github.sha }} ${{ job.status }}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-${{ matrix.part }}
+  # the same code optimised for a real phone, unsigned: some mistakes show only here
+  phone:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -o pipefail
+          xcodebuild build -project ios/Waqti.xcodeproj -scheme Waqti -configuration Release -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.txt 2>&1 || { grep -E "error:" build.txt | sort -u | head -40; exit 1; }
+          du -sh dd/Build/Products/Release-iphoneos/Waqti.app

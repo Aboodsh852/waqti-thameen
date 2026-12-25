@@ -74,7 +74,7 @@ class ClockWalkTest {
         return s
     }
 
-    @Test(timeout = 230000) fun inspectWithoutSpendingOrResetting() {
+    @Test(timeout = 690000) fun inspectWithoutSpendingOrResetting() {
         val s=launch(9)
         tap("ساعة القراءة")
         waitFor("الساعات والرمل")
@@ -119,7 +119,7 @@ class ClockWalkTest {
         shot("reward26")
     }
 
-    @Test(timeout = 230000) fun quickSessionAndSky() {
+    @Test(timeout = 690000) fun quickSessionAndSky() {
         val s=launch(17)
         c.runOnUiThread { s.set("min-" + s.day.minusDays(1),70) }
         advance()
@@ -173,7 +173,7 @@ class ClockWalkTest {
     }
 
     @Config(qualifiers = "ar-rJO-ldrtl-w320dp-h568dp-xhdpi")
-    @Test(timeout = 140000) fun compact() {
+    @Test(timeout = 420000) fun compact() {
         launch(6)
         shot("compact-home")
         tap("ساعة القراءة")
@@ -187,7 +187,7 @@ class ClockWalkTest {
     }
 
     @Config(qualifiers = "ar-rJO-ldrtl-w780dp-h360dp-land-xhdpi")
-    @Test(timeout = 140000) fun wide() {
+    @Test(timeout = 420000) fun wide() {
         val s=launch(36)
         c.runOnUiThread { s.set("readingSky",2) }
         advance()

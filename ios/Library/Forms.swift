@@ -109,7 +109,7 @@ struct PlanForm: View {
             Text(book.shortTitle).font(.titleInk(21))
             let count = max(0, total - store.position(book) - 1)
             let perDay = max(1, Int(ceil(Double(count) / max(1, days))))
-            Facts([(ar(Int(days)), "يومًا"), (ar(perDay), "صفحة يوميًا"), (Day.label(Day.shift(store.day, Int(days) - 1)), "موعد الختم")])
+            Facts([(ar(Int(days)), unit(Int(days), "أيام", "يومًا", "يوم")), (ar(perDay), unit(perDay, "صفحات يوميًا", "صفحة يوميًا")), (Day.label(Day.shift(store.day, Int(days) - 1)), "موعد الختم")])
                 .tile(Ink.parchment)
             Slider(value: $days, in: 1...365, step: 1).accessibilityLabel("مدة الخطة بالأيام")
             Choices(["أسبوع", "أسبوعان", "شهر", "٣ أشهر", "عام"], [7, 14, 30, 90, 365].firstIndex(of: Int(days)) ?? -1) { i in
@@ -137,7 +137,7 @@ struct RackForm: View {
             Text(book.shortTitle).font(.titleInk(21))
             ForEach(store.racks) { rack in
                 let on = rack.books.contains(book.id)
-                RowAction(icon: on ? "checkmark.circle.fill" : "circle", title: rack.name, detail: "\(ar(rack.books.count)) كتاب") {
+                RowAction(icon: on ? "checkmark.circle.fill" : "circle", title: rack.name, detail: rack.books.isEmpty ? "فارغ" : booksNamed(rack.books.count)) {
                     store.toggleRack(rack.name, book: book)
                 }
             }

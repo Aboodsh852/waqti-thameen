@@ -109,7 +109,7 @@ fun StarWeek(inJourney: Boolean = false) {
     val target=s.goal
     val chosen=dates[pick]
     val names=listOf("الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد")
-    Column(fill.clip(RoundedCornerShape(24.dp)).clockHorizon(style,.83f,.64f,true).padding(horizontal=13.dp,vertical=14.dp),
+    Column(fill.clip(RoundedCornerShape(24.dp)).clockHorizon(style,.83f,.64f,true,allWords,null).padding(horizontal=13.dp,vertical=14.dp),
         Arrangement.spacedBy(8.dp)) {
         Row(fill.then(if(inJourney) Modifier else Modifier.press { n.open("journey") }).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
             Head("نجوم أسبوعك",20,Color.White,Modifier.weight(1f))
@@ -162,7 +162,7 @@ fun StarWeek(inJourney: Boolean = false) {
         }
         Row(fill.background(Color(0x74041022),RoundedCornerShape(13.dp)).padding(horizontal=11.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
             Txt((if(pick==6) "اليوم" else names[chosen.dayOfWeek.value-1]+" "+ar(chosen.dayOfMonth))+"  ·  "+
-                (if(amounts[pick]==0) "لا قراءة مسجّلة" else minutesWord(amounts[pick])),13,Color.White,mod=Modifier.weight(1f))
+                (if(amounts[pick]>0) minutesWord(amounts[pick]) else if(s.pagesOn(chosen)>0) "أقل من دقيقة" else "لا قراءة مسجّلة"),13,Color.White,mod=Modifier.weight(1f))
             if(s.pagesOn(chosen)>0) Txt(pagesWord(s.pagesOn(chosen)),13,P.honey)
             else if(amounts[pick]>=target) Icon(I.CheckCircle,null,Modifier.size(17.dp),P.honey)
         }

@@ -33,6 +33,9 @@ struct AboutView: View {
             }.tile()
             link("قناة المبادرة", "https://t.me/Waqti_th")
             link("أرشيف المبادرة في الجمعية", "https://alerteqaa.org/archive/p-waqti-thameen")
+            link("سياسة الخصوصية", Web.pages + "privacy")
+            link("شروط الاستخدام وقواعد المجلس", Web.pages + "terms")
+            link("الدعم والتواصل", Web.pages + "support")
             Hint("متابعة الأوراد في التطبيق لا تسجّلك في سحوبات الجمعية.")
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                 Text("وقتي ثمين  ·  \(ar(version))").font(.waqti(14)).foregroundColor(Ink.muted).frame(maxWidth: .infinity)

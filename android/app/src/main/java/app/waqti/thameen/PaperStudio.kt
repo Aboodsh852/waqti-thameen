@@ -47,7 +47,7 @@ fun PaperPreview(page: ShPage?) {
         }
         Text(sample, color = p.fg, fontFamily = faceOf(face), fontSize = z.sp, lineHeight = h.sp,
             textAlign = if (s.int("even",1) == 1) TextAlign.Justify else TextAlign.Start,
-            maxLines = if (z > 27) 2 else 3, overflow = TextOverflow.Ellipsis)
+            maxLines = if (z > 27) 2 else 3, overflow = TextOverflow.Clip)
     }
 }
 
@@ -63,7 +63,7 @@ fun PaperChoices() {
                     val on = active == v
                     val p = papers[list[0]]
                     val cut = RoundedCornerShape(17.dp)
-                    Row(Modifier.weight(1f).press { s.applyPaper(v) }.semantics { selected = on }
+                    Row(Modifier.weight(1f).heightIn(min = 56.dp).press { s.applyPaper(v) }.semantics { selected = on }
                         .background(p.bg,cut).border(if (on) 2.dp else 1.dp,if (on) P.gold else p.dim.copy(.32f),cut)
                         .padding(horizontal = 13.dp, vertical = 9.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                         Txt("أب", if (name == "خط كبير") 23 else 20, p.fg, font = faceOf(list[1]), mod = Modifier.width(31.dp), center = true)

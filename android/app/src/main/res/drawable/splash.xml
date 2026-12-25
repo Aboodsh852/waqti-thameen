@@ -1,4 +1,2 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/enamel"/>
-    <item android:drawable="@drawable/ic_mark_light" android:gravity="center" android:width="240dp" android:height="240dp"/>
-</layer-list>
+<!-- the first picture of the opening is this very colour -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/dawn"/>

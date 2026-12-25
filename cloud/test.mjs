@@ -5,16 +5,28 @@ import { readFileSync } from 'node:fs'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import worker, {identity} from './worker.mjs'
 import { sampleWard } from './question.mjs'
+import { decent, plain } from './safety.mjs'
+import { page } from './pages.mjs'
 
 crypto.subtle.timingSafeEqual ??= timingSafeEqual
 function setup(manager=null) {
   const db=new DatabaseSync(':memory:')
   db.exec(readFileSync(new URL('./migrations/0001_reading.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0002_plans.sql',import.meta.url),'utf8'))
-  db.exec(readFileSync(new URL('./migrations/0003_majlis.sql',import.meta.url),'utf8')); db.exec('PRAGMA foreign_keys=ON')
+  db.exec(readFileSync(new URL('./migrations/0003_majlis.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('./migrations/0004_safety.sql',import.meta.url),'utf8')); db.exec('PRAGMA foreign_keys=ON')
   if(manager)manager.grant=id=>db.prepare("INSERT INTO administrators VALUES (?,?)").run(id,Date.now())
   const shelf=new Map()
-  const env={PEPPER:randomUUID(), AI:manager?.ai, BUCKET:{
+  const asks=new DatabaseSync(':memory:'); asks.exec(readFileSync(new URL('./ask/schema.sql',import.meta.url),'utf8')); if(manager)manager.asks=asks
+  const wrap=db=>({
+    prepare(query) {
+      const stmt=db.prepare(query)
+      return {bind:(...args)=>({
+        first:async()=>stmt.get(...args),run:async()=>({meta:stmt.run(...args)}),all:async()=>({results:stmt.all(...args)}),now:()=>({meta:stmt.run(...args)})
+      })}
+    },batch:async list=>list.map(s=>s.now())
+  })
+  const env={PEPPER:randomUUID(), AI:manager?.ai, ASKS:wrap(asks), BUCKET:{
     put:async(k,b)=>{ shelf.set(k,new Uint8Array(await new Response(b).arrayBuffer())) },
     get:async k=>{ const b=shelf.get(k); return b&&{body:b,size:b.length,arrayBuffer:async()=>b.buffer,text:async()=>new TextDecoder().decode(b)} },
     delete:async k=>{ shelf.delete(k) }
@@ -44,7 +56,7 @@ test('the public selection returns a build marker without authentication', async
     DB: { prepare: () => ({ bind: () => ({ first: () => null, all: () => ({results: []}) }) }) }
   }, {})
   assert.equal(r.status, 200)
-  assert.equal(r.headers.get('X-Waqti-Version'), '2.5.0')
+  assert.equal(r.headers.get('X-Waqti-Version'), '2.8.0')
 })
 test('identifier normalization',()=>{
   assert.equal(identity(' +٩٦٢ ٧٩-١٢٣٤٥٦٧ '),'+962791234567')
@@ -111,8 +123,31 @@ test('administration, fixed schedule, privacy, conflicts and automatic transitio
   assert.equal(JSON.stringify(stats).includes('personal notes'),false)
   await call('admin/moderate',{id,action:'remove'},owner.token)
   assert.equal((await call('posts',null,reader.token)).items.length,0)
+  assert.equal(stats.metrics.today,1); assert.ok(stats.metrics.fresh>=2)
 })
 
+test('the administration sees how many questions were asked, and settles an answer that readers reported',async()=>{
+  const manager={}, call=setup(manager), password=randomUUID()
+  const owner=await call('register',{identifier:'asks@example.invalid',name:'مدير',password}), reader=await call('register',{identifier:'asker@example.invalid',name:'قارئ',password})
+  manager.grant(owner.id)
+  const {today,asks:none}=await call('admin',null,owner.token)
+  assert.deepEqual(none,{days:[],sure:0,books:0,none:0,failed:0,spent:0,cents:0,flagged:[]})
+  const db=manager.asks, use=(day,who,n)=>db.prepare('INSERT INTO uses VALUES(?,?,?)').run(day,who,n), utc=new Date().toISOString().slice(0,10)
+  use(today,'d:phone-a',4); use(today,'d:phone-b',1); use(today,'try:phone-a',9); use(today,'w:phone-a:x',1)
+  for(const [k,n] of [['sure',3],['tool heirs',1],['near',2],['none',1],['busy',1],['sec5',6]]) use(utc,'log:'+k,n)
+  use(utc,'neurons',30000)
+  const flag=(id,who)=>db.prepare('INSERT INTO flags VALUES(?,?,?,?,?,?)').run(id,who,1,'wrong','ما السؤال؟','الجواب')
+  flag('one','a'); flag('one','b'); flag('two','a'); db.prepare("INSERT INTO answers(id,made,body) VALUES('one',1,'{}')").run()
+  const {asks}=await call('admin',null,owner.token)
+  assert.deepEqual(asks.days,[{day:today,count:5,readers:2}])
+  assert.deepEqual([asks.sure,asks.books,asks.none,asks.failed,asks.spent,asks.cents],[4,2,1,1,75,22])
+  assert.deepEqual(asks.flagged.map(f=>[f.id,f.flags]).sort(),[['one',2],['two',1]])
+  assert.equal(JSON.stringify(asks).includes('phone'),false)
+  await call('admin/answer',{id:'one',action:'remove'},reader.token,403)
+  await call('admin/answer',{id:'one',action:'remove'},owner.token); await call('admin/answer',{id:'two',action:'keep'},owner.token)
+  assert.deepEqual((await call('admin',null,owner.token)).asks.flagged,[])
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM answers').get().n,0); assert.equal(db.prepare("SELECT COUNT(*) AS n FROM flags WHERE who='owner'").get().n,1)
+})
 test('a circle: join, read in order, answer once, share, and every point has one reason',async()=>{
   const book='الوقت أنفس ما عني الإنسان بحفظه وهو أسهل ما يضيع عليه في كل يوم من أيام عمره.\n'.repeat(120)
   const said='# ما أنفس ما يحفظه الإنسان؟\n+ وقته\n- ماله\n- داره\n- ثوبه\n> الوقت أنفس ما عني الإنسان بحفظه'
@@ -170,4 +205,36 @@ test('the ward sample represents the end of a long reading, and skips identical 
   assert.ok(sample.length<4650)
   for(let i=0;i<7;i++) assert.ok(sample.includes('الباب '+i))
   assert.equal(sampleWard([pages[0],pages[0]]),pages[0].trim())
+})
+
+test('foul words are refused as whole words, and a book\'s own words pass',()=>{
+  for(const t of ['يا كــلب','انت شَرموطة','what the FUCK','ابن الكلب']) assert.equal(decent(t),false,t)
+  for(const t of ['قصة أصحاب الكهف وكلبهم','من ولغ الكلب في إنائه','وللعاهر الحجر','حكم سؤر الحمار','باب الزنا والقذف','من قال لأخيه يا كافر']) assert.equal(decent(t),true,t)
+  assert.equal(plain('زوروا https://x.example'),false); assert.equal(plain('قرأت من ص ٣ إلى ص ٥'),true)
+})
+test('a reader blocks another, and the administration stops one who abuses',async()=>{
+  const manager={}, call=setup(manager), password=randomUUID(), create=async name=>call('register',{identifier:name+'@example.invalid',name,password})
+  const owner=await create('owner'),a=await create('reader-a'),b=await create('reader-b'),c=await create('reader-c'),d=await create('reader-d'); manager.grant(owner.id)
+  const write=(who,body,code=200)=>call('posts',{title:'عنوان',book:'one',body,stars:4},who.token,code), seen=async who=>(await call('posts?book=one',null,who.token)).items.map(p=>p.body)
+  assert.equal((await write(a,'يا كلب',422)).error,'words'); assert.equal((await write(a,'تعال www.spam.example',422)).error,'links')
+  await call('register',{identifier:'z@example.invalid',name:'شرموطة',password},'',422)
+  await write(a,'رأي أول'); await write(b,'رأي ثان')
+  const post=(await call('posts?book=one',null,b.token)).items.find(p=>p.body==='رأي أول')
+  await call('block',{post:post.id},a.token,400) // not oneself
+  await call('block',{post:post.id},b.token)
+  assert.deepEqual(await seen(b),['رأي ثان']); assert.deepEqual(await seen(a),['رأي أول']); assert.equal((await seen(c)).length,2) // neither sees the other
+  const [kept]=(await call('blocks',null,b.token)).items; assert.equal(kept.name,'reader-a')
+  await call('unblock',{id:kept.id},b.token); assert.equal((await call('blocks',null,b.token)).items.length,0); assert.equal((await seen(a)).length,2)
+  // three reports hide it from everyone but its writer; the administration then stops the writer
+  await call('report',{id:post.id},c.token); await call('report',{id:post.id},d.token)
+  assert.ok(!(await seen(owner)).includes('رأي أول')); assert.ok((await seen(a)).includes('رأي أول'))
+  assert.ok((await call('admin',null,owner.token)).flags.some(f=>f.id===post.id))
+  await call('admin/moderate',{id:post.id,action:'mute'},owner.token)
+  assert.ok(!(await seen(a)).includes('رأي أول')); assert.equal((await write(a,'أكتب بعد الإيقاف',403)).error,'muted')
+})
+test('the public pages stand alone, and one of them deletes an account',async()=>{
+  for(const [path,word] of [['/privacy','الشاملة'],['/terms','الحظر'],['/support','alerteqaa.jo@gmail.com'],['/delete-account','<form'],['/','سياسة الخصوصية']]) {
+    const r=await page(path), t=await r.text(); assert.equal(r.status,200); assert.match(r.headers.get('content-type'),/text\/html/); assert.ok(t.includes(word),path); assert.ok(t.includes('dir="rtl"')); assert.doesNotMatch(r.headers.get('content-security-policy'),/unsafe/) }
+  assert.equal((await page('/nothing')).status,404)
+  const r=await worker.fetch(new Request('https://example.invalid/privacy',{method:'HEAD'}),{DB:{prepare(){}}},{waitUntil(){}}); assert.equal(r.status,200)
 })

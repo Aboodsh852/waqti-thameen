@@ -180,6 +180,7 @@ fun MajlisDesk(id: String) {
                 Txt(x.getString("name"), 13, P.link, true); Txt(x.getString("body"), 16)
                 fun act(how: String) = s.runTask { request("admin/majlis/moderate", obj("id" to id, "benefit" to x.getString("id"), "action" to how), s.token); go++ }
                 Row(fill, Arrangement.spacedBy(10.dp)) { Big("أبقِها", mod = Modifier.weight(1f), kind = 1) { act("keep") }; Big("احذفها", mod = Modifier.weight(1f)) { act("remove") } }
+                Txt("احذفها وأوقف كاتبها عن الكتابة", 14, P.amber, true, Modifier.press { act("mute") }.padding(vertical = 6.dp))
             }
         }
         if (!c.begun(LocalDate.parse(j.getString("today")))) Txt("ألغِ هذا المجلس", 14, P.amber, true, Modifier.press { cancel = true }.padding(vertical = 10.dp))

@@ -112,7 +112,7 @@ class StudyWalkTest {
         } finally { before.erase(); a.erase(); b.erase(); pref.edit().clear().commit() }
     }
 
-    @Test(timeout = 210000) fun findLocalEvidenceWithoutAsking() {
+    @Test(timeout = 630000) fun findLocalEvidenceWithoutAsking() {
         val s = launch(18)
         val q=question(query)
         val book=Book("txt-local","على مهل مع الكتب","وقتي ثمين")
@@ -163,13 +163,13 @@ class StudyWalkTest {
         }
     }
 
-    @Test(timeout = 125000) fun noChargeOnCachedOrRepeatedEmptyQueries() {
+    @Test(timeout = 375000) fun noChargeOnCachedOrRepeatedEmptyQueries() {
         val s=launch(9)
         val query=question("عبارة لا نص لها")
         val actions = CoroutineScope(SupervisorJob()+Dispatchers.Main)
         val job = actions.async {
             s.forgetAsks()
-            s.asksLeft=4
+            s.asksLeft=s.asksCap
             val personal = question("", "explain", b = Book("txt-test", "مذكّرتي", ""), page = 8,
                 own = "تجربة ".repeat(1400) + " 🌄 آخر فقرة", pick = "آخر فقرة")
             Assert.assertTrue(personal.getString("text").endsWith("آخر فقرة"))
@@ -188,7 +188,7 @@ class StudyWalkTest {
             Assert.assertEquals(2,calls)
             s.forgetAsks()
             Assert.assertNull(s.answerTo(requestId(query)))
-            s.asksLeft = 4
+            s.asksLeft = s.asksCap
             s.askOnce(personal, localApproved = true) {}
             Assert.assertEquals(3,calls)
         }

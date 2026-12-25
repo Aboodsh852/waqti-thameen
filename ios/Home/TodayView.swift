@@ -1,15 +1,24 @@
 import SwiftUI
 
+/// Where the sky of the first screen ends. Nothing is reported once it has scrolled away.
+private struct SkyEnd: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 struct TodayView: View {
     @EnvironmentObject private var store: Store
     @State private var editGoal = false
     @State private var shift = 0
+    @State private var skyEnd: CGFloat = 1000
     @State private var share: ShareItem?
 
     var body: some View {
+        // The sky runs under the clock and the camera, and what is written on it starts below them.
+        GeometryReader { screen in
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                hero
+                hero(top: screen.safeAreaInsets.top)
                 LazyVStack(alignment: .leading, spacing: 24) {
                     if store.catalogFailed {
                         Retry(text: "تعذّر فتح فهرس المكتبة.") { Task { await store.loadCatalog() } }
@@ -42,17 +51,31 @@ struct TodayView: View {
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 36).readingWidth()
             }
         }
+        .ignoresSafeArea(edges: .top)
+        .onPreferenceChange(SkyEnd.self) { skyEnd = $0 }
+        // The clock is written in white: a strip of night stays under it when the page has moved up.
+        .overlay(alignment: .top) {
+            let away = skyEnd < screen.safeAreaInsets.top + 4
+            LinearGradient(colors: [Ink.deep, Ink.lagoon], startPoint: .top, endPoint: .bottom)
+                .frame(height: screen.safeAreaInsets.top)
+                .opacity(away ? 1 : 0).animation(.easeOut(duration: 0.18), value: away)
+                .ignoresSafeArea(edges: .top).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        }
         .background(Ink.canvas.ignoresSafeArea())
         .refreshable { await store.refresh(force: true) }
         .sheet(isPresented: $editGoal) { GoalForm { editGoal = false }.presentationDetents([.medium, .large]) }
         .sheet(item: $share) { ActivitySheet(item: $0) }
     }
 
-    private var hero: some View {
+    private func hero(top: CGFloat) -> some View {
         VStack(spacing: -26) {
             TodayHero { editGoal = true }
-                .padding(.bottom, 44)
-                .background { NightSky(horizon: 0.76, glowX: 0.25, glowY: 0.48, style: store.sky).ignoresSafeArea(edges: .top) }
+                .padding(.top, top + 6).padding(.bottom, 44)
+                .background { NightSky(horizon: 0.76, glowX: 0.25, glowY: 0.48, style: store.sky, words: CGRect(x: 0.48, y: 0.24, width: 0.52, height: 0.76), moon: CGPoint(x: 0.52, y: 0.21)) }
+                .background(GeometryReader { sky in
+                    Color.clear.preference(key: SkyEnd.self, value: sky.frame(in: .global).maxY)
+                })
             HStack(spacing: 6) {
                 Button { store.select(.ask) } label: {
                     Text("اسأل الكتب، أو ابحث عن كتاب")
@@ -74,12 +97,13 @@ struct TodayView: View {
 
     private var firstSteps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Heading("بمَ تبدأ؟", more: "المكتبة") { store.select(.library) }
-            HStack(spacing: 10) {
-                ActionButton("افتح ملفًا", "doc.badge.plus") { store.importing = true }
-                ActionButton("تصفّح الكتب", "books.vertical", tint: .secondary) { store.select(.library) }
-            }
+            Heading("من أين تبدأ؟", more: "المكتبة") { store.select(.library) }
             if store.ready {
+                if let group = store.catalog.directory.trails.first, let number = group.numbers.first, let book = store.catalog.book(number) {
+                    FirstBook(book: book, line: group.subtitle)
+                    Text("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.").font(.waqti(15)).foregroundColor(Ink.muted).padding(.top, 6)
+                    BookRail(books: store.catalog.directory.trails.prefix(2).flatMap(\.numbers).unique().dropFirst().compactMap { store.catalog.book($0) }, width: 96)
+                }
                 ForEach(Array(store.catalog.directory.trails.indices.prefix(3)), id: \.self) { index in
                     TrailLine(index: index)
                 }
@@ -108,7 +132,7 @@ struct TodayView: View {
                     withAnimation(.easeInOut(duration: 0.25)) { shift += 1 }
                 }
             }
-            Text("«\(gem.text)»").font(.manuscript(23)).foregroundColor(Ink.text)
+            Text(quoted(gem.text)).font(.manuscript(23)).foregroundColor(Ink.text)
                 .lineSpacing(6).fixedSize(horizontal: false, vertical: true)
             if let book {
                 Button {
@@ -127,7 +151,7 @@ struct TodayView: View {
 
     private var dailyTasks: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Heading("تحدّيات اليوم", more: "رحلتي") { store.push(.journey) }
+            Heading("مهام اليوم", more: "رحلتي") { store.push(.journey) }
             ForEach(store.quests) { task in
                 let claimed = store.claimed(task)
                 HStack(spacing: 13) {
@@ -252,8 +276,7 @@ func minutesName(_ n: Int) -> String {
     switch n {
     case 1: return "دقيقة"
     case 2: return "دقيقتان"
-    case 3...10: return "\(ar(n)) دقائق"
-    default: return "\(ar(n)) دقيقة"
+    default: return ar(n) + " " + unit(n, "دقائق", "دقيقة")
     }
 }
 
@@ -262,8 +285,7 @@ func streakLabel(_ n: Int) -> String {
     case 0: return "ابدأ تتابعك اليوم"
     case 1: return "أول يوم في تتابعك"
     case 2: return "يومان متتابعان"
-    case 3...10: return "\(ar(n)) أيام متتابعة"
-    default: return "\(ar(n)) يومًا متتابعًا"
+    default: return ar(n) + " " + unit(n, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع")
     }
 }
 
@@ -290,7 +312,7 @@ private struct ContinueReading: View {
                     Text("حيث توقّفت").font(.waqti(13, bold: true)).foregroundColor(Ink.brass)
                     Text(book.shortTitle).font(.titleInk(21)).foregroundColor(Ink.text).lineLimit(2)
                     if !excerpt.isEmpty {
-                        Text(excerpt).font(.manuscript(19)).foregroundColor(Ink.text).lineSpacing(3).lineLimit(3)
+                        Text(excerpt.upTo(104)).font(.manuscript(19)).foregroundColor(Ink.text).lineSpacing(3).lineLimit(6)
                     } else {
                         Text(book.byline).font(.waqti(14)).foregroundColor(Ink.muted).lineLimit(2)
                     }
@@ -367,11 +389,11 @@ struct ReadingWeek: View {
                 }
             }
             HStack {
-                Text(label(selection, format: "EEEE d") + "  ·  " + (values[selection] == 0 ? "لا قراءة مسجّلة" : minutesName(values[selection])))
+                Text(label(selection, format: "EEEE d") + "  ·  " + (values[selection] > 0 ? minutesName(values[selection]) : pages > 0 ? "أقل من دقيقة" : "لا قراءة مسجّلة"))
                     .foregroundColor(.white)
                 Spacer()
                 if pages > 0 {
-                    Text("\(ar(pages)) ص").foregroundColor(Ink.honey)
+                    Text(pagesNamed(pages)).foregroundColor(Ink.honey)
                 } else if values[selection] >= goal {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(Ink.honey)
                 }
@@ -380,7 +402,7 @@ struct ReadingWeek: View {
             .background(Ink.deep.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
         }
         .padding(14)
-        .background(NightSky(horizon: 0.83, glowX: 0.64, style: store.sky))
+        .background(NightSky(horizon: 0.83, glowX: 0.64, style: store.sky, words: NightSky.allWords, moon: nil))
         .clipShape(RoundedRectangle(cornerRadius: 24))
         .onChange(of: store.day) { _ in selection = 0 }
     }
@@ -429,5 +451,33 @@ private struct StarLine: View {
                 if i == selection { ctx.stroke(dot(p, 12), with: .color(Ink.honey), lineWidth: 1) }
             }
         }.environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// One book offered to someone who has not read yet: one touch and the first page is open.
+private struct FirstBook: View {
+    @EnvironmentObject private var store: Store
+    let book: Book
+    let line: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            Button { store.push(.book(book)) } label: {
+                HStack(spacing: 16) {
+                    Cover(book: book, width: 98)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("كتاب أول نقترحه").font(.waqti(13, bold: true)).foregroundColor(Ink.brass)
+                        Text(book.shortTitle).font(.titleInk(21)).foregroundColor(Ink.text)
+                        Text(book.author).font(.waqti(13)).foregroundColor(Ink.muted)
+                        Text(line).font(.waqti(15)).foregroundColor(Ink.text)
+                        if book.length > 0 {
+                            Text("يُقرأ في نحو " + roughly(book.length * 75 / 60)).font(.waqti(13)).foregroundColor(Ink.muted)
+                        }
+                    }.multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+            }.buttonStyle(Pressed())
+            ActionButton("ابدأ القراءة", "book") { store.open(book) }
+        }.tile(Ink.parchment, radius: 24, padding: 16)
     }
 }

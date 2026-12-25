@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>WaqtiAppGroup</key>
 	<string>$(WAQTI_APP_GROUP)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIUserInterfaceStyle</key>
@@ -70,15 +72,18 @@
 	</array>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Resources/Fonts/kingdom.ttf</string>
-		<string>Resources/Fonts/kingdomx.ttf</string>
-		<string>Resources/Fonts/naskh.ttf</string>
-		<string>Resources/Fonts/plex.ttf</string>
-		<string>Resources/Fonts/plexbold.ttf</string>
-		<string>Resources/Fonts/scheherazade.ttf</string>
-		<string>Resources/Fonts/taha.ttf</string>
-		<string>Resources/Fonts/tahabold.ttf</string>
+		<string>Content/Fonts/hafs.ttf</string>
+		<string>Content/Fonts/kingdom.ttf</string>
+		<string>Content/Fonts/kingdomx.ttf</string>
+		<string>Content/Fonts/naskh.ttf</string>
+		<string>Content/Fonts/plex.ttf</string>
+		<string>Content/Fonts/plexbold.ttf</string>
+		<string>Content/Fonts/scheherazade.ttf</string>
+		<string>Content/Fonts/taha.ttf</string>
+		<string>Content/Fonts/tahabold.ttf</string>
 	</array>
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

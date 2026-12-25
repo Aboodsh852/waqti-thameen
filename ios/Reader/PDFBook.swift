@@ -98,7 +98,11 @@ struct PDFBook: UIViewRepresentable {
         @objc private func selectionChanged() {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.model.visible else { return }
-                self.model.pdfSelection = self.selection()
+                let chosen = self.selection()
+                if chosen != nil { self.model.touch() }
+                self.model.unpick = chosen == nil ? nil : { [weak self] in self?.pdf?.setCurrentSelection(nil, animate: false) }
+                self.model.goOn = nil
+                self.model.pick(chosen)
             }
         }
 

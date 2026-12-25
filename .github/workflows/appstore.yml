@@ -1,0 +1,39 @@
+# Signs the iPhone app and sends it to TestFlight. Started by hand only: Actions > appstore > Run workflow.
+# Needs four secrets that the owner sets in the repository: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole text of the .p8 file), APPLE_TEAM_ID.
+name: appstore
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: macos-26 # Apple takes only what Xcode 26 or later has built, since 2026-04-28
+    timeout-minutes: 60
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The secrets are there
+        env: { P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: |
+          for v in TEAM KEY ISSUER P8; do [ -n "${!v}" ] || { echo "::error::a secret is missing: $v"; exit 1; }; done
+          mkdir -p ~/private_keys; printf '%s' "$P8" > ~/private_keys/AuthKey_$KEY.p8; chmod 600 ~/private_keys/AuthKey_$KEY.p8
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/Waqti.xcodeproj -scheme Waqti -configuration Release -destination 'generic/platform=iOS' -archivePath Waqti.xcarchive \
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KEY.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER > archive.txt 2>&1 || { grep -E "error:" archive.txt | sort -u | head -30; exit 1; }
+      - name: Send to TestFlight
+        run: |
+          cat > options.plist <<P
+          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string><key>signingStyle</key><string>automatic</string><key>uploadSymbols</key><true/></dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath Waqti.xcarchive -exportOptionsPlist options.plist -exportPath out -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$KEY.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER
+      - name: Leave nothing behind
+        if: always()
+        run: rm -rf ~/private_keys

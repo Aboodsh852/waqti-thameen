@@ -81,7 +81,80 @@ class ReaderWalkTest {
         }
     }
 
-    @Test(timeout = 260000) fun readLocalBook() {
+    /** الوقت لا يزيده ضبط الساعة ولا نسيانها ولا منتصف الليل. */
+    @Test fun timeIsCountedHonestly() {
+        c.runOnUiThread {
+            val ctx = c.activity.applicationContext; val g = android.provider.Settings.Global.BOOT_COUNT; val put = { n: Int -> android.provider.Settings.Global.putInt(ctx.contentResolver, g, n) }
+            put(5); val f = Focus(ctx, "honest"); f.reset(); f.aim(15); f.start(); Assert.assertFalse(f.forgotten())
+            // أُطفئ الهاتف وقُدّمت ساعته يومًا: لا يُحسب إلا ما حُدد
+            ctx.getSharedPreferences("focus-honest", 0).edit().putLong("from", System.currentTimeMillis() - 86_400_000L).commit(); put(6)
+            Assert.assertEquals(900, Focus(ctx, "honest").elapsed())
+            put(5); org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(26)); Assert.assertTrue(f.forgotten()); Assert.assertEquals(15, f.allowed()); f.erase()
+            val s = Library(c.activity.application); val eve = java.time.LocalDate.now().minusDays(1); val was = s.minutesOn(eve); val now = s.minutes
+            s.passed = { now + 10 }; Assert.assertEquals(10 to 20, s.shares(30)); s.log(30, null, false)
+            Assert.assertEquals(now + 10, s.minutes); Assert.assertEquals(was + 20, s.minutesOn(eve))
+        }
+    }
+
+    /** موضع المقبض الأسفل من لونه في الصورة. */
+    private fun grip(): androidx.compose.ui.geometry.Offset {
+        val v = c.activity.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+        val dots = ArrayList<Pair<Int, Int>>()
+        for (y in 0 until b.height) for (x in 0 until b.width) if (b.getPixel(x, y) == 0xff1A8F92.toInt()) dots.add(x to y)
+        b.recycle()
+        Assert.assertTrue("no grips", dots.size > 60)
+        val low = dots.maxOf { it.second }
+        val ball = dots.filter { it.second > low - 20 }
+        return androidx.compose.ui.geometry.Offset(ball.map { it.first }.average().toFloat(), ball.map { it.second }.average().toFloat())
+    }
+
+    /** ضغطة مطوّلة فسحب يحدّد ما شئت، والمقبض يزيده، واللون يحفظه، واللمس عليه يعيده، ثم يُزال. */
+    private fun select(s: Library, name: String) {
+        val before = s.quotes
+        val page = c.onAllNodes(isRoot())[0]
+        var from = androidx.compose.ui.geometry.Offset.Zero
+        page.performTouchInput { from = percentOffset(.5f, .42f); down(from) }
+        advance(8)
+        page.performTouchInput { moveTo(percentOffset(.45f, .45f)); moveTo(percentOffset(.35f, .52f)) }
+        advance(3); shot("picking-$name")
+        Assert.assertTrue(nodes("ظلّل بالذهبي").fetchSemanticsNodes(false).isEmpty()) // الشريط لا يظهر حتى تُرفع الإصبع
+        page.performTouchInput { up() }
+        advance(6); waitFor("ظلّل بالذهبي"); shot("picked-$name")
+        tap("ظلّل بالفيروزي"); advance(4)
+        val one = s.quotes.first()
+        Assert.assertTrue(one.optString("x"), one.optString("x").count { it == ' ' } >= 3)
+        Assert.assertEquals(1, one.optInt("c"))
+        shot("inked-$name")
+        // اللمس على المظلَّل يحدّده، ثم يُسحب مقبضه فيزيد
+        page.performTouchInput { click(from) }; advance(6); waitFor("أزل")
+        val g = grip()
+        page.performTouchInput { down(g); moveTo(g + androidx.compose.ui.geometry.Offset(-20f, 30f)); moveTo(g + androidx.compose.ui.geometry.Offset(-60f, 130f)) }
+        advance(3); page.performTouchInput { up() }; advance(6); shot("longer-$name")
+        tap("ظلّل بالأخضر"); advance(4)
+        val two = s.quotes.first()
+        Assert.assertTrue(two.optString("x").length > one.optString("x").length)
+        Assert.assertEquals(two.optString("x").count { it == '\n' } > 0, two.has("anchors"))
+        Assert.assertTrue(s.quotes.none { it.optString("i") == one.optString("i") }) // ذاب الأول في الأطول
+        Assert.assertEquals(two.optString("x"), shards(two).joinToString("\n") { it.optString("x") })
+        page.performTouchInput { click(from) }; advance(6)
+        tap("ألغِ التحديد")
+        page.performTouchInput { click(from) }; advance(6); waitFor("ألغِ التحديد")
+        page.performTouchInput { click(from) }; advance(10); waitFor("أغلق الكتاب")
+        Assert.assertTrue(nodes("ألغِ التحديد").fetchSemanticsNodes(false).isEmpty())
+        page.performTouchInput { click(from) }; advance(12)
+        Assert.assertTrue(nodes("أغلق الكتاب").fetchSemanticsNodes(false).isEmpty())
+        c.runOnUiThread { s.set("quotes", org.json.JSONArray(before)) }; advance(4)
+    }
+
+    /** لونان يلتقيان: يُرى الأحدث وحده، ولا يختلطان. */
+    @Test fun coloursDoNotMix() {
+        fun q(from: Int, to: Int, c: Int) = obj("x" to "", "s" to from, "e" to to, "c" to c)
+        Assert.assertEquals(listOf((0..3) to 0, (4..8) to 2, (9..11) to 0), layers(listOf(q(4, 9, 2), q(0, 12, 0)), "كلام في السطر كله"))
+        Assert.assertTrue(layers(emptyList(), "نص").isEmpty())
+    }
+
+    @Test(timeout = 780000) fun readLocalBook() {
         c.mainClock.autoAdvance = false
         val book = Book("txt-reading-test", "على مهل مع الكتب", "وقتي ثمين")
         val content = javaClass.getResourceAsStream("/reading-sample.txt")!!.bufferedReader().use { it.readText() }
@@ -89,7 +162,7 @@ class ReaderWalkTest {
         lateinit var s: Library
         c.runOnUiThread {
             s = ViewModelProvider(c.activity)[Library::class.java]
-            s.set("readingSky",0)
+            s.set("readingSky",0); s.set("met",1)
             for (i in 0L..5L) s.set("min-" + s.day.minusDays(i), 12 + i.toInt())
             s.set("rustle", 0)
             s.file(book).writeText(content)
@@ -105,8 +178,8 @@ class ReaderWalkTest {
             advance(1)
             shot("film/%03d".format(java.util.Locale.ROOT, i))
             if (i == 5) shot("opening-turn")
-            if (i == 15) shot("opening-gold")
-            if (i == 26) shot("opening")
+            if (i == 11) shot("opening-gold")
+            if (i == 15) shot("opening")
         }
         advance(44)
         if (nodes("ابدأ").fetchSemanticsNodes(false).isNotEmpty()) { shot("welcome"); tap("ابدأ") }
@@ -126,6 +199,10 @@ class ReaderWalkTest {
         shot("calm")
         c.onAllNodes(isRoot())[0].performTouchInput { click(center) }
         advance()
+        tap("ملء الشاشة"); advance(64); shot("whole")
+        Assert.assertTrue(nodes("توقّف").fetchSemanticsNodes(false).isEmpty())
+        c.onAllNodes(isRoot())[0].performTouchInput { click(center) }; advance(); shot("whole-tools")
+        tap("اخرج من ملء الشاشة")
         tap("توقّف")
         tap("رجوع")
         advance()
@@ -141,6 +218,10 @@ class ReaderWalkTest {
         tap("أكمل")
         advance(30)
         shot("paper")
+        select(s, "leaf")
+        c.runOnUiThread { s.set("mode", 2) }; advance(24)
+        select(s, "scroll")
+        c.runOnUiThread { s.set("mode", 0) }; advance(24)
         fun tools() {
             c.onAllNodes(isRoot())[0].performTouchInput { click(center) }
             advance()
@@ -192,7 +273,7 @@ class ReaderWalkTest {
         c.runOnUiThread {
             Assert.assertEquals(3, s.quotes.size)
             Assert.assertTrue(s.asks.isEmpty())
-            Assert.assertEquals(4, s.asksLeft)
+            Assert.assertEquals(s.asksCap, s.asksLeft)
             s.harvest = null
         }
         advance()

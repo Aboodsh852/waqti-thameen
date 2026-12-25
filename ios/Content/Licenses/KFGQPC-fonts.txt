@@ -1,4 +1,5 @@
-KFGQPC Uthman Taha Naskh 2.0, KFGQPC KSA Regular Bold 0.03, KFGQPC KSA Extra Extra 0.03
+KFGQPC Uthman Taha Naskh 2.0, KFGQPC KSA Regular Bold 0.03, KFGQPC KSA Extra Extra 0.03,
+KFGQPC HAFS Uthmanic Script 0.18
 Source: https://fonts.qurancomplex.gov.sa/fonts (King Fahd Glorious Quran Printing Complex)
 The files are used unmodified. Their embedded licence says:
 

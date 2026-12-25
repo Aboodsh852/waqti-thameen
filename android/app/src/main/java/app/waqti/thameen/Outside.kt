@@ -160,30 +160,6 @@ private fun Canvas.word(c: Context, w: Int, h: Int) {
     d.setBounds((w - ww) / 2, h - hh - 56, (w + ww) / 2, h - 56); d.alpha = 225; d.draw(this)
 }
 
-/** بطاقة اقتباس: النص بخط النسخ، ومصدره كاملًا تحته. يطول القياس مع النص. */
-fun quoteCard(c: Context, text: String, title: String, line: String): Bitmap {
-    val naskh = ResourcesCompat.getFont(c, R.font.taha)!!
-    val bold = ResourcesCompat.getFont(c, R.font.kingdom)!!
-    val plain = ResourcesCompat.getFont(c, R.font.plex)!!
-    val t = if (text.length > 700) text.take(700).substringBeforeLast(' ') + "…" else text
-    val size = when { t.length < 60 -> 82f; t.length < 140 -> 66f; t.length < 300 -> 54f; else -> 44f }
-    val w = 1080
-    val body = paper(t, naskh, size, android.graphics.Color.WHITE, w - 200, 1.3f)
-    val name = paper(title, bold, 42f, P.honey.toArgb(), w - 200, 1.2f, 2)
-    val under = paper(line, plain, 32f, 0xCCFFFFFF.toInt(), w - 200, 1.2f, 2)
-    val h = maxOf(1350, body.height + name.height + under.height + 560)
-    return ground(w, h) {
-        val g = glassBitmap(glasses[0], .55f, 136, 220)
-        drawBitmap(g, (w - 136) / 2f, 76f, null)
-        var y = 330f + (h - 560 - body.height - name.height - under.height).coerceAtLeast(0) / 2f
-        y = put(body, 100f, y) + 44
-        drawRoundRect(w / 2f - 46, y, w / 2f + 46, y + 5, 3f, 3f, Paint().apply { color = P.gold.toArgb() })
-        y = put(name, 100f, y + 34)
-        put(under, 100f, y + 4)
-        word(c, w, h)
-    }
-}
-
 /** شهادة إتمام المجلس: إطار مذهّب مزدوج، واسم القارئ وكتابه ونقاطه. */
 fun diploma(c: Context, name: String, title: String, author: String, points: Int, days: Int): Bitmap {
     val bold = ResourcesCompat.getFont(c, R.font.kingdom)!!
@@ -205,7 +181,7 @@ fun diploma(c: Context, name: String, title: String, author: String, points: Int
 }
 fun shareDiploma(c: Context, name: String, title: String, author: String, points: Int, days: Int) = send(c, diploma(c, name, title, author, points, days))
 
-fun shareCard(c: Context, text: String, title: String, line: String) = send(c, quoteCard(c, text, title, line))
+fun sendCard(c: Context, b: Bitmap) = send(c, b)
 
 fun shareHarvest(c: Context, g: Glass, minutes: Int, pages: Int, streak: Int, book: String) {
     val bold = ResourcesCompat.getFont(c, R.font.kingdom)!!

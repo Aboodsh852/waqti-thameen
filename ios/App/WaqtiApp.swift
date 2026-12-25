@@ -12,7 +12,10 @@ struct WaqtiApp: App {
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
         if Web.isSampleRun {
-            return AppSamples.makeStore(reader: environment["WAQTI_READER_SAMPLE"] == "1")
+            return AppSamples.makeStore(reader: environment["WAQTI_READER_SAMPLE"] == "1",
+                                        answer: environment["WAQTI_ANSWER_SAMPLE"] ?? "",
+                                        firstLook: environment["WAQTI_FIRST_LOOK"] == "1",
+                                        admin: environment["WAQTI_ADMIN_SAMPLE"] == "1")
         }
         #endif
         return Store()
@@ -164,11 +167,20 @@ struct Root: View {
         .task {
             guard !initialized else { return }
             initialized = true
+            SkyStatusBar.attach()
             if store.isPreview { opening = false }
             await store.loadCatalog()
             #if DEBUG
             if store.isPreview && store.data.flag("showSampleReader") && store.path.isEmpty {
                 store.open(AppSamples.book)
+            }
+            if store.isPreview && store.data.flag("showSampleAdmin") && store.path.isEmpty {
+                store.previewAdministration()
+                store.push(.admin)
+            }
+            let shown = store.data.str("showSampleAnswer")
+            if store.isPreview && !shown.isEmpty && store.path.isEmpty {
+                store.push(.ask(AppSamples.told[shown]?.0 ?? AppSamples.question(near: shown == "near")))
             }
             #endif
             deliver()
@@ -243,6 +255,7 @@ struct Destination: View {
         case .finished(let book): FinishedView(book: book)
         case .manageCouncil(let id): ManageCouncilView(id: id)
         case .about: AboutView()
+        case .blocked: BlockedReaders()
         case .account: AccountView(back: true)
         case .reminders: ReminderView()
         case .downloads: DownloadsView()

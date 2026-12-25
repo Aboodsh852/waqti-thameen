@@ -68,6 +68,15 @@ struct WardView: View {
             Button(item.mine ? "احذف" : "أبلغ وأخفِ", role: .destructive) {
                 change(item, action: item.mine ? "remove" : "report")
             }
+            if !item.mine {
+                Button("احظر \(item.name)", role: .destructive) {
+                    perform {
+                        _ = try await store.authorized("block", ["benefit": item.id])
+                        store.show("لن ترى ما يكتبه بعد الآن، ولن يرى ما تكتب")
+                        try await refresh()
+                    }
+                }
+            }
             Button("إلغاء", role: .cancel) {}
         }
     }
@@ -91,7 +100,7 @@ struct WardView: View {
             if let choice = q.choice {
                 Text(choice == q.correct ? "أصبت، أحسنت!" : "تأمّل الإجابة الصحيحة في الكتاب.")
                     .font(.waqti(16, bold: true)).foregroundColor(Ink.teal)
-                if !q.quote.trimmed.isEmpty { Text("«\(q.quote)»").font(.manuscript(21)).lineSpacing(7).textSelection(.enabled) }
+                if !q.quote.trimmed.isEmpty { Text(quoted(q.quote)).font(.manuscript(21)).lineSpacing(7).textSelection(.enabled) }
             } else {
                 ActionButton("تأكيد الإجابة", "checkmark") { if let selection { answer(selection) } }
                     .disabled(selection == nil || busy)

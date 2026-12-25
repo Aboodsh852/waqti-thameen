@@ -17,6 +17,20 @@ enum StudyService {
         return (obj.int("left").bounded(0...cap), cap)
     }
 
+    /// The question, what was shown and the reason. The text of a reader's own file is never sent with it.
+    static func flag(_ prompt: StudyPrompt, reason: String, lead: String, device: String) async throws {
+        var request = try Web.request(Web.flag)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(device, forHTTPHeaderField: "x-device")
+        var ask = prompt.body
+        ask["text"] = nil
+        let payload: JSON = ["ask": ask, "reason": reason, "lead": lead.clipped(1500)]
+        request.httpBody = try payload.encoded()
+        let (bytes, response) = try await Web.session.data(for: request)
+        try Web.check(response, bytes)
+    }
+
     static func stream(_ prompt: StudyPrompt, device: String, event: @escaping @MainActor (JSON) -> Void) async throws -> JSON {
         var request = try Web.request(Web.ask, timeout: 85)
         request.httpMethod = "POST"
@@ -49,7 +63,17 @@ enum StudyService {
 
     static func ask(_ prompt: StudyPrompt, device: String, event: @escaping @MainActor (JSON) -> Void) async throws -> JSON {
         do {
-            return try await stream(prompt, device: device, event: event)
+            // A dropped connection is asked again: the server finishes the answer and does not count it twice.
+            // Text from a personal file is never kept there, so it is sent only once.
+            var turn = 0
+            while true {
+                do { return try await stream(prompt, device: device, event: event) }
+                catch let error where turn < 2 && !prompt.local && (error is URLError || (error as? Fault)?.code == "network") {
+                    try Task.checkCancellation()
+                    turn += 1
+                    try await Task.sleep(for: .milliseconds(1500 * turn))
+                }
+            }
         } catch {
             try Task.checkCancellation()
             let code = (error as? Fault)?.code ?? ""
@@ -86,7 +110,8 @@ final class StudyDesk: ObservableObject {
     private var lastCheck = Date.distantPast
     private var counting = false
     private var quotaDay = -1
-    private var serviceDay: Int { Int(Date().timeIntervalSince1970 / 86_400) }
+    /// The service's day begins at midnight in Amman.
+    private var serviceDay: Int { Int((Date().timeIntervalSince1970 + 10_800) / 86_400) }
     private var pending = [Data: Pending]()
     private var index = [Data: StudyEntry]()
     private var temporary = [Data: (until: Date, response: Data)]()
@@ -98,12 +123,19 @@ final class StudyDesk: ObservableObject {
     }
 
     private lazy var device: String = {
+        func good(_ key: String?) -> String? { key.flatMap { $0.fileKey && (16...64).contains($0.utf8.count) ? $0 : nil } }
         let defaults = UserDefaults.standard
-        if let key = defaults.string(forKey: "questions.device"), key.fileKey, (16...64).contains(key.utf8.count) { return key }
-        let id = UUID().uuidString.lowercased()
+        let id = good(Credentials.device()) ?? good(defaults.string(forKey: "questions.device")) ?? UUID().uuidString.lowercased()
+        // The keychain outlives the app: deleting it and installing it again does not renew the day's questions.
+        Credentials.keep(device: id)
         defaults.set(id, forKey: "questions.device")
         return id
     }()
+
+    func flag(_ prompt: StudyPrompt, reason: String, lead: String) async throws {
+        guard !offline else { return }
+        try await StudyService.flag(prompt, reason: reason, lead: lead, device: device)
+    }
 
     private static func file(_ owner: String) -> URL? {
         guard owner.fileKey, let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
@@ -172,6 +204,15 @@ final class StudyDesk: ObservableObject {
             historyError = false
         } catch { historyError = true }
     }
+
+    #if DEBUG
+    /// An answer for the pictures of the screens. It stays in memory.
+    func show(_ prompt: StudyPrompt, response: Data) {
+        let item = StudyEntry(prompt: prompt.bounded, response: response, day: Day.key())
+        entries.insert(item, at: 0)
+        index[item.prompt.cacheKey] = item
+    }
+    #endif
 
     func newDay() { lastCheck = .distantPast }
 

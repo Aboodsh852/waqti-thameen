@@ -126,7 +126,7 @@ function windows(src, rank, size, wins) {
 }
 
 // short readable windows of each page, the ones nearest to the question first
-export function passages(sources, question, phrases, { max = 12, size = 760, perPage = 2, perBook = 4 } = {}) {
+export function passages(sources, question, phrases, { max = 12, size = 760, perPage = 2, perBook = 4, prefer = null } = {}) {
   const want = new Map();
   phrases = [...new Set(phrases)];
   for (const k of keys(question)) want.set(k, 1);
@@ -150,7 +150,7 @@ export function passages(sources, question, phrases, { max = 12, size = 760, per
     }
     w.relevant = s > 0;
     // the sources themselves before those who quote them today
-    w.score = s * (w.src.main === false ? .85 : 1) * (w.src.died && w.src.died < 1200 ? 1.12 : 1) + Math.max(0, 1.6 - w.rank * .08);
+    w.score = s * (w.src.chapter ? 1.45 : prefer && prefer.test(w.src.title) ? 1.3 : 1) * (w.src.main === false ? .85 : 1) * (w.src.died && w.src.died < 1200 ? 1.12 : 1) + Math.max(0, 1.6 - w.rank * .08);
   }
   wins.sort((a, b) => b.score - a.score);
   const page = new Map(), book = new Map(), out = new Set(), repeats = new Set();

@@ -36,6 +36,11 @@ final class Store: ObservableObject {
     let clock: FocusClock
     let study: StudyDesk
     var sitting: Sitting?
+    /// the minutes that have passed of this day; only the tests set it
+    #if DEBUG
+    func previewAdministration() { if isPreview { admin = true } }
+    #endif
+    var passed: () -> Int = { let t = Day.calendar.dateComponents([.hour, .minute], from: Date()); return (t.hour ?? 0) * 60 + (t.minute ?? 0) }
     private let defaults: UserDefaults
     private var version = 0
     private var generation = 0

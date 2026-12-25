@@ -61,7 +61,7 @@ struct ReadingCalendar: View {
     private func label(_ date: String) -> String {
         let m = store.minutes(on: date)
         let p = store.pages(on: date)
-        let value = m == 0 && p == 0 ? "لا قراءة مسجّلة" : [m > 0 ? minutesName(m) : "", p > 0 ? "\(ar(p)) صفحة" : ""]
+        let value = m == 0 && p == 0 ? "لا قراءة مسجّلة" : [m > 0 ? minutesName(m) : "", p > 0 ? pagesNamed(p) : ""]
             .filter { !$0.isEmpty }.joined(separator: "، ")
         return Day.label(date, format: "EEEE d MMMM") + "  ·  " + value
     }

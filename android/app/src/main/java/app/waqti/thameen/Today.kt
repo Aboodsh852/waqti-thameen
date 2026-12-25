@@ -79,7 +79,7 @@ private fun Hero(focus: Focus) {
     LaunchedEffect(g) { delay(1200); Art.warm(g, 420 * dense) }
     val mic = voice { n.open("answer", text = question(it).toString()) }
     val bars = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    Box(fill.clockHorizon(sky, .77f, .255f)) {
+    Box(fill.clockHorizon(sky, .77f, .255f, words = Rect(.48f,.2f,1f,1f), moon = Offset(.52f,.13f))) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(29.dp)
             .background(P.bg, RoundedCornerShape(topStart = 29.dp, topEnd = 29.dp)))
         Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(bars).widthIn(max=720.dp).fillMaxWidth()) {
@@ -170,7 +170,7 @@ private fun WhereYouLeft(b: Book) {
                 Head(b.title, 20, lines = 2, tall = 1.45f)
                 if (b.author.isNotBlank()) Txt(b.author, 13, P.muted, lines = 1)
                 if (!text.isNullOrBlank()) Box(Modifier.padding(top = 5.dp)) {
-                    Txt(text, 17, P.ink, lines = 2, font = Taha, tall = 1.8f)
+                    Excerpt(text, 17, 2, 1.8f)
                 }
             }
         }
@@ -194,8 +194,11 @@ private fun FirstSteps() {
     val s = lib
     Column(fill, Arrangement.spacedBy(14.dp)) {
         Head("من أين تبدأ؟", 21)
-        Txt("كتب قصيرة تُختم في أيام. افتح أيها شئت، ويبدأ الوقت وحده.", 15, P.muted)
-        if (s.ready) Box(Modifier.layoutWide()) { ShelfRow(paths.take(2).flatMap { it.books }.distinct().mapNotNull { Shamela.book(it) }, 96.dp, 22.dp) { n.open("book", it) } }
+        if (s.ready) {
+            Shamela.book(paths[0].books[0])?.let { FirstBook(it, paths[0].line) }
+            Txt("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.", 15, P.muted, mod = Modifier.padding(top = 8.dp))
+            Box(Modifier.layoutWide()) { ShelfRow(paths.take(2).flatMap { it.books }.distinct().drop(1).mapNotNull { Shamela.book(it) }, 96.dp, 22.dp) { n.open("book", it) } }
+        }
         paths.take(3).forEach { PathLine(it) }
     }
 }
@@ -250,7 +253,7 @@ private fun Gem() {
         Txt(g[3], 20, P.ink, font = Taha, tall = 1.85f, center = true)
         Row(fill, verticalAlignment = Alignment.CenterVertically) {
             Txt(listOf(b.title.substringBefore(" - "), b.author, ar(g[2])).filter { it.isNotBlank() }.joinToString("، "), 12, P.amber, mod = Modifier.weight(1f).press { n.read(b, g[1].toInt() - 1, g[3]) }, lines = 2)
-            Round(I.Share, "شارك الفائدة", P.amber, Color.Transparent, 38) { shareCard(ctx, g[3], b.title.substringBefore(" - "), listOf(b.author, ar(g[2])).filter { it.isNotBlank() }.joinToString("، ")) }
+            Round(I.Share, "شارك الفائدة", P.amber, Color.Transparent, 38) { shareCard(g[3], b.title.substringBefore(" - "), listOf(b.author, ar(g[2])).filter { it.isNotBlank() }.joinToString("، ")) }
             Round(I.Refresh, "فائدة أخرى", P.amber, Color.Transparent, 38) { shift++ }
         }
     }
@@ -315,11 +318,11 @@ fun GoalSheet() {
 /** منزلق رفيع: خط، وحبّة ذهب تُسحب. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, night: Boolean = false, done: (() -> Unit)? = null, change: (Float) -> Unit) {
+fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, night: Boolean = false, done: (() -> Unit)? = null, label: String? = null, change: (Float) -> Unit) {
     val track = if (night) Color.White.copy(.22f) else P.soft
     val lead = if (night) Brush.horizontalGradient(listOf(P.honey, P.gold)) else SolidColor(P.link)
     Slider(
-        value, change, fill.height(44.dp), valueRange = range, onValueChangeFinished = done,
+        value, change, fill.height(44.dp).semantics { if (label != null) contentDescription = label }, valueRange = range, onValueChangeFinished = done,
         thumb = { Box(Modifier.size(24.dp).shadow(5.dp, CircleShape, ambientColor = P.night, spotColor = P.night).background(goldLeaf, CircleShape).border(2.5.dp, Color.White, CircleShape)) },
         track = { st ->
             Canvas(fill.height(5.dp)) {
@@ -330,53 +333,4 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, night: Boolean =
             }
         }
     )
-}
-
-/** أول فتح للتطبيق: قرار واحد، والساعة تتبع اختيارك. */
-@Composable
-fun Welcome(done: () -> Unit) {
-    val s = lib
-    var goal by rememberSaveable { mutableIntStateOf(20) }
-    val t by seconds(true)
-    val glass = myGlass()
-    val f by animateFloatAsState(goal / 120f, spring(dampingRatio = 1f, stiffness = 78f), label = "goal")
-    BoxWithConstraints(Modifier.fillMaxSize().clockHorizon(s.sky, .69f, if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) .72f else .5f)) {
-        val bars = WindowInsets.safeDrawing.asPaddingValues()
-        val usable = (maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding()).coerceAtLeast(0.dp)
-        val wide = maxWidth > usable && maxWidth >= 565.dp && LocalDensity.current.fontScale <= 1.3f
-        val compact = usable < 670.dp
-        val high = if (wide) minOf(maxWidth * .43f, 316.dp, (usable-84.dp).coerceAtLeast(148.dp))
-            else minOf(maxWidth-48.dp, 404.dp, (usable - if (compact) 331.dp else 372.dp).coerceAtLeast(138.dp))
-        val intro: @Composable () -> Unit = {
-            Image(painterResource(R.drawable.wordmark), "وقتي ثمين", Modifier.width(if (compact) 108.dp else 140.dp))
-            Spacer(Modifier.height(if (compact) 5.dp else 14.dp))
-            Canvas(Modifier.size(high).orbitDial(s.sky,{ f },{ 0f })) {
-                inset(0f, size.height*.117f) { hourglass(glass, f, t, true, glow = 1.1f) }
-            }
-        }
-        val controls: @Composable () -> Unit = {
-            Txt("كم من الوقت تريد أن تقرأ كل يوم؟", 16, Color.White, center = true)
-            Head(minutesSaid(goal), 32, P.honey, center = true, tall = 1.4f)
-            Slide(goal.toFloat(), 5f..120f, night = true) { goal = (it / 5).roundToInt() * 5 }
-            Row(fill, Arrangement.SpaceBetween) {
-                Txt("٥ دقائق", 13, Color.White.copy(.8f))
-                Txt("ساعتان", 13, Color.White.copy(.8f))
-            }
-            Spacer(Modifier.height(if (compact) 7.dp else 18.dp))
-            Big("ابدأ", kind = 2) { s.set("goal", goal); s.set("hello", true); done() }
-            Txt("يمكنك تغيير هدفك في أي وقت", 13, Color.White.copy(.78f), mod = Modifier.padding(vertical = 8.dp))
-        }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())
-            .heightIn(min=usable).padding(horizontal=22.dp,vertical=9.dp),
-            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-            if (wide) Row(Modifier.widthIn(max=960.dp).fillMaxWidth(),Arrangement.spacedBy(18.dp),Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) { intro() }
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) { controls() }
-            } else Column(Modifier.widthIn(max=490.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                intro()
-                Spacer(Modifier.height(if (compact) 10.dp else 25.dp))
-                controls()
-            }
-        }
-    }
 }

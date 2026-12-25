@@ -42,6 +42,9 @@ struct Fault: LocalizedError {
         case "books": return "خدمة بحث المكتبة الشاملة غير متاحة الآن."
         case "question": return "اكتب سؤالك بتفصيل أكبر."
         case "page": return "لم نعثر على نص في هذه الصفحة."
+        case "words": return "في النص لفظ لا يليق بالمجلس. عدّله ثم أرسله."
+        case "links": return "لا تُنشر الروابط هنا. احذف الرابط ثم أرسل."
+        case "muted": return "أوقفت الإدارة كتابتك في المجلس. راسلنا إن رأيت في ذلك خطأ."
         case "off": return "خدمة الذكاء غير متاحة الآن. حاول لاحقًا."
         case "updated": return "تغيّرت البيانات أثناء المزامنة. حُفظت التغييرات المحلية."
         default: return "تعذّر الاتصال. تحقّق من الإنترنت وحاول مجددًا."
@@ -57,6 +60,30 @@ func problem(_ error: Error) -> String {
 }
 
 enum Credentials {
+    private static let deviceQuery: JSON = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "app.waqti.thameen",
+        kSecAttrAccount as String: "device"
+    ]
+
+    static func device() -> String? {
+        var q = deviceQuery
+        q[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func keep(device id: String) {
+        guard device() != id else { return }
+        SecItemDelete(deviceQuery as CFDictionary)
+        let item = deviceQuery.merging([
+            kSecValueData as String: Data(id.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]) { _, new in new }
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
     private static let query: JSON = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "app.waqti.thameen",
@@ -111,8 +138,11 @@ final class TransportDelegate: NSObject, URLSessionTaskDelegate, @unchecked Send
 enum Web {
     static let api = "https://waqti-thameen-api.abdallahshaqoor8.workers.dev/v1/"
     static let ask = "https://waqti-thameen-ask.abdallahshaqoor8.workers.dev/v1/ask"
+    static let flag = "https://waqti-thameen-ask.abdallahshaqoor8.workers.dev/v1/flag"
     static let shamela = "https://shamela.ws/"
     static let channel = "https://t.me/Waqti_th"
+    /// The public pages: privacy, terms, support, and deleting an account.
+    static let pages = "https://waqti.alerteqaa.org/"
 
     static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -138,9 +168,9 @@ enum Web {
         guard !isSampleRun else { throw Fault("offline") }
         #endif
         guard let url = URL(string: address), url.scheme == "https",
-              address.hasPrefix(api) || address.hasPrefix(shamela) || address == ask else { throw Fault("invalid") }
+              address.hasPrefix(api) || address.hasPrefix(shamela) || address == ask || address == flag else { throw Fault("invalid") }
         var r = URLRequest(url: url, timeoutInterval: timeout)
-        r.setValue("WaqtiThameen/2.6 (iOS reading app)", forHTTPHeaderField: "User-Agent")
+        r.setValue("WaqtiThameen/2.7 (iOS reading app)", forHTTPHeaderField: "User-Agent")
         if !token.isEmpty {
             guard address.hasPrefix(api) else { throw Fault("invalid") }
             r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
@@ -162,7 +192,7 @@ enum Web {
             r.httpMethod = "POST"
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let payload = try body.encoded()
-            if path == "shelf", payload.count > 262_144 { throw Fault("shelfSize") }
+            if path == "shelf", payload.count > 1_000_000 { throw Fault("shelfSize") }
             r.httpBody = payload
         }
         let (data, response) = try await session.data(for: r)

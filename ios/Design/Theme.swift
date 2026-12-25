@@ -27,7 +27,7 @@ enum Ink {
     static let canvas = Color.adaptive(0xFFFFFF, 0x091E25)
     static let card = Color.adaptive(0xF3F7F6, 0x112F37)
     static let mist = Color.adaptive(0xE6F1F0, 0x143D44)
-    static let parchment = Color.adaptive(0xFCF6E9, 0x332E22)
+    static let parchment = Color.adaptive(0xFCF6E9, 0x122B33)
     static let brass = Color.adaptive(0x855405, 0xF9D889)
     static let gold = Color(rgb: 0xD9A747)
     static let honey = Color(rgb: 0xFFE29A)
@@ -38,8 +38,8 @@ enum Ink {
     static let heading = LinearGradient(colors: [Color(rgb: 0x061C2B), Color(rgb: 0x06434A), Color(rgb: 0x0E6166)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing)
 
-    static let swatches: [UInt] = [0xEABC4F, 0x5AB9B5, 0xAACC66]
-    static func swatch(_ index: Int) -> Color { Color(rgb: swatches[index.bounded(0...2)]) }
+    static let swatches: [UInt] = [0xEABC4F, 0x5AB9B5, 0xAACC66, 0xE99F6C]
+    static func swatch(_ index: Int) -> Color { Color(rgb: swatches[index.bounded(0...3)]) }
 }
 
 extension Font {
@@ -49,8 +49,26 @@ extension Font {
     static func titleInk(_ size: CGFloat = 23) -> Font {
         .custom("KFGQPCKSARegular-Bold", size: size, relativeTo: .title3)
     }
+    /// the verses of the mushaf and nothing else: its marks are right in no other face
+    static func mushaf(_ size: CGFloat = 25) -> Font { .custom("KFGQPCHAFSUthmanicScript-Regula", size: size, relativeTo: .body) }
     static func manuscript(_ size: CGFloat = 22, bold: Bool = false) -> Font {
         .custom(bold ? "KFGQPCUthmanTahaNaskh-Bold" : "KFGQPCUthmanTahaNaskh", size: size, relativeTo: .body)
+    }
+}
+
+extension Text {
+    /// The words of a book. «May God be pleased with him» and its sisters are single signs that the face of the book does not draw:
+    /// they are drawn in another, so that they never fall out of the text.
+    static func book(_ text: String) -> Text {
+        var out = Text(""), run = "", prayer = false
+        func close() { if !run.isEmpty { out = out + (prayer ? Text(run).font(.custom("ScheherazadeNew-Regular", size: 22, relativeTo: .body)) : Text(run)); run = "" } }
+        for c in text {
+            let sign = c.unicodeScalars.contains { (0xFD40...0xFD4F).contains($0.value) || [0xFDCF, 0xFDFB, 0xFDFD, 0xFDFE, 0xFDFF].contains($0.value) }
+            if sign != prayer { close(); prayer = sign }
+            run.append(c)
+        }
+        close()
+        return out
     }
 }
 
@@ -335,13 +353,26 @@ struct Hint: View {
     }
 }
 
+/// While the line is lost it tries again by itself, later and later, up to half a minute apart.
 struct Retry: View {
     var text: String
+    var alone = true
     var retry: () -> Void
+    private var lost: Bool { text == Fault("network").localizedDescription }
     var body: some View {
         VStack(spacing: 10) {
             Hint(text, icon: "exclamationmark.circle")
-            ActionButton("أعد المحاولة", "arrow.clockwise", tint: .secondary, action: retry)
+            ActionButton(lost && alone ? "حاول الآن" : "أعد المحاولة", "arrow.clockwise", tint: .secondary, action: retry)
+        }
+        .task(id: text) {
+            guard lost, alone else { return }
+            var wait = 5
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { return }
+                retry()
+                wait = min(30, wait * 2)
+            }
         }
     }
 }

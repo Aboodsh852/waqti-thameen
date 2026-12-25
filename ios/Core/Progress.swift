@@ -34,13 +34,25 @@ extension Store {
         celebrate(q.prize)
     }
 
+    /// No day is given more than has passed of it: what was read before midnight is written for yesterday.
+    func shares(_ amount: Int) -> (now: Int, eve: Int) {
+        let now = min(amount, max(0, passed() - minutes))
+        return (now, min(amount - now, max(0, 1440 - data.int("min-" + Day.shift(day, -1)))))
+    }
+
     func log(_ amount: Int, book: Book? = nil, show: Bool = true, receipt: String? = nil) {
         refreshDay()
         if let receipt, data.str("timer-receipt") == receipt { return }
-        let earned = amount.bounded(1...600)
-        let hit = minutes < goal && minutes + earned >= goal
+        let (now, eve) = shares(amount.bounded(1...600)), earned = now + eve, old = Day.shift(day, -1)
+        guard earned > 0 else { notice = "لا يتسع يومك لدقائق أكثر مما مضى منه"; return }
+        let hit = minutes < goal && minutes + now >= goal
         edit(totalsChanged: true) { shelf in
-            shelf.add(minutes: earned, on: day, book: book)
+            if eve > 0 {
+                let was = shelf.int("min-" + old)
+                shelf.add(minutes: eve, on: old, book: book)
+                if was < goal && was + eve >= goal { shelf.increment("goals") }
+            }
+            if now > 0 { shelf.add(minutes: now, on: day, book: book) }
             shelf.recordSitting(seconds: earned * 60, on: day)
             if let receipt { shelf["timer-receipt"] = receipt }
             if let book {

@@ -37,8 +37,16 @@ private fun polarPoint(c: Offset, r: Float, portion: Float): Offset {
     return c + Offset(sin(a), -cos(a)) * r
 }
 
-/** A mountainscape cut in five planes. All paths and brushes are cached while the clock ticks. */
-fun Modifier.clockHorizon(style: Int, horizon: Float = .70f, glowAt: Float = .5f, miniature: Boolean = false) = clipToBounds().drawWithCache {
+/** The whole header carries words. */
+val allWords = Rect(0f,0f,1f,1f)
+
+/**
+ * A mountainscape cut in five planes. All paths and brushes are cached while the clock ticks.
+ * [words] is the part of the sky that carries writing, in fractions: a star beside an Arabic letter reads as one of its dots,
+ * so no golden star falls there and the white ones fade. [moon] is where the moon stands, in fractions; null leaves it out.
+ * The sun of the dawn rises from the horizon, unless [lowSun] is false: then it stands where the moon would, clear of the numbers below.
+ */
+fun Modifier.clockHorizon(style: Int, horizon: Float = .70f, glowAt: Float = .5f, miniature: Boolean = false, words: Rect = Rect.Zero, moon: Offset? = Offset.Unspecified, lowSun: Boolean = true) = clipToBounds().drawWithCache {
     val sky = skies[style]
     val w = size.width
     val h = size.height
@@ -46,14 +54,18 @@ fun Modifier.clockHorizon(style: Int, horizon: Float = .70f, glowAt: Float = .5f
     val short = min(w,h)
     val line = max(.56f, min(.8f * unit,short/175f))
     val center = Offset(w*glowAt,h*(horizon-.25f))
-    val orb = Offset(w * (if (glowAt < .43f) .475f else .135f),h * (horizon - if (style == 1) .043f else .101f))
+    val orb = if (moon != null && moon.isSpecified && (style != 1 || !lowSun)) Offset(moon.x*w,moon.y*h)
+        else Offset(w * (if (glowAt < .43f) .475f else .135f),h * (horizon - if (style == 1) .043f else .101f))
     val sun = short * (if (style == 1) .068f else if (miniature) .071f else .038f)
     val radius = max(1f, short * .55f)
+    fun disc(at: Offset, r: Float) = Path().apply { addOval(Rect(at, r)) }
+    val crescent = Path.combine(PathOperation.Difference, disc(orb, sun), disc(orb + Offset(sun*.39f,-.32f*sun), sun*.95f))
     val bg = Brush.verticalGradient(0f to sky.top,.35f to sky.mid,horizon to sky.lit,1f to sky.ink)
     val halo = Brush.radialGradient(listOf(sky.mist.copy(.38f),Color.Transparent),center,radius)
     val sunGlow = Brush.radialGradient(listOf(sky.light.copy(.45f),sky.mist.copy(.18f),Color.Transparent),orb,radius*.63f)
     val rng = java.util.Random(742)
     val stars = List(if (miniature) 32 else 114) {Offset(rng.nextFloat()*w, rng.nextFloat()*h*horizon)}
+    val written = Rect(words.left*w,words.top*h,words.right*w,words.bottom*h)
     val hills = List(5) { k ->
         Path().apply {
             moveTo(0f,h)
@@ -85,16 +97,17 @@ fun Modifier.clockHorizon(style: Int, horizon: Float = .70f, glowAt: Float = .5f
             drawPath(path,silk,alpha=.01f + .085f*(k / 33f).pow(3),style=Stroke(max(2f,h*.011f)))
         }
         stars.forEachIndexed { i,p ->
-            if(i%23==0) drawPath(star8(p,line*3.5f),sky.light.copy(.8f))
+            if(moon != null && (p-orb).getDistance() < sun*1.7f) Unit // no star inside the crescent
+            else if(written.contains(p)) drawCircle(Color.White.copy(.07f+i%3*.035f),line*.6f,p)
+            else if(i%23==0) drawPath(star8(p,line*3.5f),sky.light.copy(.8f))
             else drawCircle(Color.White.copy(.15f+i%6*.093f),line*(.65f+i%4*.34f),p)
         }
-        drawCircle(sunGlow,radius*.63f,orb)
-        if (style == 1) {
+        if (moon != null) drawCircle(sunGlow,radius*.63f,orb)
+        if (moon == null) Unit else if (style == 1) {
             drawCircle(Color(0xffffeabe),sun,orb)
             repeat(3) { j -> drawCircle(sky.light.copy(.3f-j*.08f),sun*(1.23f+j*.25f),orb,style=Stroke(line)) }
         } else {
-            drawCircle(sky.light,sun,orb)
-            drawCircle(lerp(sky.mid, sky.lit,.53f),sun*.95f,orb+Offset(sun*.39f,-.32f*sun))
+            drawPath(crescent,sky.light)
             drawCircle(sky.light.copy(.23f),sun*1.53f,orb,style=Stroke(line))
         }
         hills.forEachIndexed { k,path ->

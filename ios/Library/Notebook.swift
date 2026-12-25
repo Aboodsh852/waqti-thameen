@@ -40,7 +40,7 @@ struct NotebookView: View {
                 notebooks
             }
             if all.isEmpty {
-                Hint("اضغط مطوّلًا على فقرة أثناء القراءة، ثم اختر لونًا لتبقى هنا مع مصدرها.", icon: "highlighter")
+                Hint("أثناء القراءة اضغط مطوّلًا ثم اسحب لتحدّد ما شئت، واختر لونًا فيبقى هنا مع مصدره.", icon: "highlighter")
             } else {
                 Heading("المقتطفات  ·  \(ar(filtered.count))")
                 QueryBar("ابحث في النص أو المصدر أو الخاطرة", query: $search)

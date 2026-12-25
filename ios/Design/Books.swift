@@ -102,13 +102,13 @@ struct Cover: View {
             Text(book.shortTitle)
                 .font(.custom("KFGQPCKSAExtra-Extra", fixedSize: fontSize))
                 .foregroundColor(cloth.stamp).multilineTextAlignment(.center)
-                .lineLimit(width >= 58 ? 4 : 3).minimumScaleFactor(0.75)
-                .frame(width: width * 0.65, height: height * 0.44)
+                .lineLimit(width >= 58 ? 4 : 3).minimumScaleFactor(0.62)
+                .frame(width: width * 0.58, height: height * 0.44)
                 .position(x: width * 0.47, y: height * 0.576)
             if width >= 76 {
                 Text(book.author).font(.custom("IBMPlexSansArabic-Regular", fixedSize: width * 0.068))
-                    .foregroundColor(cloth.stamp).lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(width: width * 0.61).position(x: width * 0.47, y: height * 0.834)
+                    .foregroundColor(cloth.stamp).lineLimit(1).minimumScaleFactor(0.62)
+                    .frame(width: width * 0.54).position(x: width * 0.47, y: height * 0.834)
             }
         }
         .frame(width: width, height: height)
@@ -123,6 +123,8 @@ struct BookRow: View {
     @EnvironmentObject private var store: Store
     let book: Book
     var note = ""
+    /// Inside a hall its name would repeat on every line; the book's length says more.
+    var inHall = false
     var action: (() -> Void)? = nil
 
     var body: some View {
@@ -141,7 +143,7 @@ struct BookRow: View {
                     } else if store.progress(book) > 0 {
                         Meter(fraction: store.progress(book), height: 3)
                     } else {
-                        Text(book.topic).font(.waqti(12)).foregroundColor(Ink.teal)
+                        Text(inHall ? book.extent : book.topic).font(.waqti(12)).foregroundColor(Ink.teal)
                     }
                 }.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

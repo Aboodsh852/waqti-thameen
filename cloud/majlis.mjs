@@ -1,6 +1,7 @@
 // مجلس القراءة. Every point is a row with its reason, so nothing can be earned twice and everything can be explained.
 import {splitPlan,localDay} from './club.mjs'
 import {compose} from './question.mjs'
+import {mayWrite,mute,apart,ENOUGH} from './safety.mjs'
 export const WORTH={ward:10,onday:5,right:10,tried:2,benefit:5,thanks:1,whole:50}
 const query='SELECT s.*,p.start,p.first_page,p.last_page,p.pdf_id,p.prompt FROM selections s JOIN plans p ON s.id=p.id '
 const FILE=/^(pdf|txt)-[0-9a-f-]{36}$/
@@ -16,7 +17,8 @@ export async function find(sql,id,today) {
 // the sentence that proves the answer is told only to those who have answered
 const hide=(q,choice)=>!q?null:choice==null?{question:q.question,options:q.options}:{...q,choice}
 
-export async function majlis({path,url,sql,DB,BUCKET,user,now,body,limit,reply,check,clean,env}) {
+export async function majlis(tools) {
+  const {path,url,sql,DB,BUCKET,user,now,body,limit,reply,check,clean,env}=tools
   const today=localDay(now), route=path.replace('/v1/majlis','').trim()
   const give=(plan,reason,value,who=user)=>sql('INSERT OR IGNORE INTO points SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM members WHERE plan=? AND reader=?)',plan,who,reason,value,plan,who)
   const plan=async id=>{ const p=await find(sql,clean(id??'',50),today); check(p,404,'missing'); return p }
@@ -74,7 +76,8 @@ export async function majlis({path,url,sql,DB,BUCKET,user,now,body,limit,reply,c
     const rows=(await sql(`SELECT b.id,b.parent,b.body,b.created,r.handle AS name,b.reader=? AS mine,
       (SELECT COUNT(*) FROM thanks t WHERE t.benefit=b.id) AS thanks,EXISTS(SELECT 1 FROM thanks t WHERE t.benefit=b.id AND t.reader=?) AS thanked
       FROM benefits b JOIN readers r ON r.id=b.reader WHERE b.plan=? AND b.part=? AND NOT EXISTS(SELECT 1 FROM benefit_reports x WHERE x.benefit=b.id AND x.reader=?)
-      ORDER BY b.created DESC LIMIT 400`,user,user,p.id,n,user).all()).results
+      AND (b.reader=? OR (SELECT COUNT(*) FROM benefit_reports x WHERE x.benefit=b.id)<${ENOUGH}) AND ${apart('b.reader')}
+      ORDER BY b.created DESC LIMIT 400`,user,user,p.id,n,user,user,user,user).all()).results
     const items=rows.filter(r=>!r.parent).map(r=>({...r,replies:rows.filter(x=>x.parent===r.id).reverse()})).sort((a,b)=>b.thanks-a.thanks||b.created-a.created)
     return reply({question:hide(q&&JSON.parse(q.body),mine.choice),pending:!q&&legible(p),items})
   }
@@ -104,6 +107,7 @@ export async function majlis({path,url,sql,DB,BUCKET,user,now,body,limit,reply,c
     await limit('benefit:'+user,20)
     const p=await plan(body.id); await member(p)
     const n=part(p,body.part), text=clean(body.body,700,3)
+    await mayWrite(tools,text)
     check(await sql('SELECT 1 FROM wards WHERE plan=? AND reader=? AND part=?',p.id,user,n).first(),409,'order')
     const parent=body.parent?clean(body.parent,40):null
     if(parent) check(await sql('SELECT 1 FROM benefits WHERE id=? AND plan=? AND part=? AND parent IS NULL',parent,p.id,n).first(),404,'missing')
@@ -177,7 +181,8 @@ export async function upload({request,url,sql,BUCKET,user,now,limit,reply,check}
   return reply({id},201)
 }
 
-export async function manage({path,url,sql,DB,user,now,body,limit,reply,check,clean,env}) {
+export async function manage(tools) {
+  const {path,url,sql,DB,user,now,body,limit,reply,check,clean,env}=tools
   const route=path.replace('/v1/admin/majlis','').trim(), today=localDay(now)
   const p=await find(sql,clean((path.startsWith('GET')?url.searchParams.get('id'):body.id)??'',50),today)
   check(p,404,'missing')
@@ -209,9 +214,10 @@ export async function manage({path,url,sql,DB,user,now,body,limit,reply,check,cl
     return reply({part:n,...q})
   }
   if(route==='POST /moderate') {
-    check(['keep','remove'].includes(body.action))
+    check(['keep','remove','mute'].includes(body.action))
     const b=await sql('SELECT * FROM benefits WHERE id=? AND plan=?',clean(body.benefit,40),p.id).first(); check(b,404,'missing')
-    if(body.action==='remove') await erase(sql,DB,b); else await sql('DELETE FROM benefit_reports WHERE benefit=?',b.id).run()
+    if(body.action==='mute') { check(await mute(tools,b.reader),403,'owner'); await erase(sql,DB,b) }
+    else if(body.action==='remove') await erase(sql,DB,b); else await sql('DELETE FROM benefit_reports WHERE benefit=?',b.id).run()
     return reply({ok:true})
   }
   return reply({error:'route'},404)

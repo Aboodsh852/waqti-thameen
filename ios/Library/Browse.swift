@@ -32,9 +32,14 @@ struct BrowseView: View {
     private let orders = ["ترتيب المكتبة", "الأقدم", "الأقصر", "الأبجدية"]
 
     var body: some View {
-        PageScreen(title, subtitle: loading ? "" : "\(ar(books.count)) كتابًا") {
-            RoundButton(listMode ? "square.grid.2x2" : "list.bullet", listMode ? "أغلفة" : "قائمة",
-                        tint: .white, fill: .white.opacity(0.14)) { listMode.toggle() }
+        PageScreen(title, subtitle: loading ? "" : booksNamed(books.count)) {
+            HStack(spacing: 8) {
+                RoundButton("dice", "كتاب عشوائي", tint: .white, fill: .white.opacity(0.14)) {
+                    if let book = books.randomElement() { store.push(.book(book)) }
+                }
+                RoundButton(listMode ? "square.grid.2x2" : "list.bullet", listMode ? "أغلفة" : "قائمة",
+                            tint: .white, fill: .white.opacity(0.14)) { listMode.toggle() }
+            }
         } content: {
             QueryBar("ابحث في العناوين والمؤلفين", query: $text)
             if available.count > 1 {
@@ -63,7 +68,7 @@ struct BrowseView: View {
             if loading { Loading() }
             else if books.isEmpty { Hint("لا توجد كتب تطابق هذا البحث.") }
             else if listMode {
-                ForEach(books.prefix(limit)) { b in BookRow(book: b); Divider() }
+                ForEach(books.prefix(limit)) { b in BookRow(book: b, inHall: !b.extent.isEmpty); Divider() }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 15)], spacing: 20) {
                     ForEach(books.prefix(limit)) { b in

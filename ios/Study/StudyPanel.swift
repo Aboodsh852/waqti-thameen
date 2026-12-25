@@ -31,7 +31,7 @@ struct StudyPanel: View {
                 Text([reader.book.shortTitle, place].filter { !$0.isEmpty }.joined(separator: "، "))
                     .font(.waqti(15, bold: true)).foregroundColor(Ink.muted)
                 if !selected.isEmpty {
-                    Text(selected).font(.manuscript(21)).lineSpacing(7).lineLimit(5).tile(Ink.parchment)
+                    Text(selected.upTo(150)).font(.manuscript(21)).lineSpacing(7).lineLimit(8).tile(Ink.parchment)
                 }
                 if reader.book.local && localText == nil {
                     Loading("نقرأ نص الصفحة على الجهاز…")

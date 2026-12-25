@@ -63,6 +63,42 @@ fun normalize(v: String): String {
     return s.trim().toString()
 }
 
+/** كم حرفًا يفصل كلمتين: زيادة أو نقص أو إبدال أو تقديم حرف على جاره. يتوقف حين يتجاوز [most]. */
+fun apart(a: String, b: String, most: Int): Int {
+    if (kotlin.math.abs(a.length - b.length) > most) return most + 1
+    var two = IntArray(b.length + 1); var last = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        val row = IntArray(b.length + 1); row[0] = i; var low = i
+        for (j in 1..b.length) {
+            val same = a[i - 1] == b[j - 1]
+            var v = minOf(last[j] + 1, row[j - 1] + 1, last[j - 1] + if (same) 0 else 1)
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = minOf(v, two[j - 2] + 1)
+            row[j] = v; if (v < low) low = v
+        }
+        if (low > most) return most + 1
+        two = last; last = row
+    }
+    return last[b.length]
+}
+
+/** أقرب المفاتيح إلى ما كُتب مع خطأ إملائي: حرف في الكلمة، وحرفان في الطويلة، والقصيرة كما هي. */
+fun nearKeys(keys: List<String>, q: String, limit: Int): List<Int> {
+    val words = normalize(q).split(' ').filter { it.length > 1 }
+    if (words.isEmpty()) return emptyList()
+    return keys.indices.mapNotNull { i ->
+        var sum = 0; var parts: List<String>? = null
+        for (w in words) {
+            if (keys[i].contains(w)) continue
+            val bare = w.removePrefix("ال"); val most = if (bare.length < 4) 0 else if (bare.length < 7) 1 else 2
+            val all = parts ?: keys[i].split(' ').map { it.removePrefix("ال") }.also { parts = it }
+            val best = all.minOf { apart(bare, it, most) }
+            if (best > most) return@mapNotNull null
+            sum += best
+        }
+        Triple(sum, keys[i].length, i)
+    }.sortedWith(compareBy({ it.first }, { it.second })).take(limit).map { it.third }
+}
+
 fun century(death: Int) = if (death <= 0) 0 else (death - 1) / 100 + 1
 val centuryNames = listOf(
     "", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر",
@@ -131,6 +167,9 @@ object Shamela {
             .take(limit).map { rows[it] }
     }
 
+    /** حين لا يطابق شيء ما كُتب: أقرب العناوين والأسماء إليه. */
+    fun near(q: String, limit: Int = 8): List<Book> = nearKeys(keys, q, limit).map { rows[it] }
+
     private fun open(path: String, form: String? = null): String {
         val c = URL(SITE + path).openConnection() as HttpURLConnection
         c.connectTimeout = 12000
@@ -153,7 +192,11 @@ object Shamela {
         }
     }
 
+    /** للاختبار وحده: شبكة تمثيلية بطيئة أو مقطوعة. */
+    internal var wire: ((String) -> String)? = null
+
     private suspend fun get(path: String, form: String? = null): String = withContext(Dispatchers.IO) {
+        wire?.let { return@withContext it(path) }
         gate.withPermit {
             try {
                 open(path, form)
@@ -290,10 +333,10 @@ object Shamela {
             val snip = a.substringAfter("srch-snippet-text\">", "").substringBefore("</span> <button").substringBefore("</p>")
             val parts = ArrayList<Pair<String, Boolean>>()
             snip.split("<em>").forEachIndexed { i, s ->
-                if (i == 0) parts.add(plain(s, false) to false)
+                if (i == 0) parts.add(plain(s, false).replace("***", " … ").trimStart(' ', ':', '،', '.', '؛', '-', '*', ')', ']') to false)
                 else {
                     parts.add(plain(s.substringBefore("</em>"), false) to true)
-                    parts.add(plain(s.substringAfter("</em>", ""), false) to false)
+                    parts.add(plain(s.substringAfter("</em>", ""), false).replace("***", " … ") to false)
                 }
             }
             Hit(
