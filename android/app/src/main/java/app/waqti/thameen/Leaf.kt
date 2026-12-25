@@ -225,8 +225,8 @@ fun PaperBook(
                 if (frame && l.info.paras.getOrNull(c.para)?.head == true) heading(paper, left, topY + c.y - size * .20f * px, textW.toFloat(), c.height + size * .40f * px, px)
                 clipRect(0f, topY + c.y - 3 * px, this.size.width, topY + c.y + c.height + 3 * px) {
                     translate(left, topY + c.y - c.top) {
-                        layers(mine.filter { it.optInt("q") == c.para }, c.layout.layoutInput.text.text).forEach { (r, ink) -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), inks[ink].copy(if (paper.dark) .28f else .42f)) }
-                        glow(c.layout, l.page, c.para)?.let { r -> drawPath(c.layout.getPathForRange(r.first, r.last + 1), P.gold.copy(if (paper.dark) .30f else .34f)) }
+                        layers(mine.filter { it.optInt("q") == c.para }, c.layout.layoutInput.text.text).forEach { (r, ink) -> drawPath(inkPath(c.layout, r), inks[ink].copy(if (paper.dark) .28f else .42f)) }
+                        glow(c.layout, l.page, c.para)?.let { r -> drawPath(inkPath(c.layout, r), P.gold.copy(if (paper.dark) .30f else .34f)) }
                         drawText(c.layout, shadow = ink)
                     }
                 }
@@ -265,7 +265,7 @@ fun PaperBook(
             val p = k.now ?: return
             l.slices.forEach { c -> p.within(l.page, c.para)?.let { r ->
                 clipRect(0f, topY + c.y - 3 * px, this.size.width, topY + c.y + c.height + 3 * px) {
-                    translate(margin + edge, topY + c.y - c.top) { drawPath(c.layout.getPathForRange(r.first, r.last + 1), pickInk.copy(if (paper.dark) .40f else .26f)) }
+                    translate(margin + edge, topY + c.y - c.top) { drawPath(inkPath(c.layout, r), pickInk.copy(if (paper.dark) .40f else .26f)) }
                 }
             } }
             grips(l, p).forEach { (_, r) -> grip(r, Offset.Zero, px) }

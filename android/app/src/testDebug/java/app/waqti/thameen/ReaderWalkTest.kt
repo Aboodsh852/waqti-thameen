@@ -154,6 +154,23 @@ class ReaderWalkTest {
         Assert.assertTrue(layers(emptyList(), "نص").isEmpty())
     }
 
+    /** لون التظليل يبلغ آخر السطر الممدود، ويقف عند الحرف الذي اختاره القارئ. */
+    @Test fun inkReachesTheEndOfASpreadLine() {
+        val words = "ومن حسن القراءة أن تقف عند جملة واحدة وتسأل نفسك أين رأيت هذا المعنى من قبل وبأي لفظ كنت ستكتبه لو كان القلم في يدك"
+        lateinit var m: androidx.compose.ui.text.TextMeasurer
+        c.runOnUiThread { m = androidx.compose.ui.text.TextMeasurer(androidx.compose.ui.text.font.createFontFamilyResolver(c.activity), androidx.compose.ui.unit.Density(2f), androidx.compose.ui.unit.LayoutDirection.Rtl) }
+        val style = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp), textAlign = androidx.compose.ui.text.style.TextAlign.Justify, textDirection = androidx.compose.ui.text.style.TextDirection.Rtl)
+        val l = m.measure(words, style, constraints = androidx.compose.ui.unit.Constraints.fixedWidth(700))
+        Assert.assertTrue(l.lineCount >= 3)
+        val whole = inkPath(l, 0 until l.getLineEnd(0, true)).getBounds()
+        Assert.assertEquals(0f, whole.left, .5f); Assert.assertEquals(700f, whole.right, .5f)
+        val part = inkPath(l, 4 until l.getLineEnd(1, true)).getBounds()
+        Assert.assertEquals(700f, part.right, .5f); Assert.assertEquals(l.getLineBottom(1), part.bottom, .5f)
+        val word = inkPath(l, 4..6).getBounds()
+        Assert.assertTrue(word.right < 700f && word.width > 5f && word.width < 200f)
+        Assert.assertTrue(inkPath(l, 0 until words.length).getBounds().bottom >= l.getLineBottom(l.lineCount - 1) - 1)
+    }
+
     @Test(timeout = 780000) fun readLocalBook() {
         c.mainClock.autoAdvance = false
         val book = Book("txt-reading-test", "على مهل مع الكتب", "وقتي ثمين")

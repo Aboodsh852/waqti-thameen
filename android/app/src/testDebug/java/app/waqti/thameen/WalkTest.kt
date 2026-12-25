@@ -170,7 +170,7 @@ class WalkTest {
         val end = System.currentTimeMillis() + 100000; var pictured = false
         while (!seen("والاقتباسات مطابقة لنصها") && !seen("هذه مواضع تتصل بسؤالك") && System.currentTimeMillis() < end) { tick(); Thread.sleep(16); if (!pictured && seen("وجدنا هذا")) { rest(14); shot("ask-arriving"); pictured = true } }
         rest(30); shot("ask-live"); log("live " + if (seen("والاقتباسات مطابقة لنصها")) "answer" else if (seen("هذه مواضع تتصل بسؤالك")) "passages" else "nothing"); if (!seen("افتح")) failures += "no live answer"
-        tap("افتح"); rest(70); waitPage(); shot("arrived"); if (!seen("أغلق الكتاب")) touch(.5f, .5f); tap("أغلق الكتاب"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); back()
+        look("افتح"); tap("افتح"); rest(70); waitPage(); shot("arrived"); if (!seen("أغلق الكتاب")) touch(.5f, .5f); tap("أغلق الكتاب"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); back()
         ui { s -> val q = question("ما حكم صيام الست من شوال؟ وهل خالف فيه أحد؟"); s.keepAsk(q.toString(), q, saved("answer.json")) }
         rest(); if (seen("مسح", false)) tap("مسح"); look("ما حكم صيام الست"); tap("ما حكم صيام الست", true); rest(50); shot("answer"); drag(.5f, .8f, .5f, .2f); shot("answer-2"); drag(.5f, .8f, .5f, .2f); shot("answer-3"); back()
         // جواب من نصوص الكتب: المؤكد، ثم القريب في الليل

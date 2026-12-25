@@ -638,7 +638,7 @@ private fun Paragraph(p: Para, paper: Paper, face: FontFamily, size: Int, tall: 
                 val l = shape
                 val p = k.now
                 if (l != null && p != null && l.layoutInput.text.text == me.page.paras[me.para].text) {
-                    p.within(index, para)?.let { r -> drawPath(l.getPathForRange(r.first, r.last + 1), pickInk.copy(if (paper.dark) .40f else .26f)) }
+                    p.within(index, para)?.let { r -> drawPath(inkPath(l, r), pickInk.copy(if (paper.dark) .40f else .26f)) }
                     if (p.a.page == index && p.a.para == para) grip(rim(l, p.a.at, false), Offset.Zero, density)
                     if (p.z.page == index && p.z.para == para) grip(rim(l, p.z.at, true), Offset.Zero, density)
                 }

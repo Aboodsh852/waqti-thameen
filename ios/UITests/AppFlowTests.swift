@@ -102,8 +102,8 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(book.buttons["reader.first"].waitForNonExistence(timeout: 10))
         keep("s2-page")
         // the last paragraph, from its first word to its last
-        if UIDevice.current.userInterfaceIdiom == .pad { select(in: book, from: CGVector(dx: 0.86, dy: 0.30), to: CGVector(dx: 0.60, dy: 0.32)) }
-        else { select(in: book, from: CGVector(dx: 0.91, dy: 0.467), to: CGVector(dx: 0.22, dy: 0.556)) }
+        if UIDevice.current.userInterfaceIdiom == .pad { select(in: book, from: CGVector(dx: 0.845, dy: 0.187), to: CGVector(dx: 0.55, dy: 0.232)) }
+        else { select(in: book, from: CGVector(dx: 0.91, dy: 0.467), to: CGVector(dx: 0.22, dy: 0.585)) }
         keep("s8-picked")
         book.buttons["بطاقة"].firstMatch.tap()
         XCTAssertTrue(book.buttons["منظر آخر"].waitForExistence(timeout: 20))

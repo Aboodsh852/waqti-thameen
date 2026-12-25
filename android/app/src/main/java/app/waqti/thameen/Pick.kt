@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,6 +123,33 @@ fun rim(l: TextLayoutResult, at: Int, end: Boolean): Rect {
     val rtl = l.getBidiRunDirection(i) == ResolvedTextDirection.Rtl
     val x = if (rtl != end) b.right else b.left
     return Rect(x, b.top, x, b.bottom)
+}
+
+/**
+ * مساحة الحبر تحت النص. السطر الممدود يبلغ الهامشين، والنظام يحسب عرضه قبل المدّ،
+ * فكان اللون يقف قبل آخر كلمة منه.
+ */
+fun inkPath(l: TextLayoutResult, r: IntRange): Path {
+    val out = Path()
+    val n = l.layoutInput.text.length
+    val from = r.first.coerceIn(0, n); val to = (r.last + 1).coerceIn(from, n)
+    if (from == to) return out
+    val spread = l.layoutInput.style.textAlign == TextAlign.Justify
+    for (i in l.getLineForOffset(from)..l.getLineForOffset(to - 1)) {
+        val start = l.getLineStart(i); val end = l.getLineEnd(i, true)
+        val a = maxOf(from, start); val b = minOf(to, end)
+        if (a >= b) continue
+        val way = l.getParagraphDirection(start)
+        // حدّ يقع داخل رقم أو كلمة أجنبية: للنظام رسمه
+        if (a > start && l.getBidiRunDirection(a) != way || b < end && l.getBidiRunDirection(b - 1) != way) { out.addPath(l.getPathForRange(a, b)); continue }
+        val full = spread && i < l.lineCount - 1
+        val left = if (full) 0f else l.getLineLeft(i); val right = if (full) l.size.width.toFloat() else l.getLineRight(i)
+        val rtl = way == ResolvedTextDirection.Rtl
+        val x = if (a == start) (if (rtl) right else left) else l.getHorizontalPosition(a, true)
+        val y = if (b == end) (if (rtl) left else right) else l.getHorizontalPosition(b, true)
+        out.addRect(Rect(minOf(x, y), l.getLineTop(i), maxOf(x, y), l.getLineBottom(i)))
+    }
+    return out
 }
 
 val pickInk = Color(0xff1A8F92)
