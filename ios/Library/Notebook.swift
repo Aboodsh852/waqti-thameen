@@ -44,7 +44,7 @@ struct NotebookView: View {
             } else {
                 Heading("المقتطفات  ·  \(ar(filtered.count))")
                 QueryBar("ابحث في النص أو المصدر أو الخاطرة", query: $search)
-                Choices(["الكل", "ذهبي", "فيروزي", "أخضر"], color) { color = $0 }
+                Choices(["الكل", "ذهبي", "فيروزي", "أخضر", "خوخي"], color) { color = $0 }
                 if filtered.isEmpty {
                     Hint("لا توجد مقتطفات بهذه المواصفات.")
                     ActionButton("أظهر كل المقتطفات", "arrow.counterclockwise", tint: .secondary) { search = ""; color = 0 }

@@ -55,7 +55,6 @@ extension Store {
 struct SandMaterial: Identifiable, Hashable {
     let id: Int
     let name: String
-    let minutes: Int
     let hue: UInt
     let light: UInt
     let red: Double
@@ -64,29 +63,23 @@ struct SandMaterial: Identifiable, Hashable {
     let radiance: Double
 
     static let all: [Self] = [
-        .init(id: 0, name: "رمل الكهرمان", minutes: 0, hue: 0xDF9B44, light: 0xFFEDAE, red: 0, green: 0, blue: 0, radiance: 0),
-        .init(id: 1, name: "الرمل المضيء", minutes: 0, hue: 0x16C9BF, light: 0x9FFFEA, red: -1.08, green: 0.31, blue: 0.81, radiance: 0.78),
-        .init(id: 2, name: "رمل الورد", minutes: 10, hue: 0xDF557D, light: 0xFFCDD9, red: 0.11, green: -0.46, blue: 0.49, radiance: 0.25),
-        .init(id: 3, name: "غبار النجوم", minutes: 25, hue: 0x8B68EC, light: 0xE0D5FF, red: -0.51, green: -0.43, blue: 1.05, radiance: 0.72),
-        .init(id: 4, name: "جمر الغروب", minutes: 45, hue: 0xEF5923, light: 0xFFD385, red: 0.37, green: -0.57, blue: -0.34, radiance: 0.62),
-        .init(id: 5, name: "ثلج القمر", minutes: 120, hue: 0x84C5EF, light: 0xEAFAFF, red: -0.63, green: 0.18, blue: 1.12, radiance: 0.62)
+        .init(id: 0, name: "رمل الكهرمان", hue: 0xDF9B44, light: 0xFFEDAE, red: 0, green: 0, blue: 0, radiance: 0),
+        .init(id: 1, name: "الرمل المضيء", hue: 0x16C9BF, light: 0x9FFFEA, red: -1.08, green: 0.31, blue: 0.81, radiance: 0.78),
+        .init(id: 2, name: "رمل الورد", hue: 0xDF557D, light: 0xFFCDD9, red: 0.11, green: -0.46, blue: 0.49, radiance: 0.25),
+        .init(id: 3, name: "غبار النجوم", hue: 0x8B68EC, light: 0xE0D5FF, red: -0.51, green: -0.43, blue: 1.05, radiance: 0.72),
+        .init(id: 4, name: "جمر الغروب", hue: 0xEF5923, light: 0xFFD385, red: 0.37, green: -0.57, blue: -0.34, radiance: 0.62),
+        .init(id: 5, name: "ثلج القمر", hue: 0x84C5EF, light: 0xEAFAFF, red: -0.63, green: 0.18, blue: 1.12, radiance: 0.62)
     ]
-
-    static func selected(_ choice: Int, total: Int) -> Int {
-        guard let item = all[safe: choice], item.minutes <= total else { return 0 }
-        return choice
-    }
-
-    static func earned(total: Int, minutes: Int) -> [Self] {
-        all.filter { $0.minutes > 0 && $0.minutes > total - minutes && $0.minutes <= total }
-    }
 }
 
 extension Store {
-    var readingSand: Int { SandMaterial.selected(data.int("readingSand"), total: totals.minutes) }
+    var readingSand: Int {
+        let id = data.int("readingSand")
+        return SandMaterial.all.indices.contains(id) && owns("s\(id)") ? id : 0
+    }
     func dressClock(_ kind: Int, sand: Int) {
-        guard let finish = GlassFinish.all[safe: kind], finish.threshold <= grains,
-              let material = SandMaterial.all[safe: sand], material.minutes <= totals.minutes else { return }
+        guard GlassFinish.all.indices.contains(kind), SandMaterial.all.indices.contains(sand),
+              owns("g\(kind)"), owns("s\(sand)") else { return }
         edit { $0["glass"] = kind; $0["readingSand"] = sand }
     }
 }

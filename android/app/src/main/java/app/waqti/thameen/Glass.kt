@@ -19,11 +19,10 @@ import kotlin.math.*
 /** Stable case IDs. Display order and unlock order never change older saved choices. */
 data class Glass(val name: String, val need: Int, val kind: Int, val sand: Int = 0)
 
-val glasses = listOf(Glass("ساعة الفيروز", 0, 0), Glass("ساعة العاج", 300, 1), Glass("ساعة الفضة", 1500, 2),
-    Glass("ساعة الذهب", 5000, 3), Glass("مدار القمر", 0, 4), Glass("سكينة", 0, 5))
+val glasses = listOf(Glass("ساعة الفيروز", 150, 0), Glass("ساعة العاج", 3500, 1), Glass("ساعة الفضة", 10000, 2),
+    Glass("ساعة الذهب", 25000, 3), Glass("مدار القمر", 1000, 4), Glass("سكينة", 0, 5))
 val casesByTime = listOf(5,0,4,1,2,3).map { glasses[it] }
 
-fun selectedCase(kind: Int, grains: Int) = glasses.getOrNull(kind)?.takeIf { it.need <= grains } ?: glasses.first()
 
 @Composable
 fun myGlass(): Glass = lib.chosenGlass

@@ -283,6 +283,15 @@ fun locate(quote: String, text: String): IntRange? {
 }
 
 // ================================================================ تبويب «اسأل»
+/** أنواع الأسئلة التي تجيب عنها الكتب: بداية جاهزة تُكمَل، وأمثلة عليها. */
+private class Start(val name: String, val words: String, val hint: String, val tries: List<String>)
+private val starts = listOf(
+    Start("معنى كلمة", "ما معنى كلمة ", "اكتب الكلمة", listOf("ما معنى كلمة مغبون؟", "ما معنى كلمة القنوت؟", "ما معنى كلمة الورع؟")),
+    Start("صحة حديث", "هل يصح حديث ", "اكتب طرف الحديث", listOf("هل يصح حديث «اطلبوا العلم ولو في الصين»؟", "هل يصح حديث «اختلاف أمتي رحمة»؟")),
+    Start("ترجمة عالم", "من هو ", "اكتب اسم العالم", listOf("من هو سيبويه؟", "من هو ابن الجوزي؟", "من هو سعيد بن المسيب؟")),
+    Start("الفرق بين", "ما الفرق بين ", "اكتب الشيئين", listOf("ما الفرق بين الحمد والشكر؟", "ما الفرق بين الخوف والخشية؟")),
+    Start("حكم مسألة", "ما حكم ", "اكتب المسألة بتفصيلها", listOf("ما حكم صيام الست من شوال؟", "ما حكم المسح على الجوارب؟"))
+)
 private val tries = listOf("كيف كان العلماء يحفظون أوقاتهم؟", "ما الفرق بين الحمد والشكر؟", "لماذا سُمّي سيبويه بهذا الاسم؟", "هل يصح حديث «اطلبوا العلم ولو في الصين»؟", "متى يكون الصمت خيرًا من الكلام؟")
 
 @Composable
@@ -293,10 +302,14 @@ fun voice(got: (String) -> Unit): () -> Unit {
 }
 
 @Composable
-private fun Entry(text: String, hint: String, auto: Boolean = false, plain: Boolean = false, send: () -> Unit, change: (String) -> Unit) {
+private fun Entry(text: String, hint: String, auto: Boolean = false, plain: Boolean = false, call: Int = 0, send: () -> Unit, change: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     val mic = voice { change(it) }
     if (auto) LaunchedEffect(Unit) { delay(260); runCatching { focus.requestFocus() } }
+    if (call > 0) LaunchedEffect(call) { runCatching { focus.requestFocus() } }
+    // النص الذي يأتي من خارج الحقل، كبداية السؤال أو الصوت، يُكمَل من آخره
+    var typed by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length))) }
+    if (typed.text != text) typed = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length))
     Row(
         fill.heightIn(min = 56.dp).then(if (plain) Modifier.border(1.dp, P.line, CircleShape) else Modifier.shadow(16.dp, CircleShape, ambientColor = P.night.copy(.5f), spotColor = P.night.copy(.5f)))
             .background(P.bg, CircleShape).then(if (P.dark && !plain) Modifier.border(1.dp, P.line, CircleShape) else Modifier).padding(start = 20.dp, end = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically
@@ -304,7 +317,7 @@ private fun Entry(text: String, hint: String, auto: Boolean = false, plain: Bool
         Box(Modifier.weight(1f).padding(vertical = 14.dp), Alignment.CenterStart) {
             if (text.isEmpty()) Txt(hint, 15, P.muted, lines = 1)
             BasicTextField(
-                text, { change(it.take(500)) }, fill.focusRequester(focus).semantics { contentDescription = hint }, textStyle = TextStyle(fontFamily = Plex, fontSize = 16.sp, lineHeight = 25.sp, color = P.ink, textDirection = TextDirection.ContentOrRtl),
+                typed, { v -> if (v.text.length <= 500) { typed = v; if (v.text != text) change(v.text) } else change(v.text.take(500)) }, fill.focusRequester(focus).semantics { contentDescription = hint }, textStyle = TextStyle(fontFamily = Plex, fontSize = 16.sp, lineHeight = 25.sp, color = P.ink, textDirection = TextDirection.ContentOrRtl),
                 maxLines = 4, cursorBrush = SolidColor(P.link), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (text.trim().length > 1) send() })
             )
         }
@@ -351,11 +364,13 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
     LaunchedEffect(text, s.ready) { delay(140); books = if (text.trim().length < 2 || only != null) emptyList() else withContext(Dispatchers.Default) { Shamela.find(text, 5) } }
     fun go(t: String) { keys?.hide(); n.open("answer", only, text = question(t, hall = hall, only = only).toString()) }
     if (estate) EstateSheet({ estate = false }) { q -> estate = false; n.open("answer", text = q.toString()) }
+    var call by remember { mutableIntStateOf(0) }
+    val start = starts.find { it.words.trim() == text.trim() }
     val list = rememberLazyListState()
     Strip(list)
     LazyColumn(Modifier.fillMaxSize().background(P.bg).imePadding(), list) {
         item {
-            Crown(if (inner) (if (only != null) "اسأل هذا الكتاب" else "اسأل الكتب") else "", if (only != null) only.title else "", inner, x = if (inner) -.05f else .5f, y = if (inner) (-14).dp else 96.dp, float = { Entry(text, if (only != null) "عمّ تريد أن تسأله؟" else if (inner) "اسأل، أو اكتب اسم كتاب" else "عمّ تريد أن تسأل؟", inner, send = { go(text) }) { text = it } }) {
+            Crown(if (inner) (if (only != null) "اسأل هذا الكتاب" else "اسأل الكتب") else "", if (only != null) only.title else "", inner, x = if (inner) -.05f else .5f, y = if (inner) (-14).dp else 96.dp, float = { Entry(text, if (only != null) "عمّ تريد أن تسأله؟" else if (inner) "اسأل، أو اكتب اسم كتاب" else "عمّ تريد أن تسأل؟", inner, call = call, send = { if (start == null) go(text) }) { text = it } }) {
                 if (!inner) Column(fill.padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(116.dp).orbitDial(s.sky, { .42f }, { s.minutes.toFloat()/s.goal }),Alignment.Center) {
                         HourglassView(myGlass(), .42f, Modifier.size(54.dp, 88.dp), true, glow = .8f)
@@ -375,14 +390,22 @@ fun AskTab(inner: Boolean = false, start: String = "", only: Book? = null) {
         if (matches.isNotEmpty()) item {
             RecallResults(matches) { keys?.hide() }
         }
-        if (text.trim().length > 1 && only == null) {
+        if (only == null && (text.isBlank() || start != null)) item {
+            Column(Modifier.padding(top = 2.dp), Arrangement.spacedBy(9.dp)) {
+                Txt(start?.hint?.plus("، ثم أرسل") ?: "ابدأ سؤالك بـ", 13, if (start != null) P.amber else P.muted, start != null, Modifier.padding(horizontal = 20.dp))
+                Row(fill.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+                    starts.forEach { t -> Chip(t.name, t === start) { if (t === start) text = "" else { text = t.words; call++ } } }
+                }
+            }
+        }
+        if (text.trim().length > 1 && only == null && start == null) {
             item { Column(Modifier.padding(horizontal = 20.dp)) { Line(I.Ask, "اسأل الكتب: ${text.trim()}") { go(text) }; Line(I.ManageSearch, "ابحث داخل النصوص عن هذه الكلمات") { keys?.hide(); n.open("search", arg = 1, text = text.trim()) } } }
             items(books, key = { it.id }) { Box(Modifier.padding(horizontal = 20.dp)) { BookLine(it) } }
         } else {
             item {
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
-                    Section(if (only != null) "أسئلة تناسبه" else "جرّب أن تسأل")
-                    (if (only != null) listOf("ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟") else tries).forEach { q -> Line(null, q) { go(q) } }
+                    Section(if (only != null) "أسئلة تناسبه" else if (start != null) "أمثلة" else "جرّب أن تسأل")
+                    (if (only != null) listOf("ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟") else start?.tries ?: tries).forEach { q -> Line(null, q) { go(q) } }
                 }
             }
             if (s.hasLegacyAnswers && only == null) item {

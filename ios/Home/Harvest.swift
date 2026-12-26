@@ -9,13 +9,6 @@ struct HarvestView: View {
     @State private var start = Date()
     @State private var finished = false
     private var skyWon: ReadingSky? { ReadingSky.newSky(total: store.totals.minutes, earned: harvest.earned) }
-    private var glassWon: [GlassFinish] {
-        GlassFinish.displayed.filter { $0.threshold > 0 && $0.threshold <= store.grains &&
-            $0.threshold > store.grains - harvest.earned }
-    }
-    private var sandWon: [SandMaterial] {
-        SandMaterial.earned(total: store.totals.minutes, minutes: harvest.earned)
-    }
 
     var body: some View {
         GeometryReader { area in
@@ -42,19 +35,12 @@ struct HarvestView: View {
                             store.set("readingSky", sky.id)
                         }
                     }
-                    ForEach(glassWon) { item in
-                        RewardAction(title: "فتحت «\(item.name)»", applied: store.glass == item.id) {
-                            store.set("glass", item.id)
+                    ForEach(store.won) { prize in
+                        RewardAction(title: "فتحت «\(prize.name)»", applied: (prize.sand ? store.readingSand : store.glass) == prize.number) {
+                            store.set(prize.sand ? "readingSand" : "glass", prize.number)
                         }
                     }
-                    ForEach(sandWon) { material in
-                        RewardAction(title: "فتحت «\(material.name)»", applied: store.readingSand == material.id) {
-                            store.set("readingSand", material.id)
-                        }
-                    }
-                    if store.grains < 5000 || store.totals.minutes < 120 {
-                        NextGlass(dark: true).tile(Ink.deep.opacity(0.5))
-                    }
+                    if store.nextPrize != nil { NextGlass(dark: true).tile(Ink.deep.opacity(0.5)) }
                     ActionButton("تمّ", "checkmark", tint: .gilded, action: close)
                         .accessibilityIdentifier("harvest.done")
                     HStack {
@@ -134,6 +120,7 @@ struct FinishedView: View {
                         store.pop()
                         store.push(.notebook(book))
                     }
+                    ActionButton("اختر كتابك القادم", "sparkles", tint: .glass) { store.pop(); store.push(.choose) }
                     ActionButton("شارك الختم", "square.and.arrow.up", tint: .glass) {
                         share = .quote(text: "ختمت كتاب\n\(book.title)", title: book.author, detail: "وقتي ثمين")
                     }

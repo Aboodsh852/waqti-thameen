@@ -321,6 +321,34 @@ struct Choices: View {
     }
 }
 
+/// A choice between a few equal pages, in one strip.
+struct Segments: View {
+    let labels: [String]
+    let selection: Int
+    let action: (Int) -> Void
+
+    init(_ labels: [String], _ selection: Int, action: @escaping (Int) -> Void) {
+        self.labels = labels
+        self.selection = selection
+        self.action = action
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(labels.indices, id: \.self) { i in
+                Button { action(i) } label: {
+                    Text(labels[i]).font(.waqti(15, bold: i == selection)).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundColor(i == selection ? .white : Ink.muted)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(i == selection ? Ink.sea : .clear, in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(Pressed()).accessibilityIdentifier("segment.\(i)")
+                .accessibilityAddTraits(i == selection ? .isSelected : [])
+            }
+        }.padding(4).background(Ink.mist, in: Capsule())
+    }
+}
+
 struct Meter: View {
     let fraction: Double
     var color = Ink.gold

@@ -39,6 +39,11 @@ struct GoalForm: View {
                 Spacer()
                 Text("٣ ساعات")
             }.font(.waqti(13)).foregroundColor(Ink.muted)
+            Choices(["١٠ د", "٢٠ د", "٣٠ د", "٤٥ د", "ساعة"], [10, 20, 30, 45, 60].firstIndex(of: Int(minutes)) ?? -1) {
+                minutes = Double([10, 20, 30, 45, 60][$0])
+            }
+            Text("نحو \(ar(Int(minutes) * 365 / 60)) ساعة في السنة، تكفي \(booksCounted(max(1, Int(minutes) * 365 / Pick.minutes(pages: 250)))) من ٢٥٠ صفحة")
+                .font(.waqti(15)).foregroundColor(Ink.muted).fixedSize(horizontal: false, vertical: true)
             ActionButton("احفظ هدفي", "checkmark") {
                 store.set("goal", Int(minutes))
                 store.flush()

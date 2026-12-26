@@ -7,6 +7,8 @@ final class Store: ObservableObject {
     @Published var focusVisible = false
     @Published var importing = false
     @Published var harvest: Harvest?
+    /// Glasses and sands that opened and that the reader has not been told of yet.
+    @Published var won: [Prize] = []
     @Published var notice = ""
     @Published var gain = 0
     @Published private(set) var catalog = Catalog.empty {
@@ -43,6 +45,9 @@ final class Store: ObservableObject {
     var passed: () -> Int = { let t = Day.calendar.dateComponents([.hour, .minute], from: Date()); return (t.hour ?? 0) * 60 + (t.minute ?? 0) }
     private let defaults: UserDefaults
     private var version = 0
+    private var fresh = false
+    /// The copy on the server comes first: writing before it would make a conflict for no reason.
+    var settled: Bool { !logged || fresh || dirty }
     private var generation = 0
     private var scheduled: Task<Void, Never>?
     private var pendingWrite: Task<Void, Never>?
@@ -132,6 +137,7 @@ final class Store: ObservableObject {
         case "library": focusVisible = false; select(.library)
         case "ask": focusVisible = false; select(.ask)
         case "council": focusVisible = false; push(.council)
+        case "choose": focusVisible = false; push(.choose)
         default: break
         }
     }
@@ -159,6 +165,8 @@ final class Store: ObservableObject {
         conflict = false
         syncing = false
         status = ""
+        fresh = false
+        won = []
         needsLogin = false
         admin = false
         generation &+= 1
@@ -291,6 +299,7 @@ final class Store: ObservableObject {
             needsLogin = false
             status = dirty ? "بانتظار المزامنة" : "مكتبتك متزامنة"
             flush()
+            if !fresh { fresh = true; settle() }
             if dirty { scheduleSync() }
         } catch {
             guard turn == syncTurn, token == who else { return }
