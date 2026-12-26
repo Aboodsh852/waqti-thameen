@@ -77,15 +77,26 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     var hello by rememberSaveable { mutableStateOf(!s.flag("hello") && s.allMinutes == 0 && !s.logged) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) s.runTask { n.read(s.import(uri)) } }
     val import = { pick.launch(arrayOf("application/pdf", "text/plain")) }
-    LaunchedEffect(Unit) { snapshotFlow { s.notice }.filter { it.isNotBlank() }.collectLatest { s.notice = ""; snack.showSnackbar(it) } }
+    LaunchedEffect(Unit) { snapshotFlow { s.notice }.filter { it.isNotBlank() }.collectLatest {
+        val back = s.undo; s.undo = null; s.notice = ""
+        if (snack.showSnackbar(it, if (back != null) "تراجع" else null, duration = if (back != null) SnackbarDuration.Long else SnackbarDuration.Short) == SnackbarResult.ActionPerformed) back?.invoke()
+    } }
+    // ما استحقه القارئ يُكتب له فور استحقاقه، ويُخبر به حين يفرغ من كتابه
+    LaunchedEffect(s.owner) { snapshotFlow { s.feats }.collect { s.settle() } }
     LaunchedEffect(want, s.ready) {
         if (want.isEmpty() || !s.ready) return@LaunchedEffect
-        when (want) { "focus" -> if (n.top?.name != "focus") n.open("focus"); "read" -> if (n.top?.name != "reader") s.current?.let { n.read(it) } ?: n.go(1) }
+        when (want) { "focus" -> if (n.top?.name != "focus") n.open("focus"); "read" -> if (n.top?.name != "reader") s.current?.let { n.read(it) } ?: n.go(1); "ask" -> n.go(2); "choose" -> if (n.top?.name != "choose") n.open("choose") }
         taken()
     }
     BackHandler(n.sheet != null || n.stack.isNotEmpty() || n.tab != 0) { if (n.sheet == null && n.stack.isEmpty()) n.tab = 0 else n.back() }
 
     val top = n.top
+    LaunchedEffect(s.won, s.harvest == null, top?.name) {
+        if (s.won.isEmpty() || s.harvest != null || top?.name in listOf("reader", "focus")) return@LaunchedEffect
+        delay(900)
+        s.notice = "فُتح لك " + s.won.joinToString(" و") { "«${it.name}»" } + "، وتجده في رحلتي"
+        s.won = emptyList()
+    }
     LaunchedEffect(top?.key, s.owner, focus.running) {
         if (top?.name == "reader" && focus.running) {
             focus.pause()
@@ -126,6 +137,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                         "hall" -> HallPage(screen.arg, false)
                         "century" -> HallPage(screen.arg, true)
                         "path" -> PathPage(screen.arg)
+                        "choose" -> ChoosePage()
                         "search" -> Search(screen.text, screen.arg == 1)
                         "shelf" -> MyShelf(import)
                         "quotes" -> Quotes()
@@ -150,10 +162,15 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
             AnimatedVisibility(s.harvest != null && top?.name != "reader", enter = fadeIn(tween(400)), exit = fadeOut(tween(260))) {
                 var last by remember { mutableStateOf(s.harvest) }
                 s.harvest?.let { last = it }
-                last?.let { h -> HarvestScreen(h) { s.harvest = null } }
+                last?.let { h -> HarvestScreen(h) { s.harvest = null; s.won = emptyList() } }
             }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (top == null) 98.dp else 16.dp)) {
-                Box(fill.padding(horizontal = 20.dp).shadow(10.dp, CircleShape).background(P.night, CircleShape).padding(22.dp, 13.dp)) { Txt(it.visuals.message, 14, Color.White) }
+                Box(fill.padding(horizontal = 20.dp).shadow(10.dp, CircleShape).background(P.night, CircleShape).padding(22.dp, 13.dp)) {
+                    Row(fill, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Txt(it.visuals.message, 14, Color.White, mod = Modifier.weight(1f))
+                        it.visuals.actionLabel?.let { label -> Txt(label, 14, P.honey, true, Modifier.press { it.performAction() }.padding(horizontal = 8.dp, vertical = 2.dp)) }
+                    }
+                }
             }
             when (val k = n.sheet?.name) {
                 "goal" -> GoalSheet()
@@ -164,12 +181,13 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                 "plan" -> PlanSheet(n.sheet!!.book!!, n.sheet!!.arg)
                 "quote" -> QuoteSheet(n.sheet!!.text)
                 "delete" -> DeleteSheet()
+                "signin" -> SignInSheet()
                 "conflict" -> ConflictSheet()
                 else -> k?.let { }
             }
             Cards.asked?.let { CardSheet(it) }
             Gained()
-            BackHandler(s.harvest != null && top?.name != "reader") { s.harvest = null }
+            BackHandler(s.harvest != null && top?.name != "reader") { s.harvest = null; s.won = emptyList() }
             AnimatedVisibility(opening || hello, enter = EnterTransition.None, exit = fadeOut(tween(260))) {
                 Opening(opening, hello, done = { opening = false }, begin = { hello = false })
             }

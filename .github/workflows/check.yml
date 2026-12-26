@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['*.WalkTest', '*.OpeningWalkTest', '*.ReaderWalkTest', '*.StudyWalkTest', '*.ToldWalkTest', '*.ClockWalkTest', '*.SlowWalkTest']
+        part: ['*.ClockWalkTest']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

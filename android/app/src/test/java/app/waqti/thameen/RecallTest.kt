@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecallTest {
+    @Test fun legacyFatwaCanOnlyBeSupplementary() {
+        val source = obj("of" to "fatwa", "quote" to "نص محفوظ")
+        val raw = obj("lead" to "نص محفوظ", "level" to "sure", "from" to source)
+        val shown = Reply(raw)
+        assertEquals("books",shown.level)
+        assertNull(shown.from)
+        assertEquals("fatwa",shown.points.single().kind)
+        assertEquals("sure",raw.optString("level"))
+    }
     private fun saved(ask:String, evidence:String, book:Int=81, deep:Boolean=false):JSONObject {
         val q=question(ask,deep=deep)
         val cite=obj("b" to book,"p" to 3,"title" to "دفتر القراءة", "quote" to evidence)
