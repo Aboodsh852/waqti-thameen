@@ -1,0 +1,17 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "0CFB6893-66DE-4112-A337-F958A4714644.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "12-sands_0_1ADA7D69-DEED-40B9-88D2-C2E47F1A9BC1.png",
+        "timestamp" : 1798282501.413
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testChangeSandWithoutStartingClock()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testChangeSandWithoutStartingClock"
+  }
+]
