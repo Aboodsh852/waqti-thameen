@@ -1,0 +1,98 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "50F8955A-607E-43B3-B8CC-067DEB757500.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s10-choose_0_BDAA60B3-D834-4564-B409-CF4DAE8246BB.png",
+        "timestamp" : 1798263784.862
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "4C347FFD-8B8A-4684-A4FE-A6D8C316E672.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s9-card_0_6E30ABD8-DF7D-4F15-A7A0-BBD011BB92C8.png",
+        "timestamp" : 1798263766.168
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "805D079E-ACEB-4FA4-B7B9-817BD8CA8466.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s8-picked_0_8995BF2E-8C9F-4D6F-A8A8-9B21D7CF01B8.png",
+        "timestamp" : 1798263760.739
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "E07F9326-F444-40B2-A8BF-499621AF29CC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s2-page_0_6B39B5AC-F985-431B-B543-A4918081DEF1.png",
+        "timestamp" : 1798263750.608
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "72FCF219-3FD2-41D2-B886-12E40299679F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s3-clock_0_361542C0-A755-44F4-856B-3EE74263AD6D.png",
+        "timestamp" : 1798263728.048
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "AF54CFEC-B239-4CAB-8609-FD04C6D2DDEA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s4-answer_0_224F4409-828B-4A0D-A8E8-63F167C8AF7C.png",
+        "timestamp" : 1798263702.188
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "196F6363-ACA2-4E97-B44B-E28345EB03FF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s6-studio_0_F76C07EE-8CB2-4E04-8709-2180D2AEDA41.png",
+        "timestamp" : 1798263690.856
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "7E263110-14E9-4BB1-BEB6-19DE46191D5C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s7-ask_0_237DA58D-B990-46F4-9621-A97FF3FC9463.png",
+        "timestamp" : 1798263679.469
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "D0B5F2A8-D1FA-484B-9E30-A944866D7094.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s5-library_0_0D6A4287-5FCF-4885-9254-82D01F7326C9.png",
+        "timestamp" : 1798263672.95
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "5BE88E82-DDE6-4997-8300-42700B0FD914",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "328EF612-EB9F-4195-81D6-09A190B276A0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "s1-today_0_17949119-AE1A-4D4A-BA71-DB3479ECA9B2.png",
+        "timestamp" : 1798263658.622
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testStorePictures()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testStorePictures"
+  }
+]
