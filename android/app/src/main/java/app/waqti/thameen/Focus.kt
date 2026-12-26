@@ -284,8 +284,9 @@ fun FocusScreen(f: Focus) {
                     .semantics(mergeDescendants = true) { contentDescription = display }, verticalAlignment = Alignment.CenterVertically) {
                     val font = minOf(if (calm && full) 78 else if (compact || display.length > 5) 42 else 56,
                         (dialWidth.value / (display.length * .76f * LocalDensity.current.fontScale)).toInt().coerceAtLeast(12))
+                    // أعرض الأرقام في خط المملكة ٨: خمسمئة واثنان وستون من ألف. الخانة أوسع منه قليلًا فلا يُقصّ
                     for (digit in display) Head(digit.toString(), font, Color(0xfffff7df),
-                        Modifier.clearAndSetSemantics {}.width(with(LocalDensity.current) { (font * (if (digit == ':') .34f else .69f)).sp.toDp() }), lines=1, center=true, tall=1.18f)
+                        Modifier.clearAndSetSemantics {}.width(with(LocalDensity.current) { (font * (if (digit == ':') .3f else .585f)).sp.toDp() }), lines=1, center=true, tall=1.18f)
                 }
             }
             Txt(when {
@@ -540,8 +541,6 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
     val g = myGlass()
     val m = h.grains // the minutes actually credited by the reader, including partial minutes
     val skyWon = newSky(s.allMinutes, m)
-    val glassWon = newCases(s.grains, m)
-    val sandWon = newSands(s.allMinutes, m)
     val style = skyWon ?: s.sky
     val orbit = DailyOrbit(s.goal, s.minutes, 0)
     val quiet = Color.White.copy(.83f)
@@ -565,13 +564,10 @@ fun HarvestScreen(h: Harvest, close: () -> Unit) {
             if (skyWon != null) RewardButton("فتحت سماء «" + skyRewards[skyWon].name + "»", s.sky == skyWon) {
                 s.set("readingSky", skyWon)
             }
-            glassWon.forEach { model ->
-                RewardButton("فتحت «" + model.name + "»", g.kind == model.kind) { s.set("glass", model.kind) }
+            s.won.forEach { p ->
+                RewardButton("فتحت «" + p.name + "»", if (p.sand) g.sand == p.id else g.kind == p.id) { s.set(if (p.sand) "readingSand" else "glass", p.id) }
             }
-            sandWon.forEach { material ->
-                RewardButton("فتحت «" + material.name + "»", g.sand == material.id) { s.set("readingSand", material.id) }
-            }
-            val next = nextReward(s.allMinutes, s.grains)
+            val next = s.nextReward()
             if (next != null) Column(fill.background(P.night.copy(.52f), round).padding(16.dp), Arrangement.spacedBy(8.dp)) {
                 Txt(next.label, 14, Color.White)
                 Meter(next.fraction, if (next.isSky) Color(0xff88E5CF) else P.gold, Color.White.copy(.2f))
@@ -620,6 +616,7 @@ fun Finished(b: Book) {
             if (m > 0) Txt("قضيت معه ${hours(m)}", 15, Color.White.copy(.85f))
             Spacer(Modifier.height(10.dp))
             Big("اكتب ما بقي معك", I.EditNote, kind = 2) { n.back(); n.ask("note", b) }
+            Ghost("اختر كتابك القادم") { n.back(); n.open("choose") }
             Ghost("شارك الختم") { shareCard("ختمت كتاب\n${b.title}", b.author, "وقتي ثمين") }
             Ghost("رجوع") { n.back() }
         }
