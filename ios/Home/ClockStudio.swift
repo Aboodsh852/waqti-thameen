@@ -12,9 +12,10 @@ struct ClockStudio: View {
     @State private var playing = true
     @State private var reference = ContinuousClock.now
     @State private var offset = 5.4
+    var first: Int?
     let close: () -> Void
 
-    private var model: GlassFinish { GlassFinish.all[sampleCase ?? store.glass] }
+    private var model: GlassFinish { GlassFinish.all[sampleCase ?? first ?? store.glass] }
     private var grain: SandMaterial { SandMaterial.all[sampleSand ?? store.readingSand] }
     private var moving: Bool { playing && !reduce && phase == .active }
     private var time: Double {
@@ -34,14 +35,14 @@ struct ClockStudio: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: count), spacing: 9) {
                 if isSand {
                     ForEach(SandMaterial.all) { item in
-                        tile(item.name, selected: item.id == grain.id, locked: item.minutes > store.totals.minutes,
+                        tile(item.name, selected: item.id == grain.id, locked: !store.owns("s\(item.id)"),
                              choose: { sampleSand = item.id }) {
                             swatch(item).frame(width: 47, height: 47)
                         }.accessibilityIdentifier("studio.sand.\(item.id)")
                     }
                 } else {
                     ForEach(GlassFinish.displayed) { item in
-                        tile(item.name, selected: item.id == model.id, locked: item.threshold > store.grains,
+                        tile(item.name, selected: item.id == model.id, locked: !store.owns("g\(item.id)"),
                              choose: { sampleCase = item.id }) {
                             Hourglass(kind: item.id, material: grain.id, fraction: 0.39)
                                 .frame(width: 45, height: 68).accessibilityHidden(true)
@@ -143,17 +144,11 @@ struct ClockStudio: View {
     }
 
     @ViewBuilder private var controls: some View {
-        let locked = model.threshold > store.grains
-        let missing = grain.minutes > store.totals.minutes
-        if locked || missing {
-            if locked {
-                Hint("بقي \(ar(model.threshold - store.grains)) حبّة لفتح «\(model.name)»")
-            }
-            if missing {
-                Hint("بقي \(minutesName(grain.minutes - store.totals.minutes)) لفتح «\(grain.name)»")
-            }
-            Meter(fraction: missing ? Double(store.totals.minutes) / Double(grain.minutes) : Double(store.grains) / Double(model.threshold))
-            ActionButton("العودة إلى اختياري", "arrow.uturn.backward") { sampleCase = nil; sampleSand = nil }
+        let shut = [Prize.of("g\(model.id)"), Prize.of("s\(grain.id)")].filter { !store.owns($0.key) }
+        if !shut.isEmpty {
+            let feats = store.feats
+            ForEach(shut) { prize in Road(prize: prize, feats: feats) }
+            ActionButton("العودة إلى اختياري", "arrow.uturn.backward") { sampleCase = store.glass; sampleSand = nil }
         } else {
             let changed = model.id != store.glass || grain.id != store.readingSand
             ActionButton(changed ? "اعتمد المظهر" : "تمّ", "checkmark") {
@@ -161,5 +156,39 @@ struct ClockStudio: View {
                 close()
             }.accessibilityIdentifier("studio.apply")
         }
+    }
+}
+
+/// The way to a glass or a sand: how much was read, and the deed that is left.
+struct Road: View {
+    let prize: Prize
+    let feats: Feats
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Label("الطريق إلى «\(prize.name)»", systemImage: "lock.fill").font(.titleInk(19)).foregroundColor(Ink.brass)
+            if prize.sand {
+                step("وقت القراءة", feats.minutes, prize.amount, "\(durationText(min(feats.minutes, prize.amount))) من \(durationText(prize.amount))")
+            } else {
+                step("حبّات القراءة", feats.grains, prize.amount, "\(grouped(min(feats.grains, prize.amount))) من \(grouped(prize.amount))")
+            }
+            if prize.times > 0 {
+                let done = min(prize.done(feats), prize.times)
+                step(prize.deed.said(prize.times), done, prize.times, "\(ar(done)) من \(ar(prize.times))")
+            }
+        }.tile()
+    }
+
+    private func step(_ title: String, _ have: Int, _ need: Int, _ value: String) -> some View {
+        let done = have >= need
+        return VStack(spacing: 7) {
+            HStack(spacing: 8) {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundColor(done ? Ink.gold : Ink.muted)
+                Text(title).font(.waqti(15)).foregroundColor(Ink.text)
+                Spacer()
+                Text(value).font(.waqti(14)).foregroundColor(Ink.muted)
+            }
+            Meter(fraction: Double(have) / Double(max(1, need)), color: done ? Ink.gold : Ink.teal)
+        }.accessibilityElement(children: .combine)
     }
 }

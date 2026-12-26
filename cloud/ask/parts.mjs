@@ -67,7 +67,12 @@ export class Clerk extends Kept {
   /** a new release may need files that the disk does not know yet: it is set to work again */
   async missing() { if (!(await this.ctx.storage.get('whole'))) return; if ((await this.names()).some(n => !this.disk.known.has(n))) { await this.ctx.storage.delete('whole'); await this.ctx.storage.setAlarm(Date.now() + 100); } }
   forget() { this.at = null; }
-  async names() { return SMALL; }
+  async names() {
+    const list=SMALL.slice();
+    if(this.env.HEAD_INDEX==='1')list.push('h40/dict.bin','h40/post.bin');
+    if(this.env.VOICE_INDEX==='1')list.push('v40/dict.bin','v40/post.bin','v40/aliases.json');
+    return list;
+  }
   /** the same surroundings, with the library at hand */
   near() { this.who(0); this.grown ||= this.ctx.waitUntil(this.missing()) || true; return this.at ||= { ...this.env, SHELVES: this.disk, STACKS: new Far(this.disk, this.env.PART) }; }
 }

@@ -26,11 +26,15 @@ export const EXAM = [
 ];
 const plain = s => (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '');
 export function mark(x, a) {
+  if (a.err || a.tired) return 0;
   if (x.none) return a.none ? 1 : 0;
   if (a.none || a.err) return 0;
-  const all = plain([a.lead, ...a.points.flatMap(p => [p.text, ...p.cites.map(c => c.quote)])].join('\n'));
-  if (x.never?.some(r => r.test(plain([a.lead, ...a.points.map(p => p.text)].join('\n'))))) return 0;
-  return x.need.filter(r => r.test(all)).length / x.need.length;
+  // An unrelated citation must never supply a missing answer. A rubric may
+  // explicitly require a particular witness in addition to the main answer.
+  const lead = plain(a.lead), cites = [a.from,...(a.points||[]).flatMap(p=>p.cites||[])].filter(Boolean);
+  if (!lead || x.never?.some(r=>r.test(lead))) return 0;
+  if (x.sources?.some(r=>!cites.some(c=>c.of==='book' && r.test(plain(c.quote))))) return 0;
+  return x.need.filter(r=>r.test(lead)).length / x.need.length;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , home, first = 0, count = 20, dir = import.meta.dirname] = process.argv, here = import.meta.dirname;

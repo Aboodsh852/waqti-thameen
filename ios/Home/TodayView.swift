@@ -102,6 +102,7 @@ struct TodayView: View {
                 if let group = store.catalog.directory.trails.first, let number = group.numbers.first, let book = store.catalog.book(number) {
                     FirstBook(book: book, line: group.subtitle)
                     Text("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.").font(.waqti(15)).foregroundColor(Ink.muted).padding(.top, 6)
+                    ChooseLine()
                     BookRail(books: store.catalog.directory.trails.prefix(2).flatMap(\.numbers).unique().dropFirst().compactMap { store.catalog.book($0) }, width: 96)
                 }
                 ForEach(Array(store.catalog.directory.trails.indices.prefix(3)), id: \.self) { index in
@@ -353,6 +354,14 @@ struct ReadingWeek: View {
     var inJourney = false
 
     private func day(_ offset: Int) -> String { Day.shift(store.day, -offset) }
+    /// This week beside the one before it. A weaker week is told its number and nothing more.
+    private var against: String? {
+        let before = (7..<14).reduce(0) { $0 + store.minutes(on: day($1)) }
+        let more = store.week - before
+        guard before > 0 else { return nil }
+        if more > 0 { return "أكثر من الأسبوع الذي قبله بـ" + (more < 60 ? minutesName(more).replacingOccurrences(of: "دقيقتان", with: "دقيقتين") : roughly(more)) }
+        return more == 0 ? "مثل الأسبوع الذي قبله تمامًا" : "الأسبوع الذي قبله: " + durationText(before)
+    }
     private func label(_ i: Int, format: String) -> String {
         i == 0 ? "اليوم" : Day.label(day(i), format: format)
     }
@@ -400,6 +409,10 @@ struct ReadingWeek: View {
             }
             .font(.waqti(14, bold: true)).padding(.horizontal, 11).padding(.vertical, 9)
             .background(Ink.deep.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+            if let past = against {
+                Text(past).font(.waqti(13)).foregroundColor(.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+            }
         }
         .padding(14)
         .background(NightSky(horizon: 0.83, glowX: 0.64, style: store.sky, words: NightSky.allWords, moon: nil))

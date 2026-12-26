@@ -89,6 +89,41 @@
 		<key>UIColorName</key>
 		<string>LaunchNight</string>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>read</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>أكمل القراءة</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>book</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>focus</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>ساعة القراءة</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>hourglass</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>ask</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>اسأل الكتب</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>questionmark.bubble</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>choose</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>اختر لي كتابًا</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>sparkles</string>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

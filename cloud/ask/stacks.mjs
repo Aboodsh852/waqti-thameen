@@ -8,7 +8,7 @@ async function unpack(b, letters) {
   for (let i = 0; i < x.length; i++) { const c = x[i]; if (c < 128) o[n++] = c; else if (c < 255) o[n++] = letters[c - 128]; else { const l = x[++i]; for (const ch of new TextDecoder().decode(x.subarray(i + 1, i + 1 + l)).split('')) o[n++] = ch.charCodeAt(0); i += l; } }
   return new TextDecoder('utf-16le').decode(o.subarray(0, n));
 }
-let scratch = null; const table = () => scratch ||= { s: new Float32Array(WINDOW), m: new Uint8Array(WINDOW) };
+let scratch = null; const table = () => scratch ||= { s: new Float32Array(WINDOW), m: new Uint8Array(WINDOW), rows: new Uint32Array(32768) };
 const COUNT = Uint8Array.from({ length: 64 }, (_, x) => { let c = 0; for (; x; x &= x - 1) c++; return c; });
 
 /** A passage may begin in the middle of a sentence, and «… does not break the fast» may lose its «not». Its beginning is brought from the
@@ -25,7 +25,7 @@ export class Stacks {
   constructor(store, at = 'k/', { part = null, room = ROOM } = {}) { this.store = store; this.at = at; this.part = part; this.room = room; this.lists = new Map(); this.held = 0; }
   open() { return this.opening ||= this.load().catch(e => { this.opening = null; throw e; }); }
   async load() {
-    const h = JSON.parse(new TextDecoder().decode(await this.store.get(this.at + 'head.json'))); this.names = h.names; this.shelves = h.shelves; this.count = h.parts.reduce((n, p) => n + p.books.length, 0); this.pages = h.pages; this.letters = Uint16Array.from(h.letters, c => c.charCodeAt(0));
+    const raw = new TextDecoder().decode(await this.store.get(this.at + 'head.json')); this.edition = key(raw); const h = JSON.parse(raw); this.names = h.names; this.shelves = h.shelves; this.count = h.parts.reduce((n, p) => n + p.books.length, 0); this.pages = h.pages; this.letters = Uint16Array.from(h.letters, c => c.charCodeAt(0));
     this.parts = await Promise.all(h.parts.map(async (p, k) => {
       if (!p.n || this.part !== null && this.part !== k) return { ...p, k };
       const [w, l] = await Promise.all(['words.bin', 'packs.bin'].map(f => this.store.get(`${this.at}${k}/${f}`))), a = new Uint32Array(w), n = a.length / 2, lens = new Uint32Array(l);
@@ -59,13 +59,55 @@ export class Stacks {
       for (const [wi, w] of plans.entries()) {
         if (!w.length || w.length < W[wi].length - 1) continue; // most of the matter is not in these books at all
         const got = await Promise.all(w.map((c, ci) => Promise.all(c.map(async i => { try { return { b: await this.list(P, i), p: 0, d: -1, tf: 0, bit: 1 << ci, idf: Math.log(1 + (N - this.df(P, i) + .5) / (this.df(P, i) + .5)) }; } catch { return null; } })))), L = got.flat().filter(Boolean);
-        const next = x => { const b = x.b; if (x.p >= b.length) { x.d = Infinity; return; } let v = 0, s = 0, c; do { c = b[x.p++]; v += (c & 127) * 2 ** s; s += 7; } while (c > 127); x.d += Math.floor(v / 2) + 1; x.tf = v % 2 ? b[x.p++] : 1; };
+        const next = x => { const b = x.b; if (x.p >= b.length) { x.d = Infinity; return; } // Delta = at most twice the number of rows in a part; all values fit in 28 bits.
+          let c=b[x.p++],v=c&127,shift=7;
+          while(c>127){c=b[x.p++];v|=(c&127)<<shift;shift+=7}
+          x.d+=(v>>>1)+1;x.tf=v&1?b[x.p++]:1; };
         for (const x of L) next(x); const full = w.length, least = full <= 2 ? full : full - 1, tops = new Map(spans.map(([s]) => [s, { t: [], low: 0 }]));
         // nothing is awaited from here on, so the tables are never shared by two questions
-        const { s, m } = table(); for (let base = 0; base < N; base += WINDOW) {
-          const end = Math.min(N, base + WINDOW); if (!spans.some(([, a, z]) => a < end && z > base)) { for (const x of L) while (x.d < end) next(x); continue; } s.fill(0); m.fill(0);
-          for (const x of L) { const { idf, bit } = x; while (x.d < end) { const d = x.d - base, v = idf * x.tf * (k1 + 1) / (x.tf + k1); if (m[d] & bit) s[d] += .25 * v; else { s[d] += v; m[d] |= bit; } next(x); } }
-          for (const [name, a, z] of spans) { const T = tops.get(name), n = keep(name); for (let d = Math.max(a, base), e = Math.min(z, end); d < e; d++) { const c = COUNT[m[d - base]]; if (c < least) continue; const v = s[d - base] * (c === full ? 1 : .55); if (v > T.low) { T.t.push([d, v]); if (T.t.length >= n * 6) { T.t.sort((x, y) => y[1] - x[1]); T.t.length = n; T.low = T.t[n - 1][1]; } } } }
+        const { s, m, rows } = table(); for (let base = 0; base < N; base += WINDOW) {
+          const end = Math.min(N, base + WINDOW); if (!spans.some(([, a, z]) => a < end && z > base)) { for (const x of L) while (x.d < end) next(x); continue; } m.fill(0);
+          let count=0;
+          for(const x of L){
+            const {idf,bit}=x;
+            while(x.d<end){
+              const d=x.d-base,mask=m[d],v=idf*x.tf*(k1+1)/(x.tf+k1);
+              if(mask&bit)s[d]+=.25*v;
+              else {
+                s[d]=mask?s[d]+v:v;
+                m[d]=mask|bit;
+                if(COUNT[mask]+1===least){
+                  if(count<rows.length)rows[count]=d;
+                  count++;
+                }
+              }
+              next(x);
+            }
+          }
+          // Traverse only addresses that reached the minimum. For dense queries
+          // switch to the flat scan. In both cases equal scores keep source order.
+          if(!count)continue;
+          const sparse=count<=rows.length;
+          if(sparse)rows.subarray(0,count).sort();
+          for (const [name,a,z] of spans){
+            const T=tops.get(name),n=keep(name),lo=Math.max(a-base,0),hi=Math.min(z,end)-base;
+            if(lo>=hi)continue;
+            let i=lo;
+            if(sparse){
+              i=0;let r=count;
+              while(i<r){const mid=(i+r)>>>1;if(rows[mid]<lo)i=mid+1;else r=mid}
+            }
+            for(const size=sparse?count:hi;i<size;i++){
+              const d=sparse?rows[i]:i;
+              if(d>=hi)break;
+              const c=COUNT[m[d]];if(c<least)continue;
+              const v=s[d]*(c===full?1:.55);
+              if(v>T.low){
+                T.t.push([base+d,v]);
+                if(T.t.length>=n*6){T.t.sort((x,y)=>y[1]-x[1]);T.t.length=n;T.low=T.t[n-1][1]}
+              }
+            }
+          }
         }
         const most = got.reduce((n, c) => n + Math.max(0, ...c.filter(Boolean).map(x => x.idf)), 0) || 1;
         for (const name of new Set(spans.map(x => x[0]))) { const to = best.get(name); tops.get(name).t.sort((x, y) => y[1] - x[1]).slice(0, keep(name)).forEach(([d, v], r) => to.set(d, (to.get(d) || 0) + (single ? (weight[wi] ?? .6) * v / most : (weight[wi] ?? .6) / (6 + r) + v / 900))); }
@@ -93,7 +135,7 @@ export class Stacks {
   async read(places) {
     const want = new Map(); for (const x of places) { const id = Math.floor(x / FAR) * FAR + Math.floor(x % FAR / BLOCK); if (!want.has(id)) want.set(id, []); want.get(id).push(x); } const out = new Map();
     await Promise.all([...want].map(async ([id, L]) => { const P = this.parts[Math.floor(id / FAR)], b = id % FAR; let from = P.start[b >> 6]; for (let j = b & ~63; j < b; j++) from += P.lens[j];
-      try { const t = (await unpack(await this.bytes(P, 'pack.bin', from, P.lens[b]), this.letters)).split('\n'); for (const x of L) { const d = x % FAR, i = d - b * BLOCK, me = this.book(x), cut = l => { const c = (l || '').split('\t'); return c.length < 5 ? null : { p: +c[0], vol: c[1], page: c[2], head: c[3], text: c.slice(4).join(' ').replace(/\u0001/g, '\n') }; }, o = cut(t[i]); if (!o) continue; const near = j => { const g = d + j; if (g < me.from || g >= me.to) return null; const y = cut(t[i + j]); return y && y.head === o.head ? y : null; }; const prev = d > me.from && i > 0 ? cut(t[i - 1])?.text ?? '' : null; out.set(x, { at: x, b: me.b, s: me.s, ...o, ...whole(o.text, d === me.from ? '' : prev), after: near(1) }); } } catch { /* one block out of reach: the others still answer */ } }));
+      try { const t = (await unpack(await this.bytes(P, 'pack.bin', from, P.lens[b]), this.letters)).split('\n'); for (const x of L) { const d = x % FAR, i = d - b * BLOCK, me = this.book(x), cut = l => { const c = (l || '').split('\t'); return c.length < 5 ? null : { p: +c[0], vol: c[1], page: c[2], head: c[3], text: c.slice(4).join(' ').replace(/\u0001/g, '\n') }; }, o = cut(t[i]); if (!o) continue; const near = j => { const g = d + j; if (g < me.from || g >= me.to) return null; const y = cut(t[i + j]); return y && y.head === o.head ? y : null; }; const prev = d > me.from && i > 0 ? near(-1)?.text ?? '' : null; out.set(x, { at: x, b: me.b, s: me.s, ...o, ...whole(o.text, d === me.from ? '' : prev), after: near(1) }); } } catch { /* one block out of reach: the others still answer */ } }));
     return places.map(x => out.get(x)).filter(Boolean);
   }
 }

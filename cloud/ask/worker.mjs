@@ -8,7 +8,8 @@ import { study } from './engine.mjs';
 import { whereSpoken } from './spare.mjs';
 import { dissent } from './other.mjs';
 import { bankOf, recall, sign } from './bank.mjs';
-import { booksOnly } from './ready.mjs';
+import { research, revision, enabled } from './research.mjs';
+import { guard, booksOnly, ready, excluded } from './ready.mjs';
 import { call, chapter, fill, gather, kindOf, lanes, open, site, soon, widen } from './shamela.mjs';
 import { compactSource, core, fold, light, locate, merge, passages, tidy } from './text.mjs';
 import { AROUND, FAIR, FAITHFUL, GIST, JUDGE, MEND, MODES, PLAN, SECOND, SOUND, WEIGH, WIDE, probe, readAnswer, readCite, readMended, readPairs, readPlan, readVerdicts, readWeights, think } from './think.mjs';
@@ -20,6 +21,7 @@ const int = v => Number.isInteger(v) && v > 0 && v < 1e9 ? v : 0;
 const fail = (code, status = 400) => Object.assign(new Error(code), { code, status });
 
 function read(d) {
+  if (typeof d.q==='string' && d.q.trim().replace(/\s+/g,' ').length>600 || typeof d.before==='string'&&d.before.trim().replace(/\s+/g,' ').length>700) throw fail('long',413);
   const q = cut(d.q, 600), mode = MODE.has(d.mode) ? d.mode : 'ask', s = d.scope || {};
   const page = d.page && int(d.page.book) && int(d.page.page) ? { book: int(d.page.book), page: int(d.page.page) } : null;
   const own = typeof d.text === 'string' ? d.text.trim().slice(0, 7000) : '', pick = cut(d.pick, 900);
@@ -207,12 +209,25 @@ async function ours(env, r, say, cost, shut) {
   const s = r.scope || {}, strict = s.books?.length || s.cats?.length || s.author || s.from || s.to, k = kit(env, cost, say), stop = () => { throw fail(shut, 429); };
   if (r.mode === 'heirs') return estate(env, { h: new Map(r.heirs), vague: [], hard: [], took: [], womb: [], firm: true }, r.sum);
   if (r.mode === 'ask') {
+    if (enabled(env,r)) {
+      say({t:'stage',s:'plan'});
+      const heavy=grave(r.q+' '+(r.before||''));
+      if(!strict&&!r.before&&!heavy){
+        // Deterministic helpers only. Every model call shares the research ledger.
+        const direct=await facts(env,r.q,{}).catch(()=>null);
+        if(direct)return direct;
+      }
+      if(shut)stop();
+      let only=null;
+      if(strict){const B=library(env).b;await B.open();only=chosen(B.names,s);if(!only.size)return {none:true}}
+      return research(env,r,say,cost,{only,heavy,passing:PASSING.test(r.q+' '+(r.before||''))});
+    }
     if (!strict) { say({ t: 'stage', s: 'plan' }); const a = await facts(env, r.q, { ...k, decide: k.decide && ((x, q) => k.decide(x, q, 'flash')) }).catch(e => { if (env.TRACE) console.log('facts', e.stack || e); return null; }); if (a) return a; } if (shut === 'spent' && k.chapters && !strict) { const a = await whereSpoken(r.q, { embed: k.embed, chapters: k.chapters, B: library(env).b, clean, placed }).catch(() => null); if (a) return a; } if (shut) stop();
     let only = null; if (strict) { const { b } = library(env); await b.open(); only = chosen(b.names, s); if (!only.size) return { none: true }; }
     // asked before, in these words or others? Only a whole question of its own is looked for: not what follows another, and not a chosen shelf
     const memory = env.BANK && k.clef && !only && !r.before && !r.deep && !PASSING.test(r.q) && !grave(r.q); if (memory) { cost.sig = await k.embed([r.q.slice(0, 400)]).then(v => sign(v[0]), () => null); const a = cost.sig && await recall(env.BANK, r.q, cost.sig, k.clef).catch(e => { if (env.TRACE) console.log('memory', e.stack || e); return null; });
       // the administration may have removed it since: then it is thought out anew
-      if (a && !await env.DB.prepare("SELECT 1 FROM flags WHERE id=?1 AND who='owner'").bind(a.of).first().catch(() => null)) return a; }
+      if (a && a.revision === revision && !await env.DB.prepare("SELECT 1 FROM flags WHERE id=?1 AND who='owner'").bind(a.of).first().catch(() => null)) return a; }
     // the engine of three voices; when it stumbles the one before it answers, dearer but whole
     const { T, W, D, raw, verdict, field, ...a0 } = await study(env, r.q, { ...k, before: r.before, only }).catch(e => { if (env.TRACE) console.log('engine', e.stack || e); return before5(env, r.q, { ...k, before: r.before, only }); }), a = only || env.READY === '1' ? a0 : booksOnly(a0); if (env.TRACE) Object.assign(cost, { T, W, D, raw, verdict });
     // in books that the reader chose, a passage is named by its book: a Hanbali may be telling what others hold
@@ -239,10 +254,12 @@ let mushaf = null; export const honest = a => { if (!mushaf) return a; const M =
 /** every source gets its number, the same place the same number */
 function numbered(a) { a = honest(a); const order = new Map(); for (const c of [...(a.from ? [a.from] : []), ...(a.own ? [a.own] : []), ...(a.points || []).flatMap(p => p.cites || [])]) { const id = c.b ? c.b + '/' + c.p : c.url || c.title; if (!order.has(id)) order.set(id, order.size + 1); c.n = order.get(id); } return a; }
 export async function answer(env, r, say, cost = { tokens: 0, models: [] }, shut = '') {
+  if (enabled(env,r) && (!env.LIBRARY&&!env.SHELVES || r.again)) return {none:true,tired:true,cost};
   if ((env.LIBRARY || env.SHELVES) && !r.again) {
     const { M } = desk(env); await M.open().then(() => { mushaf = M; }, () => {}); const a = await ours(env, r, say, cost, shut).catch(e => { if (e.code) throw e; if (env.TRACE) console.log('ours', e.stack || e); return null; });
+    if (enabled(env,r)) return {...numbered(guard(a||{none:true,tired:true})),cost};
     // a helper that found nothing on the page says so; a question goes on to the old way
-    if (a && (!a.none || a.outside)) return { ...numbered(a), cost }; if (!a && ['words', 'hadith', 'people'].includes(r.mode) && !r.polish) return { none: true, kind: r.mode, free: true, cost };
+    if (a && (!a.none || a.outside)) return { ...numbered(env.READY==='1'||r.mode!=='ask'?a:guard(a)), cost }; if (!a && ['words', 'hadith', 'people'].includes(r.mode) && !r.polish) return { none: true, kind: r.mode, free: true, cost };
   }
   if (shut) throw fail(shut, 429);
   const meter = metre(cost);
@@ -319,6 +336,9 @@ export async function answer(env, r, say, cost = { tokens: 0, models: [] }, shut
     await Promise.all(front.map(async s => { s.head ??= await chapter(s.b, s.p).catch(() => ''); if (kindOf(s.head, s.text, s.died) === 'editor') { s.editor = true; s.author = 'من مقدمة التحقيق'; } }));
     await wide;
     picks = picks.filter(w => kindOf(w.src.head || '') !== 'index');
+  }
+  if(r.mode==='ask'&&env.READY!=='1'){
+    picks=picks.filter(w=>!ready({b:w.src.b,text:w.text})&&!excluded([w.src.title,w.src.author,w.src.url,w.text].join(' ')));
   }
   const texts = [...(here && !lexicon && !compare ? [{ src: here, text: pageText }] : []), ...picks];
   if (!texts.length) return { none: true, outside, cost };
@@ -513,7 +533,7 @@ const now = () => Math.floor(Date.now() / 1000);
 // Keep numbers, negation, word order and inflections. Stemming is useful for search,
 // but unsafe for answer reuse (e.g. two dates, or singular versus plural).
 const questionKey = q => q.normalize('NFC').replace(/[؟?!.]+$/u, '').trim().replace(/^(ما حكم|هل يجوز) /, 'حكم ');
-const idOf = r => hash([VERSION, r.mode, questionKey(r.q), r.page, r.pick, r.deep, r.scope, r.before, r.page && r.author, ...(r.heirs ? [r.heirs, r.sum] : [])]);
+const idOf = (r,env={}) => hash([VERSION, ...(r.mode==='ask'?[revision,enabled(env,r),env.EXTRA_REVIEW||'',env.REVIEW40||'',env.HEAD_INDEX||'',env.VOICE_INDEX||'',env.INDEX_EDITION||'']:[]), r.mode, questionKey(r.q), r.page, r.pick, r.deep, r.scope, r.before, r.page && r.author, ...(r.heirs ? [r.heirs, r.sum] : [])]);
 const keep = (env, id, r, a) => env.DB.prepare('INSERT INTO answers(id,made,body,ask,grade,hits) VALUES(?1,?2,?3,?4,?5,1) ON CONFLICT(id) DO UPDATE SET made=?2,body=?3,grade=?5').bind(id, now(), JSON.stringify(a), r.own ? '' : JSON.stringify(r), r.deep || r.polish ? 2 : 1).run();
 
 let strong = null;
@@ -522,19 +542,19 @@ async function flag(req, env, device) {
   const t = await req.text(); if (t.length > 14000) throw fail('long', 413);
   const b = JSON.parse(t), r = read(b.ask || {}); if (!['matter', 'wrong', 'improper', 'other'].includes(b.reason)) throw fail('request', 400);
   if (await bump(env, `flag:${device}`) > 12) throw fail('full', 429);
-  const id = await idOf(r), who = (await hash([device, id])).slice(0, 20);
+  const id = await idOf(r,env), who = (await hash([device, id])).slice(0, 20);
   await env.DB.prepare('INSERT OR IGNORE INTO flags(id,who,made,reason,q,lead) VALUES(?1,?2,?3,?4,?5,?6)').bind(id, who, now(), b.reason, String(r.q || r.mode).slice(0, 700), String(b.lead || '').slice(0, 1500)).run();
   if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM flags WHERE id=?1').bind(id).first()).n >= 2) {
-    const was = await env.DB.prepare('SELECT body FROM answers WHERE id=?1').bind(id).first().catch(() => null); let of = null; try { of = JSON.parse(was.body).of; } catch { /* gone already */ }
-    await env.DB.prepare('DELETE FROM answers WHERE id=?1').bind(id).run(); const bank = env.BANK || bankOf(env); if (bank) for (const x of [id, of].filter(Boolean)) await bank('drop', { id: x }).catch(() => {}); }
+    const was = await env.DB.prepare('SELECT body FROM answers WHERE id=?1').bind(id).first().catch(() => null); let of = null, hint; try { const a=JSON.parse(was.body); of=a.of; hint=a.researchHint; } catch { /* gone already */ }
+    await env.DB.prepare('DELETE FROM answers WHERE id=?1').bind(id).run(); const bank = env.BANK || bankOf(env); if (bank&&hint) await bank('forget',{...hint,id}).catch(()=>{}); if (bank) for (const x of [id, of].filter(Boolean)) await bank('drop', { id: x }).catch(() => {}); }
 }
 export async function handle(req, env, ctx) {
   const url = new URL(req.url), json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'X-Waqti-Version': RELEASE } });
   if (req.method === 'GET' && url.pathname === '/v1/ask') {
     // after the shared key is set, this tells which of Google's models answer to it
-    if (env.GEMINI_KEY && !(strong?.until > Date.now())) strong = { until: Date.now() + 600000, say: await probe(env.GEMINI_KEY).then(m => [...m.deep, ...m.write], e => e.code || 'busy') };
+    if (env.FORTY!=='1' && env.GEMINI_KEY && !(strong?.until > Date.now())) strong = { until: Date.now() + 600000, say: await probe(env.GEMINI_KEY).then(m => [...m.deep, ...m.write], e => e.code || 'busy') };
     const who = req.headers.get('x-device') || '', used = /^[\w-]{16,64}$/.test(who) ? await count(env, `d:${who}`) : 0;
-    return json({ ok: true, cap: SHARE(env), left: Math.max(0, SHARE(env) - used), version: VERSION, strong: env.GEMINI_KEY ? strong.say : false });
+    return json({ ok: true, cap: SHARE(env), left: Math.max(0, SHARE(env) - used), version: VERSION, strong: env.FORTY!=='1' && env.GEMINI_KEY ? strong.say : false });
   }
   if (req.method !== 'POST' || !['/v1/ask', '/v1/key', '/v1/flag'].includes(url.pathname)) return json({ error: 'where' }, 404);
   const device = req.headers.get('x-device') || '', key = req.headers.get('x-key') || '';
@@ -544,8 +564,8 @@ export async function handle(req, env, ctx) {
   if (url.pathname === '/v1/flag') { try { await flag(req, env, device); return json({ ok: true }); } catch (e) { return json({ error: e.code || 'request' }, e.status || 400); } }
   let r; try { const t = await req.text(); if (t.length > 24000) throw fail('long', 413); r = read(JSON.parse(t)); } catch (e) { return json({ error: e.code || 'request' }, e.status || 400); }
   // a reader's own key is used for this one request and never written down
-  const mine = key ? { AI: env.AI, DB: env.DB, LIBRARY: env.LIBRARY, SHELVES: env.SHELVES, STACKS: env.STACKS, GROQ_KEY: env.GROQ_KEY, TRACE: env.TRACE, GEMINI_KEY: key, OWN: true, naps: new Map() } : env;
-  const id = await idOf(r), { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder();
+  const mine = key && !enabled(env,r) ? { AI: env.AI, DB: env.DB, LIBRARY: env.LIBRARY, SHELVES: env.SHELVES, STACKS: env.STACKS, GROQ_KEY: env.GROQ_KEY, TRACE: env.TRACE, GEMINI_KEY: key, OWN: true, naps: new Map() } : env;
+  const id = await idOf(r,env), { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder();
   const say = o => w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n')).catch(() => {});
   ctx.waitUntil((async () => {
     let mark = false, held = ''; const free_ = async () => { if (held) { const h = held; held = ''; await drop(env, device, h); } }, t0 = Date.now(), cap = SHARE(env), paper = `o:${device}:${id.slice(0, 20)}`, beat = setInterval(() => w.write(enc.encode(': still here\n\n')).catch(() => {}), 9000);
@@ -554,18 +574,25 @@ export async function handle(req, env, ctx) {
       const paid = !r.own && await count(env, paper) > 0, open_ = OPEN.has(r.mode), place = r.own ? `${id.slice(0, 20)}${t0}` : id.slice(0, 20); if (!paid && !open_ && await hold(env, device, place, cap)) held = place; const over = !paid && !held && (!open_ || await count(env, `d:${device}`) >= cap); if (held) await sameNet(env, req.headers.get('cf-connecting-ip'));
       const kept = () => env.DB.prepare('UPDATE answers SET hits=hits+1 WHERE id=?1 AND made>?2 RETURNING body').bind(id, now() - 120 * DAY).first();
       const ready = !r.own && (await kept() || await running(env, id));
-      if (ready) { const a = JSON.parse(ready.body); if (over && !a.free) throw fail('yours', 429); const left = a.free ? await leftOf(env, device, cap) : await charge(env, device, cap, paper); await free_(); await say({ t: 'answer', cached: true, ...a, left }); return; }
+      if (ready) { const raw = JSON.parse(ready.body), a = r.mode==='ask'&&env.READY!=='1'?guard(raw):raw; delete a.researchHint; if (over && !a.free) throw fail('yours', 429); const left = a.free ? await leftOf(env, device, cap) : await charge(env, device, cap, paper); await free_(); await say({ t: 'answer', cached: true, ...a, left }); return; }
       // when his questions of the day are over, or the house has spent its share, what costs nothing is still open to him
-      const house = await room(env), shut = over ? 'yours' : house <= 0 && !mine.GEMINI_KEY && !mine.GROQ_KEY ? 'spent' : ''; if (!paid || shut) await admit(mine, device, shut || OPEN.has(r.mode));
+      const house = await room(env), shut = over ? 'yours' : house <= 0 && (enabled(mine,r) || !mine.GEMINI_KEY && !mine.GROQ_KEY) ? 'spent' : ''; if (!paid || shut) await admit(mine, device, shut || OPEN.has(r.mode));
       if (!r.own) { await env.DB.prepare('INSERT INTO uses(day,who,n) VALUES(?1,?2,?3) ON CONFLICT(day,who) DO UPDATE SET n=?3').bind(today(), 'run:' + id, now()).run(); mark = true; }
       const usage = { tokens: 0, models: [] };
       // near the end of the free share the lighter writer takes over, so the day ends later
       const { cost, ...a } = await answer(house > 0 || shut ? { ...mine, AI: mine.AI, DB: env.DB, ...(house < .3 && !mine.LADDER && { thrift: true }) } : { ...mine, AI: null, DB: env.DB }, r, say, usage, shut)
         .finally(() => burn(env, usage.house));
       if (env.TRACE) console.log(JSON.stringify({ ...cost, raw: undefined }));
+      if (usage.finder) await note(env,'finder-'+usage.finder.why);
       // the answer is kept first, then counted: if the line breaks here, it opens at the next asking
-      if (a.free === undefined && !a.none && (usage.house || 0) < 5 && a.kind) a.free = true; if (!a.none && !r.own && r.mode !== 'heirs') { await keep(env, id, r, a).catch(() => {}); if (usage.sig && a.level === 'sure' && !a.kind && !a.of) await env.BANK('put', { id, q: r.q.slice(0, 1200), sig: usage.sig, ans: a }).catch(() => {}); }
+      if (a.free === undefined && !a.none && (usage.house || 0) < 5 && a.kind) a.free = true; if (!a.none && !r.own && r.mode !== 'heirs' && (!enabled(env,r)||a.free||a.level==='sure'&&!r.before&&!grave(r.q)&&!PASSING.test(r.q))) {
+        if(usage.hint&&env.BANK&&!await env.DB.prepare('SELECT 1 FROM flags WHERE id=?1').bind(id).first().catch(()=>true)) {
+          a.researchHint=usage.hint;
+          await env.BANK('learn',{...usage.hint,id}).catch(()=>{});
+        }
+        await keep(env, id, r, a).catch(() => {}); if (usage.sig && a.level === 'sure' && !a.kind && !a.of) await env.BANK('put', { id, q: r.q.slice(0, 1200), sig: usage.sig, ans: {...a,revision} }).catch(() => {}); }
       const left = a.none || a.free ? await leftOf(env, device, cap) : await charge(env, device, cap, r.own ? `${paper}:${t0}` : paper); await free_();
+      delete a.researchHint;
       await say({ t: 'answer', left, ...a });
       await note(env, a.tired ? 'tired' : a.outside ? 'outside' : a.none ? 'none' : a.kind ? 'tool ' + a.kind : a.level || 'ok'); await note(env, 'sec' + Math.min(60, 5 * Math.ceil((Date.now() - t0) / 5000)));
     } catch (e) {
@@ -583,7 +610,7 @@ export async function handle(req, env, ctx) {
 export async function polish(env, count = 2) {
   const day = new Date(Date.now() - 7 * DAY * 1000).toISOString().slice(0, 10);
   await env.DB.batch([env.DB.prepare('DELETE FROM uses WHERE day<?').bind(day), env.DB.prepare('DELETE FROM answers WHERE made<?').bind(now() - 150 * DAY), env.DB.prepare('DELETE FROM flags WHERE made<?').bind(now() - 150 * DAY)]);
-  if (!env.GEMINI_KEY || env.POLISH !== '1') return 0;
+  if (env.FORTY==='1'||!env.GEMINI_KEY || env.POLISH !== '1') return 0;
   env = { ...env, AI: null, DB: env.DB };
   const rows = (await env.DB.prepare("SELECT id,ask,body FROM answers WHERE grade=1 AND hits>=5 AND ask<>'' ORDER BY hits DESC LIMIT ?").bind(count).all()).results;
   let done = 0;

@@ -1,3 +1,4 @@
+import { excluded, ready } from './ready.mjs';
 // Did he say it, who said it, and where does it stand? A saying, a line of verse or a hadith is found by its own words in all the books
 // and proven word by word. No model is asked, so nothing here is guessed and nothing is paid for.
 import { plain, words } from './shelf.mjs';
@@ -7,7 +8,7 @@ const WEAK = new Set(tokens('من في على عن الى إلى ان أن إن 
 const bare = w => w.replace(/^(و|ف)(?=ال|[ء-ي]{3})/, '');
 
 // ---------------------------------------------------------------- the men and women whom readers ask about, under the names the books give them
-const FOLK = `النبي ﷺ|رسول الله|النبي|الرسول|المصطفى|نبينا
+export const FOLK = `النبي ﷺ|رسول الله|النبي|الرسول|المصطفى|نبينا
 أبو بكر الصديق|أبو بكر|الصديق
 عمر بن الخطاب|عمر|الفاروق|أمير المؤمنين عمر
 عثمان بن عفان|عثمان
@@ -224,7 +225,7 @@ export function align(Q, text) {
   const P = []; for (const m of text.matchAll(/[\u0621-\u064a\u064b-\u065f\u0670\u0640]+/g)) { const w = tokens(m[0])[0]; if (w) P.push({ w, a: m.index, z: m.index + m[0].length }); } const n = Q.length, wt = Q.map(w => WEAK.has(w) ? .3 : 1), all = wt.reduce((a, b) => a + b, 0), size = Math.ceil(n * 1.45) + 3; let best = null;
   const firsts = Q.slice(0, Math.min(4, n)); for (let i = 0; i < P.length; i++) { const k = firsts.findIndex(w => same(w, P[i].w)); if (k < 0) continue; const W = P.slice(i, i + size), D = Array.from({ length: n + 1 }, () => new Float32Array(W.length + 1)); for (let a = 1; a <= n; a++) for (let b = 1; b <= W.length; b++) D[a][b] = same(Q[a - 1], W[b - 1].w) ? D[a - 1][b - 1] + wt[a - 1] : Math.max(D[a - 1][b], D[a][b - 1]);
     let e = W.length; while (e > 1 && D[n][e - 1] === D[n][W.length]) e--; const got = D[n][e] / all; if (got < .55) continue; const spare = Math.max(0, e - n) / n, score = got - Math.min(.16, spare * .25); if (!best || score > best.score + 1e-6) best = { score, from: i, to: i + e - 1, got }; if (best.score > .995) break; }
-  if (!best) return null; const run = P.slice(best.from, best.to + 1).map(x => x.w), no = L => L.filter(w => NOT.has(w)).length; const exact = run.length === n && run.every((w, i) => bare(w) === bare(Q[i])); if (!exact && no(run) !== no(Q)) best.score -= .12;
+  if (!best) return null; const run = P.slice(best.from, best.to + 1).map(x => x.w), no = L => L.filter(w => NOT.has(w)).length; const exact = run.length === n && run.every((w, i) => w === Q[i] || /^[وف]ال/.test(w) && w.slice(1)===Q[i] || /^[وف]ال/.test(Q[i]) && Q[i].slice(1)===w); if (!exact && no(run) !== no(Q)) best.score -= .12;
   return { score: best.score, exact, a: P[best.from].a, z: P[best.to].z, whole: text, lead: P.slice(Math.max(0, best.from - 70), best.from).map(x => x.w), tail: text.slice(P[best.to].z, P[best.to].z + 420) };
 }
 /** who the words are given to: the nearest speaker before them, else the man whose life the chapter tells */
@@ -264,9 +265,14 @@ const to = name => name.startsWith('ال') && !/^الله/.test(name) ? 'لل' +
 const TWO = [735, 1376, 711], YEAR = x => x.died || 9999;
 /** the whole of it. fatwas(text) may bring what the fatwas say of the same saying; place(x) and clean(title) write a source as the other answers do */
 export async function verify(B, ask, { cite }) {
-  const all = await places(B, ask.text), seen = new Set(), P = []; for (const x of all.sort((a, b) => (b.exact - a.exact) || b.score - a.score)) if (!seen.has(x.b)) { seen.add(x.b); x.by = speaker(x); P.push(x); }
+  const all = await places(B, ask.text), seen = new Set(), P = []; for (const x of all.filter(x=>!excluded(x.title+' '+x.author+' '+x.text)&&!ready(x)).sort((a, b) => (b.exact - a.exact) || b.score - a.score)) if (!seen.has(x.b)) { seen.add(x.b); x.by = speaker(x); P.push(x); }
+  // Close variants can locate a passage. They cannot add votes for its speaker.
+  if(ask.ask!=='grade'&&P.some(x=>x.exact)) {
+    const firstVariant=P.findIndex(x=>!x.exact);
+    if(firstVariant>=0)P.length=firstVariant;
+  }
   const n = P.length, stats = { books: B.count, of: { books: B.count } }, near = n && P[0].score < .93, base = { kind: 'saying', ask: ask.ask, saying: ask.text, who: ask.who || '', places: n, stats };
-  const src = x => cite(x, around(x)), old = [...P].sort((a, b) => YEAR(a) - YEAR(b)), firm = x => !x.by.none && !x.by.far && !x.by.raw, votes = new Map(); for (const x of P) if (firm(x)) votes.set(x.by.name, (votes.get(x.by.name) || 0) + (x.by.told ? 3 : 1)); // one book alone is no witness for the Prophet ﷺ, and hardly one for any man: it is mentioned, never counted
+  const src = x => cite(x, around(x)), old = [...P].sort((a, b) => YEAR(a) - YEAR(b)), firm = x => !x.by.none && !x.by.far && !x.by.raw, votes = new Map(); for (const x of P) if (firm(x)) votes.set(x.by.name, (votes.get(x.by.name) || 0) + 1); // one book alone is no witness for the Prophet ﷺ, and hardly one for any man: it is mentioned, never counted
   const alone = [...votes].filter(x => x[1] < 2).map(x => x[0]); if (votes.get('النبي ﷺ') === 1) votes.delete('النبي ﷺ'); const top = [...votes].sort((a, b) => b[1] - a[1]), count = name => P.filter(x => firm(x) && x.by.name === name), list = (L, k = 5) => L.slice(0, k).map(x => ({ text: '', kind: 'place', cites: [src(x)] }));
   const wide = near ? ' بلفظ قريب مما كتبت' : '';
   if (!n) return { ...base, level: 'absent', lead: `لم نجد ${ask.ask === 'grade' ? 'هذا اللفظ' : 'هذا القول'} في ${booksIn(B.count)}${ask.who ? `، لا عن ${ask.who} ولا عن غيره` : ''}.`, note: ask.ask === 'grade' ? 'لا يُنسب إلى النبي ﷺ ما لا يُعرف له أصل في الكتب. وقد يكون في كتاب ليس في المكتبة.' : 'هذا لا يقطع بأنه لم يُقل، لكن لا تنسبه إلى أحد بلا مصدر.', from: null, points: [] };
@@ -282,6 +288,8 @@ export async function verify(B, ask, { cite }) {
     if (of && !(yes && no)) return { ...base, level: of > 1 ? 'sure' : 'near', verdict: no ? c(['none']) ? 'none' : 'weak' : 'good', lead: no ? `لا يثبت: ${of === 1 ? 'وجدنا فيه حكمًا واحدًا لأهل العلم، وهو على أنه لا يصح' : `كل ما وجدنا من أحكام العلماء فيه (${ar(of)}) على أنه لا يصح`}.` : `${of === 1 ? 'وجدنا فيه حكمًا واحدًا لأهل العلم، وهو على قبوله' : `كل ما وجدنا من أحكام العلماء فيه (${ar(of)}) على قبوله`}.`, from: null, points: [...show(said), ...list(old, 2)] };
     return { ...base, level: 'open', lead: of ? 'اختلف كلام العلماء في ثبوته.' : `ورد في ${booksIn(n)}، ولم نجد في هذه المواضع حكمًا على سنده.`, from: src(old[0]), points: [...show(said), ...list(old, 3)] };
   }
+  // A paraphrase is a lead for reading, never a signature.
+  if(!P.some(x=>x.exact))return {...base,level:'near',verdict:'places',saying:'',name:'',lead:'هذه أقرب الألفاظ التي وجدتها. لا أستطيع إثبات القائل من التشابه وحده.',from:src(P[0]),points:list(P.slice(1))};
   const doubts = P.map(x => ({ x, g: graded(x) })).filter(y => y.g && ['none', 'weak'].includes(y.g.k)).slice(0, 3).map(y => ({ text: '', kind: 'grade', cites: [cite(y.x, around(y.x, { before: y.g.at === undefined ? 110 : 40, after: 210, reach: y.g.at || 0 }))] })), told = new Map(); for (const x of P) if (x.by.told) told.set(x.by.name, (told.get(x.by.name) || 0) + 1);
   if (ask.ask === 'said') {
     const who = person(ask.who), mine = who ? P.filter(x => x.by.name === who.name && !x.by.far || who.loose && !x.by.none && who.keys.some(k => tokens(x.by.name || '').map(one).join(' ').includes(k))) : [], far = who ? P.filter(x => x.by.far && x.by.name === who.name) : [], other = top.filter(([k]) => k !== who?.name)[0];
@@ -293,7 +301,7 @@ export async function verify(B, ask, { cite }) {
   }
   const sum = top.reduce((a, b) => a + b[1], 0), L = top.length ? count(top[0][0]).sort((a, b) => (b.by.told || 0) - (a.by.told || 0) || YEAR(a) - YEAR(b)) : [], rest = top.slice(1, 3).filter(x => x[1] >= Math.max(2, sum * .15));
   const sage = [...told].sort((a, b) => b[1] - a[1])[0]; if (ask.ask === 'who' && sage && sage[1] > 1) { const M = P.filter(x => x.by.told && x.by.name === sage[0]).sort((a, b) => YEAR(a) - YEAR(b)), holy = votes.get('النبي ﷺ') || 0; return { ...base, level: 'sure', verdict: 'who', name: sage[0], lead: `هو من كلام ${sage[0]}: نصّ على ذلك ${booksIn(sage[1]).replace(/^كتابين$/, 'كتابان')}${holy && sage[0] !== 'النبي ﷺ' ? '. وترويه كتب حديثًا عن النبي ﷺ' : ''}.`, from: src(M[0]), points: [...list(M.slice(1), 4), ...doubts] }; }
-  if (ask.ask === 'who' && top.length && top[0][1] >= 2 && top[0][1] >= sum * .45) return { ...base, level: 'sure', verdict: 'who', name: top[0][0], lead: `هو ${to(top[0][0])}: نسبه إليه ${booksIn(L.length).replace(/^كتابين$/, 'كتابان')}${rest.length ? `. ونسبته كتب أقل إلى ${rest.map(x => x[0].replace(/^أبو /, 'أبي ')).join('، وإلى ')}` : ''}.`, from: src(L[0]), points: list(L.slice(1)) };
+  if (ask.ask === 'who' && top.length && top[0][1] >= 2 && top[0][1] > sum * .5) return { ...base, level: 'sure', verdict: 'who', name: top[0][0], lead: `هو ${to(top[0][0])}: نسبه إليه ${booksIn(L.length).replace(/^كتابين$/, 'كتابان')}${rest.length ? `. ونسبته كتب أقل إلى ${rest.map(x => x[0].replace(/^أبو /, 'أبي ')).join('، وإلى ')}` : ''}.`, from: src(L[0]), points: list(L.slice(1)) };
   if (ask.ask === 'who' && top.length > 1 && top[0][1] >= 2) return { ...base, level: 'near', verdict: 'many', lead: `اختلفت الكتب في قائله: ${top.filter((x, i) => i < 2 || x[1] > 1).slice(0, 3).map(([k, v]) => `${k} (${ar(v)})`).join('، ')}.`, from: src(L[0]), points: list([...top.slice(1, 3).map(([k]) => count(k)[0]), ...old].filter((x, i, a) => x && x !== L[0] && a.indexOf(x) === i)) };
   return { ...base, level: ask.ask === 'where' ? 'sure' : 'near', verdict: 'places', ...(ask.ask === 'who' && alone.length && { note: `نسبه كتاب واحد إلى ${alone[0]}${alone[1] ? `، وآخر إلى ${alone[1]}` : ''}، ولا يكفي ذلك للجزم بقائله.` }), lead: `ورد في ${booksIn(n)}${wide}${ask.ask === 'who' ? '، ولم تُسمِّ هذه المواضع قائله' : ''}${old[0].died ? `. وأقدمها ${to(old[0].author)} المتوفى سنة ${ar(old[0].died)} هـ` : ''}.`, from: src(old[0]), points: list(old.slice(1)) };
 }

@@ -17,7 +17,7 @@ struct ToldAnswer: View {
         switch response.kind {
         case "quran": return "من المصحف وتفاسيره"
         case "hadith": return response.hadith.isEmpty ? "أحاديث الصفحة" : "معنى الحديث"
-        case "saying": return response.points.contains { $0.kind == "grade" } ? "ما قاله أهل الحديث" : "من قائلها؟"
+        case "saying": return response.points.contains { $0.kind == "grade" } ? "ما قاله أهل الحديث" : (response.saying.isEmpty && !sure ? "مواضع قريبة من بحثك" : "من قائلها؟")
         case "people": return "ترجمته"
         case "words": return "معناها"
         case "summary": return "زبدة الصفحة بلفظها"

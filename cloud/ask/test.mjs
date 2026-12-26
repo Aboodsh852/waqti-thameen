@@ -504,8 +504,8 @@ test('a fatwa answers where no book speaks of the very case, and the books stay 
   const { env } = lenient({ 'أنت باحث دقيق في المكتبة الشاملة': 'الحكم: 2\nالفتوى: 5', 'أنت مراجع شكاك لأجوبة الكتب': 'يجيب: 2\nيكمل: 1\nالخلاف: لا\nالنتيجة: تام' }); tables(env);
   const a = (await post(env, { q: 'أنا مرضع أفطرت لأجل ولدي في رمضان الماضي، ما الحكم؟' })).events.at(-1); assert.equal(a.level, 'sure'); assert.equal(a.from.of, 'fatwa'); assert.deepEqual(a.points.map(p => p.text), ['عند المالكية']);
 });
-test('two texts that answer only together are shown together', async () => {
-  const { env } = scripted({ 'أنت باحث دقيق في المكتبة الشاملة': 'الحكم: 1\nالفتوى: 5', 'أنت مراجع شكاك لأجوبة الكتب': 'يجيب: 0\nيكمل: 1، 2\nالخلاف: لا\nالنتيجة: تام' }); tables(env);
+test('legacy READY=1: two texts that answer only together are shown together', async () => {
+  const { env } = lenient({ 'أنت باحث دقيق في المكتبة الشاملة': 'الحكم: 1\nالفتوى: 5', 'أنت مراجع شكاك لأجوبة الكتب': 'يجيب: 0\nيكمل: 1، 2\nالخلاف: لا\nالنتيجة: تام' }); tables(env);
   const a = (await post(env, { q: 'أنا مرضع أفطرت لولدي، ماذا علي وهل أطعم؟' })).events.at(-1); assert.equal(a.level, 'sure'); assert.equal(a.from.of, 'book'); assert.deepEqual(a.points.map(p => [p.text, p.kind]), [['تتمة الجواب', 'rest']]);
 });
 test('a quotation never begins in the middle of a sentence, where a lost «not» would turn it round', async () => {
@@ -650,4 +650,13 @@ test('a fatwa only shows the way: what it quotes is found in the scholar\'s own 
   const page = 'فصل في غيره. وإنْ أَخْرَجَتِ الزَّوْجَةُ زكاة نفسها بإذن زوجها صحّ ذلك؛ لأنه نائب عنها فيما يلزمه إخراجه من ماله، وإن كان بغير إذنه ففيه وجهان.'; assert.ok(stands(page, Q[0].w) > 0); assert.equal(stands('وإن أخرجت الزكاة إلى فقير واحد جاز ذلك عند أكثر أهل العلم ولم يلزمه غيره', Q[0].w), -1);
   const B = { names: { 6910: ['المغني لابن قدامة', 'ابن قدامة'], 107: ['فتاوى نور على الدرب', 'ابن باز'] }, look: async () => new Map([[3, [[1, 1], [2, 1]]]]), read: async () => [{ b: 107, p: 5, s: 5, text: page }, { b: 6910, p: 9, s: 3, text: page }] };
   const L = await cited(B, [{ a }]); assert.equal(L.length, 1); assert.equal(L[0].b, 6910); assert.match(L[0].text, /^وإنْ أَخْرَجَتِ/); assert.deepEqual(await cited(B, [{ a: 'لا يجوز ذلك.' }]), []);
+});
+
+test('a fatwa needed to complete a book cannot make it certain', async () => {
+  const { env } = scripted({ 'أنت باحث دقيق في المكتبة الشاملة': 'الحكم: 1\nالفتوى: 5', 'أنت مراجع شكاك لأجوبة الكتب': 'يجيب: 0\nيكمل: 1، 2\nالخلاف: لا\nالنتيجة: تام' }); tables(env);
+  const a = (await post(env, { q: 'أنا مرضع أفطرت لولدي، ماذا علي وهل أطعم؟' })).events.at(-1);
+  assert.equal(a.level,'near');assert.equal(a.from.of,'book');
+  assert.deepEqual(a.points.map(p=>p.kind),['fatwa']);
+  const saved=(await post(env,{q:'أنا مرضع أفطرت لولدي، ماذا علي وهل أطعم؟'})).events.at(-1);
+  assert.equal(saved.level,'near');assert.equal(saved.cached,true);
 });

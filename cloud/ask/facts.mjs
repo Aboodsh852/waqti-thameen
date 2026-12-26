@@ -1,3 +1,4 @@
+import { discover, query as quoteQuery, voiceStore } from './echo.mjs';
 // What can be looked up, counted or reckoned is never given to a model. These answers cost nothing, take a moment, and are not taken from the reader's
 // questions of the day: the shares of an estate, the Quran, the hadiths, who said a saying, the meaning of a word.
 import { key, stem, words } from './shelf.mjs';
@@ -93,6 +94,13 @@ export async function facts(env, q, { ask = null, decide = null } = {}) {
   if (divides(q)) { const g = await gather(q, ask); if (g?.h.size && !g.hard.length) return estate(env, g, money(q), q); if (g?.hard.length) return null; }
   const kin = await reckon(q, ask && ((S, t) => Promise.all([ask('quick', S, t, 300), ask('judge', S, t, 300)]))).catch(() => null); if (kin) return kinship(env, kin);
   await M.open(); const v = asksVerse(q, M); if (v) { await B.open(); const a = await aboutVerse(M, B, v); if (a) { if (v.ask === 'is' && !v.yes) { const s = await verify(B, { ask: 'grade', text: v.said, who: '' }, { cite: source }).catch(() => null), e = await H.find(v.said).catch(() => null); if (e) { a.lead += ` وهو ${graded(e)}`; a.points = [{ text: 'نص الحديث', kind: 'rest', cites: [fromWeb(e, e.x)] }]; } else if (s?.from || s?.points.length) { a.lead += s.verdict === 'sound' ? ` ${s.lead}` : ' وقد ورد في كتب أخرى، وهذه مواضعه.'; a.points = [...(s.from ? [{ text: '', kind: 'place', cites: [s.from] }] : []), ...s.points].slice(0, 5); } } return { ...a, free: true }; } }
+  const theme=quoteQuery(q);
+  if(theme){
+    await B.open();
+    const found=await discover(B,theme,{store:voiceStore(env,B)}).catch(()=>null);
+    if(found)return found;
+    return {kind:'saying',ask:'where',level:'absent',lead:'لم أجد موضعًا يجمع الكلمات المطلوبة. جرّب كلمة أخرى من العبارة أو اسم صاحبها.',free:true,points:[]};
+  }
   const h = hadithAsked(q); if (h) { const a = await hadith(env, q, h); if (a) return a; }
   const s = saying(q); if (s) { const a = await said(env, s); if (a) return a; }
   const p = whoAsked(q); if (p) { await B.open(); const a = await who(desk(env).P, B, p); if (a) return a; }
@@ -101,7 +109,7 @@ export async function facts(env, q, { ask = null, decide = null } = {}) {
 /** did he say it, who said it, is it sound */
 export async function said(env, s) {
   const { b: B } = library(env), { M, H } = desk(env); await Promise.all([B.open(), M.open()]); const v = s.text.split(/\s+/).length > 2 && M.find(s.text); if (v?.exact) { const a = await aboutVerse(M, B, { ask: 'is', yes: true, hit: v, said: s.text }); return { ...a, free: true, lead: a.lead.replace('نعم، هو من القرآن', 'هذا من كلام الله تعالى') }; }
-  const { U } = desk(env), [a, e, u] = await Promise.all([verify(B, s, { cite: source }), s.ask === 'grade' || s.ask === 'who' ? H.find(s.text).catch(() => null) : null, s.ask === 'grade' ? U.find(s.text, { least: .9 }).catch(() => null) : null]); a.free = true;
+  const { U } = desk(env), [a, e, u] = await Promise.all([verify(B, s, { cite: source }), s.ask === 'grade' || s.ask === 'who' ? H.find(s.text).then(e=>s.ask==='who'&&!e?.exact?null:e).catch(() => null) : null, s.ask === 'grade' ? U.find(s.text, { least: .9 }).catch(() => null) : null]); a.free = true;
   // Many books ascribing a saying to the Prophet ﷺ prove only that it is on men's tongues. Whatever the reader asked, the men of hadith speak first.
   const his = s.ask !== 'grade' && !e && (a.name === 'النبي ﷺ' || s.ask === 'said' && /النبي|رسول الله|الرسول|المصطفى/.test(s.who || '')), shared_ = s.ask === 'who' && !e && a.verdict === 'many' && /النبي ﷺ/.test(a.lead);
   if (his || shared_) {
@@ -110,6 +118,10 @@ export async function said(env, s) {
   }
   // the men of hadith on the narration of the Sunan: beside the verdict on the words, or in its place where there is none
   if (u && !e) { const m = scholars(u), p = { text: 'من أحكام المحدثين', kind: 'grade', cites: [{ ...citeSunan(u), quote: m.lead }] }; if (a.verdict === 'sound' || a.by || a.level === 'sure' && a.verdict !== 'none' && m.verdict !== 'split') a.points = [p, ...a.points].slice(0, 7); else return { ...a, level: 'sure', verdict: m.verdict, split: m.split, lead: m.lead, from: citeSunan(u), points: [...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 6) }; }
+  if(!e&&s.ask!=='grade'&&(a.level==='absent'||a.level==='near'&&!a.saying)){
+    const nearby=await discover(B,s,{store:voiceStore(env,B)}).catch(()=>null);
+    if(nearby)return nearby;
+  }
   if (!e) return a;
   const own = [{ text: 'نص الحديث', kind: 'rest', cites: [fromWeb(e, e.x)] }, { text: 'معنى الحديث', kind: 'rest', cites: [fromWeb(e, e.e)] }]; if (s.ask === 'grade') return { ...a, level: 'sure', verdict: 'sound', lead: graded(e), points: [...own, ...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 7), from: fromWeb(e, e.x) }; if (a.verdict !== 'who' || a.name === 'النبي ﷺ') return { ...a, level: 'sure', verdict: 'who', name: 'النبي ﷺ', lead: `هو من كلام النبي ﷺ: ${graded(e)}`, from: fromWeb(e, e.x), points: [own[1], ...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 6) }; return a;
 }
