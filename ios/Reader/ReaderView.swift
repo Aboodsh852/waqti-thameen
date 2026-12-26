@@ -306,6 +306,19 @@ struct ReaderView: View {
         }.buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// Where the slider stands: its chapter, and about how long is left of it.
+    private var chapterLine: String? {
+        guard reader.count > 1, !reader.book.pdf else { return nil }
+        let page = Int(slider ?? Double(reader.page)) + 1
+        let chapters = reader.card?.chapters ?? []
+        let title = chapters.last { $0.page <= page }?.title
+        let next = chapters.filter { $0.page > page }.map(\.page).min()
+        let pace = store.pace(reader.book) > 0 ? store.pace(reader.book) : 75
+        let minutes = max(1, max(1, (next ?? reader.count + 1) - page) * pace / 60)
+        let time = minutes < 60 ? minutesName(minutes).replacingOccurrences(of: "دقيقتان", with: "دقيقتين") : roughly(minutes)
+        return [title, (next == nil ? "بقي في الكتاب نحو " : "بقي في الباب نحو ") + time].compactMap { $0 }.joined(separator: "  ·  ")
+    }
+
     private var pageBar: some View {
         VStack(spacing: 0) {
             HStack {
@@ -316,6 +329,10 @@ struct ReaderView: View {
                 Spacer()
                 if !reader.place.isEmpty && !compact { Text(reader.place).font(.waqti(12)).foregroundColor(Ink.muted) }
             }.lineLimit(1).minimumScaleFactor(0.68)
+            if let line = chapterLine, !compact {
+                Text(line).font(.waqti(12)).foregroundColor(Ink.muted).lineLimit(1).truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+            }
             HStack(spacing: 6) {
                 RoundButton("chevron.backward", "السابق", fill: .clear, size: 30) { reader.turn(-1, store: store) }
                     .keyboardShortcut(.rightArrow, modifiers: []).accessibilityIdentifier("reader.previous")

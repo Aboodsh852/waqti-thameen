@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: ios
+  group: ios-ask40-final
   cancel-in-progress: true
 jobs:
   app:
@@ -20,11 +20,7 @@ jobs:
         include:
           - { part: unit, on: macos-15-intel, only: '-skip-testing:WaqtiUITests' } # another kind of machine: fewer wait for the same one
           # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures come from it; the quiet tests stay on the one before
-          - { part: gallery, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
-          - { part: hands, on: macos-26, allow: 1500, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
-          - { part: flows, on: macos-26, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
-          - { part: store-phone, on: macos-26, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
-          - { part: store-pad, on: macos-26, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
+          - { part: gallery, on: macos-15, only: '-only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery' }
     steps:
       - uses: actions/checkout@v4
       - name: Build

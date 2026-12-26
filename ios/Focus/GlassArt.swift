@@ -9,22 +9,21 @@ struct GlassFinish: Identifiable, Hashable {
     let name: String
     let threshold: Int
     static let all = [
-        GlassFinish(id: 0, name: "ساعة الفيروز", threshold: 0),
-        GlassFinish(id: 1, name: "ساعة العاج", threshold: 300),
-        GlassFinish(id: 2, name: "ساعة الفضّة", threshold: 1500),
-        GlassFinish(id: 3, name: "ساعة الذهب", threshold: 5000),
-        GlassFinish(id: 4, name: "مدار القمر", threshold: 0),
+        GlassFinish(id: 0, name: "ساعة الفيروز", threshold: 150),
+        GlassFinish(id: 1, name: "ساعة العاج", threshold: 3500),
+        GlassFinish(id: 2, name: "ساعة الفضّة", threshold: 10000),
+        GlassFinish(id: 3, name: "ساعة الذهب", threshold: 25000),
+        GlassFinish(id: 4, name: "مدار القمر", threshold: 1000),
         GlassFinish(id: 5, name: "سكينة", threshold: 0)
     ]
     static let displayed = [5, 0, 4, 1, 2, 3].map { all[$0] }
-    static func selected(_ id: Int, grains: Int) -> Int {
-        guard let item = all[safe: id], item.threshold <= grains else { return 0 }
-        return id
-    }
 }
 
 extension Store {
-    var glass: Int { GlassFinish.selected(data.int("glass", 5), grains: grains) }
+    var glass: Int {
+        let id = data.int("glass", 5)
+        return GlassFinish.all.indices.contains(id) && owns("g\(id)") ? id : 5
+    }
     var dailyFraction: Double { min(1, Double(minutes) / Double(goal)) }
 }
 

@@ -23,6 +23,7 @@ struct BrowseView: View {
     var author = ""
     @State private var category = 0
     @State private var order = 0
+    @State private var length = 0
     @State private var listMode = false
     @State private var text = ""
     @State private var books: [Book] = []
@@ -65,8 +66,9 @@ struct BrowseView: View {
                         .font(.waqti(14, bold: true))
                 }
             }
+            Choices(Pick.lengths, length) { length = $0 }
             if loading { Loading() }
-            else if books.isEmpty { Hint("لا توجد كتب تطابق هذا البحث.") }
+            else if books.isEmpty { Hint(length > 0 ? "لا كتب بهذا الطول هنا. جرّب طولًا آخر." : "لا توجد كتب تطابق هذا البحث.") }
             else if listMode {
                 ForEach(books.prefix(limit)) { b in BookRow(book: b, inHall: !b.extent.isEmpty); Divider() }
             } else {
@@ -81,7 +83,7 @@ struct BrowseView: View {
             }
         }
         .onAppear { if century != nil && books.isEmpty { order = 1 } }
-        .task(id: "\(text)|\(category)|\(order)|\(store.ready)") { await filter() }
+        .task(id: "\(text)|\(category)|\(order)|\(length)|\(store.ready)") { await filter() }
     }
 
     private func filter() async {
@@ -93,6 +95,7 @@ struct BrowseView: View {
         let catalog = store.catalog
         let wanted = category
         let sort = order
+        let size = length
         let all = categories
         let era = century
         let writer = author
@@ -105,7 +108,7 @@ struct BrowseView: View {
             let choices = all.isEmpty ? Set(origin.map(\.category)).sorted() : all
             let allowed = Set(origin.map(\.id))
             let input = term.isEmpty ? origin : catalog.find(term, limit: catalog.books.count).filter { allowed.contains($0.id) }
-            var list = input.filter { wanted == 0 || wanted == $0.category }
+            var list = input.filter { (wanted == 0 || wanted == $0.category) && (size == 0 || Pick.length(of: $0) == size) }
             switch sort {
             case 1:
                 list.sort { ($0.death == 0 ? 9999 : $0.death) < ($1.death == 0 ? 9999 : $1.death) }
