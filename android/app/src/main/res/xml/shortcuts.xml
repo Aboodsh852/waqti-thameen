@@ -1,0 +1,22 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="read" android:enabled="true" android:icon="@drawable/go_read" android:shortcutShortLabel="@string/go_read">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.waqti.thameen" android:targetClass="app.waqti.thameen.MainActivity">
+            <extra android:name="open" android:value="read"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="focus" android:enabled="true" android:icon="@drawable/go_focus" android:shortcutShortLabel="@string/go_focus">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.waqti.thameen" android:targetClass="app.waqti.thameen.MainActivity">
+            <extra android:name="open" android:value="focus"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ask" android:enabled="true" android:icon="@drawable/go_ask" android:shortcutShortLabel="@string/go_ask">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.waqti.thameen" android:targetClass="app.waqti.thameen.MainActivity">
+            <extra android:name="open" android:value="ask"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="choose" android:enabled="true" android:icon="@drawable/go_choose" android:shortcutShortLabel="@string/go_choose">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.waqti.thameen" android:targetClass="app.waqti.thameen.MainActivity">
+            <extra android:name="open" android:value="choose"/>
+        </intent>
+    </shortcut>
+</shortcuts>

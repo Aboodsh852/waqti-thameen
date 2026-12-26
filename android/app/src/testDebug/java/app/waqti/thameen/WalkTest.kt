@@ -122,7 +122,8 @@ class WalkTest {
         for (k in 1..96) { tick(48); Thread.sleep(20); if (k % 12 == 0) shot("opening-$k") }; rest(60)
         wait("كم من الوقت تريد أن تقرأ"); shot("welcome"); tap("ابدأ"); rest(30); shot("today-new"); drag(.5f, .8f, .5f, .2f); shot("today-new-2"); drag(.5f, .2f, .5f, .9f)
         tap("المكتبة"); wait("كتابًا"); rest(); shot("library"); drag(.5f, .8f, .5f, .2f); shot("library-2"); drag(.5f, .8f, .5f, .2f); shot("library-3")
-        look("الرقائق والآداب"); tap("الرقائق والآداب", true); rest(40); shot("hall"); tap("عرض القائمة"); rest(); shot("hall-list"); back()
+        look("الرقائق والآداب"); tap("الرقائق والآداب", true); rest(40); shot("hall"); tap("عرض القائمة"); rest(); shot("hall-list"); tap("قصير"); rest(40); tap("رتّب الكتب", true); rest(40); tap("الأقصر أولًا"); rest(40); shot("hall-short"); back()
+        repeat(4) { drag(.5f, .3f, .5f, .95f) }; tap("اختر لي كتابًا", true); rest(50); shot("choose"); tap("اقترح غيره"); rest(50); tap("الحديث الشريف"); tap("متوسط"); rest(50); shot("choose-2"); if (listOf("مكارم الأخلاق", "الرحلة في طلب الحديث", "شرف أصحاب الحديث", "محاسبة النفس", "عمدة الأحكام", "نزهة النظر").none { seen(it) }) failures += "the book is not of the chosen field and length"; if (!seen("بوِردك تختمه في")) failures += "no days at the goal"; back()
         repeat(4) { drag(.5f, .3f, .5f, .95f) }; tap("كتاب أو مؤلف أو عبارة"); rest()
         c.onAllNodes(hasSetTextAction())[0].performTextInput("صيد الخاطرر"); rest(50); shot("search-near"); if (!seen("أقربها إليه")) failures += "no nearest title"; tap("مسح"); rest(); c.onAllNodes(hasSetTextAction())[0].performTextInput("صيد الخاطر"); rest(); shot("search-title")
         tap("داخل النصوص"); wait("ابن الجوزي", 45); rest(); shot("search-text"); back()
@@ -164,7 +165,7 @@ class WalkTest {
         tap("خطة ختم"); rest(); shot("plan"); tap("ابدأ الخطة"); rest(50); tap("إلى رف"); rest(); runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("كتب العمر") }; rest(6); tap("أنشئ الرف", part = true); rest(); shot("rack"); back(); back(); back()
 
         // اسأل: سؤال حيّ من الشاملة، ثم جواب الخادم المحفوظ
-        tap("اسأل"); rest(40); shot("ask"); drag(.5f, .8f, .5f, .3f); shot("ask-2"); drag(.5f, .3f, .5f, .9f)
+        tap("اسأل"); rest(40); shot("ask"); tap("معنى كلمة"); rest(30); shot("ask-start"); if (!seen("ما معنى كلمة مغبون؟")) failures += "no examples of the kind"; tap("معنى كلمة"); rest(); drag(.5f, .8f, .5f, .3f); shot("ask-2"); drag(.5f, .3f, .5f, .9f)
         runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("شرف الزمان") }.onFailure { failures += "no ask field" }; rest(30); shot("ask-typing")
         tap("اسأل الكتب: شرف الزمان"); rest(10); shot("ask-waiting")
         val end = System.currentTimeMillis() + 100000; var pictured = false
@@ -175,7 +176,7 @@ class WalkTest {
         rest(); if (seen("مسح", false)) tap("مسح"); look("ما حكم صيام الست"); tap("ما حكم صيام الست", true); rest(50); shot("answer"); drag(.5f, .8f, .5f, .2f); shot("answer-2"); drag(.5f, .8f, .5f, .2f); shot("answer-3"); back()
         // جواب من نصوص الكتب: المؤكد، ثم القريب في الليل
         ui { s -> val q = question("أنا مرضع وخفت على ولدي فأفطرت أياما من رمضان، ماذا علي؟"); s.keepAsk(q.toString(), q, saved("found.json")) }
-        rest(); if (seen("مسح", false)) tap("مسح"); look("أنا مرضع وخفت"); tap("أنا مرضع وخفت", true); rest(50); if (!seen("جواب مسألتك")) failures += "no found answer"; shot("found"); drag(.5f, .8f, .5f, .2f); shot("found-2"); drag(.5f, .8f, .5f, .2f); shot("found-3"); /* the last line of the page: already in sight, and never in the middle */ tap("أبلغ عن خطأ في هذا الجواب"); rest(30); shot("flag-answer"); if (!seen("ليس جواب سؤالي")) failures += "an answer cannot be reported"; back(); back()
+        rest(); if (seen("مسح", false)) tap("مسح"); look("أنا مرضع وخفت"); tap("أنا مرضع وخفت", true); rest(50); if (seen("جواب مسألتك") || !seen("للاستئناس")) failures += "legacy fatwa outside its section"; shot("found"); drag(.5f, .8f, .5f, .2f); shot("found-2"); drag(.5f, .8f, .5f, .2f); shot("found-3"); /* the last line of the page: already in sight, and never in the middle */ tap("أبلغ عن خطأ في هذا الجواب"); rest(30); shot("flag-answer"); if (!seen("ليس جواب سؤالي")) failures += "an answer cannot be reported"; back(); back()
         ui { s -> val q = question("مرضع في السفر أفطرت خوفا على رضيعها، هل تطعم؟"); s.keepAsk(q.toString(), q, saved("found.json").put("level", "near")); s.set("theme", 2) }
         rest(); if (seen("مسح", false)) tap("مسح"); look("مرضع في السفر"); tap("مرضع في السفر", true); rest(50); shot("found-near"); back(); ui { it.set("theme", 1) }; rest()
 
@@ -203,11 +204,18 @@ class WalkTest {
         for (d in 4..52 step 4) { root().performTouchInput { moveTo(around(d.toDouble())) }; tick(24) }
         rest(6); shot("focus-turning"); for (d in 56..148 step 4) { root().performTouchInput { moveTo(around(d.toDouble())) }; tick(24) }; rest(4); shot("focus-turning-2")
         root().performTouchInput { up() }; rest(60); if (!seen("توقّف")) tap("ابدأ"); rest(60); Thread.sleep(1500); rest(6); shot("focus-running"); tap("رجوع"); rest(30); shot("dock-running")
-        tap("حسابي"); rest(40); shot("account"); look("وِردي اليومي"); tap("وِردي اليومي", true); rest(40); shot("goal"); back(); look("احفظ نسخة احتياطية"); shot("account-2"); look("حساب جديد"); tap("حساب جديد"); rest(30); look("سياسة الخصوصية"); shot("register"); if (!seen("توافق على شروط الاستخدام")) failures += "no terms at registration"; tap("تسجيل الدخول"); rest()
+        tap("حسابي"); rest(40); shot("account"); look("وِردي اليومي"); tap("وِردي اليومي", true); rest(40); shot("goal"); back(); look("احفظ نسخة احتياطية"); shot("account-2"); drag(.5f, .2f, .5f, .9f); drag(.5f, .2f, .5f, .9f); tap("ادخل أو أنشئ حسابًا"); rest(40); tap("حساب جديد"); rest(40); shot("register"); if (!seen("توافق على شروط الاستخدام")) failures += "no terms at registration"; back()
 
          drag(.5f, .2f, .5f, .9f); drag(.5f, .2f, .5f, .9f)
-        tap("رحلتي وأوسمتي"); rest(50); shot("journey"); drag(.5f, .8f, .5f, .2f); shot("journey-2"); drag(.5f, .8f, .5f, .2f); shot("journey-3"); drag(.5f, .85f, .5f, .1f); shot("journey-4"); back()
+        tap("رحلتي وأوسمتي"); rest(50); shot("journey"); drag(.5f, .8f, .5f, .2f); shot("journey-2"); drag(.5f, .3f, .5f, .95f); drag(.5f, .3f, .5f, .95f); tap("الأوسمة"); rest(40); shot("journey-3"); tap("خزانتي"); rest(40); shot("journey-4"); repeat(3) { drag(.25f, .44f, .85f, .44f) }; tap("ساعة الذهب", true); rest(50); shot("road"); if (!seen("الطريق إلى «ساعة الذهب»")) failures += "no road to the gold glass"; back(); back()
         tap("مجلس القراءة"); rest(50); shot("council-guest"); back()
+        // مقتطفات من كتابين ولونين: الترشيح، والحذف الذي يُستعاد
+        ui { s -> s.set("quotes", org.json.JSONArray(listOf(
+            obj("i" to "a", "b" to "sh-96882", "t" to "قيمة الزمن عند العلماء", "a" to "عبد الفتاح أبو غدة", "n" to "ص ٥٨", "x" to "والوقت أنفس ما عنيت بحفظه، وأراه أسهل ما عليك يضيع", "c" to 0, "d" to s.day.toString()),
+            obj("i" to "b", "b" to "sh-12028", "t" to "صيد الخاطر", "a" to "ابن الجوزي", "n" to "ص ٣٣", "x" to "ينبغي للإنسان أن يعرف شرف زمانه، وقدر وقته", "c" to 1, "k" to "أبدأ بها يومي", "d" to s.day.toString()),
+            obj("i" to "c", "b" to "sh-12028", "t" to "صيد الخاطر", "a" to "ابن الجوزي", "n" to "ص ٤٠", "x" to "من تفكر في عواقب الدنيا أخذ الحذر", "c" to 0, "d" to s.day.toString())))) }
+        drag(.5f, .3f, .5f, .9f); look("مقتطفاتي"); tap("مقتطفاتي"); rest(50); shot("quotes"); tap("صيد الخاطر  ٢"); rest(40); if (seen("والوقت أنفس")) failures += "the other book is still there"; tap("لون ٢"); rest(40); shot("quotes-one")
+        tap("ينبغي للإنسان", true); rest(50); tap("احذف المقتطف"); rest(30); if (store().quotes.size != 2) failures += "not deleted"; shot("undo"); tap("تراجع"); rest(30); if (store().quotes.map { it.optString("i") } != listOf("a", "b", "c")) failures += "not brought back"; back()
         ui { it.set("theme", 2) }; rest(); shot("account-dark"); tap("اليوم"); rest(40); shot("today-dark"); tap("المكتبة"); rest(40); shot("library-dark"); tap("اسأل"); rest(40); shot("ask-dark"); ui { it.set("theme", 1) }
         ui { it.harvest = Harvest(Shamela.book(96882), 1560, 14, 3100, 26, true) }; rest(50); shot("harvest-goal")
 
