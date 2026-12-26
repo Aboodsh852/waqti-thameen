@@ -1,0 +1,268 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=841ABD24-B6C9-421B-A1DA-AF75DFD7C874 "-only-testing:WaqtiUITests/AppFlowTests/testStorePictures" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 1500 -maximum-test-execution-time-allowance 1500 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:841ABD24-B6C9-421B-A1DA-AF75DFD7C874, OS:26.5, name:iPad Pro 13-inch (M5) }
+{ platform:iOS Simulator, arch:x86_64, id:841ABD24-B6C9-421B-A1DA-AF75DFD7C874, OS:26.5, name:iPad Pro 13-inch (M5) }
+2026-12-26 05:27:33.557574+0000 WaqtiUITests-Runner[6407:25184] [Default] Running tests...
+2026-12-26 05:27:33.698103+0000 WaqtiUITests-Runner[6407:25184] [UIKit App Config] Update the Info.plist: Launch screens will soon be required.
+2026-12-26 05:27:33.705514+0000 WaqtiUITests-Runner[6407:25388] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 05:27:33.792751+0000 WaqtiUITests-Runner[6407:25388] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[6407]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10a92c310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10b198398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 05:27:42.267.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-26 05:27:42.269.
+Test Suite 'AppFlowTests' started at 2026-12-26 05:27:42.269.
+Test Case '-[WaqtiUITests.AppFlowTests testStorePictures]' started.
+    t =     0.00s Start Test at 2026-12-26 05:27:42.271
+    t =     1.13s Set Up
+    t =     1.15s Open app.waqti.thameen
+    t =     1.15s     Launch app.waqti.thameen
+2026-12-26 05:27:45.402 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 05:27:45.404 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    20.63s         Setting up automation session
+    t =    20.79s         Wait for app.waqti.thameen to idle
+    t =    21.81s Waiting 30.0s for "dock.today" Button to exist
+    t =    22.89s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    22.89s         Checking existence of `"dock.today" Button`
+    t =    26.13s Added attachment named 's1-today'
+    t =    26.13s Waiting 40.0s for "dock.library" Button to exist
+    t =    27.19s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.library" Button`
+    t =    27.19s         Checking existence of `"dock.library" Button`
+    t =    27.36s Tap "dock.library" Button[0.50, 0.50]
+    t =    27.36s     Wait for app.waqti.thameen to idle
+    t =    27.36s     Find the "dock.library" Button
+    t =    27.56s     Check for interrupting elements affecting "dock.library" Button
+    t =    27.70s         Wait for com.apple.springboard to idle
+    t =    27.94s     Synthesize event
+    t =    27.94s         Find the "dock.library" Button
+    t =    28.11s         Find the "dock.library" Button
+    t =    28.29s         Find the "dock.library" Button
+    t =    28.89s     Wait for app.waqti.thameen to idle
+    t =    29.82s Waiting 30.0s for TextField (First Match) to exist
+    t =    30.85s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    30.85s         Checking existence of `TextField (First Match)`
+    t =    33.86s Added attachment named 's5-library'
+    t =    33.86s Waiting 40.0s for "dock.ask" Button to exist
+    t =    34.92s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.ask" Button`
+    t =    34.93s         Checking existence of `"dock.ask" Button`
+    t =    35.21s Tap "dock.ask" Button[0.50, 0.50]
+    t =    35.21s     Wait for app.waqti.thameen to idle
+    t =    35.22s     Find the "dock.ask" Button
+    t =    35.41s     Check for interrupting elements affecting "dock.ask" Button
+    t =    35.60s         Wait for com.apple.springboard to idle
+    t =    35.66s     Synthesize event
+    t =    35.66s         Find the "dock.ask" Button
+    t =    35.87s         Find the "dock.ask" Button
+    t =    36.15s         Find the "dock.ask" Button
+    t =    36.67s     Wait for app.waqti.thameen to idle
+    t =    37.15s Waiting 30.0s for "question.send" Button to exist
+    t =    38.22s     Checking `Expect predicate `existsNoRetry == 1` for object "question.send" Button`
+    t =    38.22s         Checking existence of `"question.send" Button`
+    t =    41.29s Added attachment named 's7-ask'
+    t =    41.29s Waiting 40.0s for "dock.focus" Button to exist
+    t =    42.36s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.focus" Button`
+    t =    42.36s         Checking existence of `"dock.focus" Button`
+    t =    42.42s Tap "dock.focus" Button[0.50, 0.50]
+    t =    42.42s     Wait for app.waqti.thameen to idle
+    t =    42.42s     Find the "dock.focus" Button
+    t =    42.49s     Check for interrupting elements affecting "dock.focus" Button
+    t =    42.54s         Wait for com.apple.springboard to idle
+    t =    42.57s     Synthesize event
+    t =    42.57s         Find the "dock.focus" Button
+    t =    42.65s         Find the "dock.focus" Button
+    t =    42.70s         Find the "dock.focus" Button
+    t =    43.06s     Wait for app.waqti.thameen to idle
+    t =    43.21s Waiting 30.0s for "focus.play" Button to exist
+    t =    44.28s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.play" Button`
+    t =    44.28s         Checking existence of `"focus.play" Button`
+    t =    44.41s Waiting 40.0s for "focus.studio" Button to exist
+    t =    45.47s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.studio" Button`
+    t =    45.47s         Checking existence of `"focus.studio" Button`
+    t =    45.57s Tap "focus.studio" Button[0.50, 0.50]
+    t =    45.57s     Wait for app.waqti.thameen to idle
+    t =    45.58s     Find the "focus.studio" Button
+    t =    45.68s     Check for interrupting elements affecting "focus.studio" Button
+    t =    45.73s         Wait for com.apple.springboard to idle
+    t =    45.76s     Synthesize event
+    t =    45.76s         Find the "focus.studio" Button
+    t =    45.88s         Find the "focus.studio" Button
+    t =    46.09s         Find the "focus.studio" Button
+    t =    46.50s     Wait for app.waqti.thameen to idle
+    t =    46.68s Waiting 30.0s for "studio.sands" Button to exist
+    t =    47.75s     Checking `Expect predicate `existsNoRetry == 1` for object "studio.sands" Button`
+    t =    47.75s         Checking existence of `"studio.sands" Button`
+    t =    51.69s Added attachment named 's6-studio'
+    t =    51.70s Terminate app.waqti.thameen:6639
+    t =    52.74s Open app.waqti.thameen
+2026-12-26 05:28:35.023 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 05:28:35.023 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    52.74s     Launch app.waqti.thameen
+    t =    54.20s         Setting up automation session
+    t =    56.86s         Wait for app.waqti.thameen to idle
+    t =    60.76s Waiting 30.0s for "معنى الحديث" StaticText to exist
+    t =    61.78s     Checking `Expect predicate `existsNoRetry == 1` for object "معنى الحديث" StaticText`
+    t =    61.78s         Checking existence of `"معنى الحديث" StaticText`
+    t =    64.90s Added attachment named 's4-answer'
+    t =    64.91s Terminate app.waqti.thameen:7050
+    t =    65.97s Open app.waqti.thameen
+    t =    65.97s     Launch app.waqti.thameen
+2026-12-26 05:28:48.261 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 05:28:48.261 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    67.52s         Setting up automation session
+    t =    69.09s         Wait for app.waqti.thameen to idle
+    t =    72.22s Waiting 30.0s for "dock.today" Button to exist
+    t =    73.23s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    73.24s         Checking existence of `"dock.today" Button`
+    t =    73.57s Waiting 40.0s for "dock.focus" Button to exist
+    t =    74.60s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.focus" Button`
+    t =    74.61s         Checking existence of `"dock.focus" Button`
+    t =    74.73s Tap "dock.focus" Button[0.50, 0.50]
+    t =    74.74s     Wait for app.waqti.thameen to idle
+    t =    74.74s     Find the "dock.focus" Button
+    t =    74.83s     Check for interrupting elements affecting "dock.focus" Button
+    t =    74.91s         Wait for com.apple.springboard to idle
+    t =    74.96s     Synthesize event
+    t =    74.96s         Find the "dock.focus" Button
+    t =    75.08s         Find the "dock.focus" Button
+    t =    75.21s         Find the "dock.focus" Button
+    t =    75.63s     Wait for app.waqti.thameen to idle
+    t =    75.76s Waiting 40.0s for "focus.play" Button to exist
+    t =    76.78s     Checking `Expect predicate `existsNoRetry == 1` for object "focus.play" Button`
+    t =    76.79s         Checking existence of `"focus.play" Button`
+    t =    76.96s Tap "focus.play" Button[0.50, 0.50]
+    t =    76.96s     Wait for app.waqti.thameen to idle
+    t =    76.97s     Find the "focus.play" Button
+    t =    77.08s     Check for interrupting elements affecting "focus.play" Button
+    t =    77.17s         Wait for com.apple.springboard to idle
+    t =    77.22s     Synthesize event
+    t =    77.22s         Find the "focus.play" Button
+    t =    77.40s         Find the "focus.play" Button
+    t =    77.61s         Find the "focus.play" Button
+    t =    78.17s     Wait for app.waqti.thameen to idle
+    t =    89.46s Added attachment named 's3-clock'
+    t =    89.47s Terminate app.waqti.thameen:7349
+    t =    90.55s Open app.waqti.thameen
+    t =    90.55s     Launch app.waqti.thameen
+2026-12-26 05:29:12.832 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 05:29:12.832 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    91.00s         Setting up automation session
+    t =   100.77s         Wait for app.waqti.thameen to idle
+    t =   154.83s Waiting 30.0s for "reader.first" Button to exist
+    t =   155.87s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.first" Button`
+    t =   155.87s         Checking existence of `"reader.first" Button`
+    t =   156.53s Waiting 40.0s for "reader.first" Button to exist
+    t =   157.53s     Checking `Expect predicate `existsNoRetry == 1` for object "reader.first" Button`
+    t =   157.53s         Checking existence of `"reader.first" Button`
+    t =   157.71s Tap "reader.first" Button[0.50, 0.50]
+    t =   157.71s     Wait for app.waqti.thameen to idle
+    t =   157.71s     Find the "reader.first" Button
+    t =   157.88s     Check for interrupting elements affecting "reader.first" Button
+    t =   158.03s         Wait for com.apple.springboard to idle
+    t =   158.08s     Synthesize event
+    t =   158.08s         Find the "reader.first" Button
+    t =   158.17s         Find the "reader.first" Button
+    t =   158.23s         Find the "reader.first" Button
+    t =   158.60s     Wait for app.waqti.thameen to idle
+    t =   158.61s Waiting 10.0s for "reader.first" Button to not exist
+    t =   159.64s     Checking `Expect predicate `existsNoRetry == 0` for object "reader.first" Button`
+    t =   159.64s         Checking existence of `"reader.first" Button`
+    t =   162.78s Added attachment named 's2-page'
+    t =   164.79s Press Window (First Match)[0.84, 0.19] for 1.1 seconds, then drag to Window (First Match)[0.55, 0.23] with velocity of 250.00 pixels per second, and then hold for 0.4 seconds 
+    t =   164.80s     Wait for app.waqti.thameen to idle
+    t =   164.81s     Find the Window (First Match)
+    t =   165.23s     Check for interrupting elements affecting Window
+    t =   165.49s         Wait for com.apple.springboard to idle
+    t =   165.53s     Synthesize event
+    t =   165.53s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   165.74s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   165.94s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   165.98s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   166.06s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =   169.08s     Wait for app.waqti.thameen to idle
+    t =   169.09s Waiting 20.0s for "pick.color.1" Button to exist
+    t =   170.16s     Checking `Expect predicate `existsNoRetry == 1` for object "pick.color.1" Button`
+    t =   170.16s         Checking existence of `"pick.color.1" Button`
+    t =   173.06s Added attachment named 's8-picked'
+    t =   173.07s Tap "بطاقة" Button
+    t =   173.08s     Wait for app.waqti.thameen to idle
+    t =   173.10s     Find the "بطاقة" Button
+    t =   173.32s     Check for interrupting elements affecting "بطاقة" Button
+    t =   173.41s         Wait for com.apple.springboard to idle
+    t =   173.46s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   173.46s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   173.47s     Synthesize event
+    t =   173.80s     Wait for app.waqti.thameen to idle
+    t =   174.03s Waiting 20.0s for "منظر آخر" Button to exist
+    t =   175.07s     Checking `Expect predicate `existsNoRetry == 1` for object "منظر آخر" Button`
+    t =   175.07s         Checking existence of `"منظر آخر" Button`
+    t =   178.02s Added attachment named 's9-card'
+    t =   178.03s Terminate app.waqti.thameen:7935
+    t =   180.10s Open app.waqti.thameen
+    t =   180.10s     Launch app.waqti.thameen
+2026-12-26 05:30:43.672 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 05:30:43.672 xcodebuild[4363:19724] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =   183.13s         Setting up automation session
+    t =   220.72s         Wait for app.waqti.thameen to idle
+    t =   236.72s Waiting 30.0s for "dock.today" Button to exist
+    t =   237.77s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =   237.79s         Checking existence of `"dock.today" Button`
+    t =   240.46s Waiting 40.0s for "dock.library" Button to exist
+    t =   241.47s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.library" Button`
+    t =   241.49s         Checking existence of `"dock.library" Button`
+    t =   242.63s Tap "dock.library" Button[0.50, 0.50]
+    t =   242.63s     Wait for app.waqti.thameen to idle
+    t =   242.63s     Find the "dock.library" Button
+    t =   243.52s     Check for interrupting elements affecting "dock.library" Button
+    t =   244.00s         Wait for com.apple.springboard to idle
+    t =   244.15s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   244.15s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   244.19s     Synthesize event
+    t =   244.19s         Find the "dock.library" Button
+    t =   244.58s         Find the "dock.library" Button
+    t =   245.06s         Find the "dock.library" Button
+    t =   245.76s     Wait for app.waqti.thameen to idle
+    t =   246.65s Waiting 40.0s for "choose.open" Button to exist
+    t =   247.69s     Checking `Expect predicate `existsNoRetry == 1` for object "choose.open" Button`
+    t =   247.69s         Checking existence of `"choose.open" Button`
+    t =   248.83s Tap "choose.open" Button[0.50, 0.50]
+    t =   248.83s     Wait for app.waqti.thameen to idle
+    t =   248.86s     Find the "choose.open" Button
+    t =   249.91s     Check for interrupting elements affecting "choose.open" Button
+    t =   250.45s         Wait for com.apple.springboard to idle
+    t =   250.52s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   250.53s Ignoring failure to get hierarchy for remote element in process 10575 (Error getting main window kAXErrorServerNotFound)
+    t =   250.54s     Synthesize event
+    t =   250.54s         Find the "choose.open" Button
+    t =   251.08s         Find the "choose.open" Button
+    t =   251.63s         Find the "choose.open" Button
+    t =   252.46s     Wait for app.waqti.thameen to idle
+    t =   252.75s Waiting 30.0s for "choose.another" Button to exist
+    t =   253.77s     Checking `Expect predicate `existsNoRetry == 1` for object "choose.another" Button`
+    t =   253.77s         Checking existence of `"choose.another" Button`
+    t =   257.70s Added attachment named 's10-choose'
+    t =   257.71s Terminate app.waqti.thameen:10676
+    t =   258.85s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testStorePictures]' passed (260.697 seconds).
+Test Suite 'AppFlowTests' passed at 2026-12-26 05:32:02.976.
+	 Executed 1 test, with 0 failures (0 unexpected) in 260.697 (260.707) seconds
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-26 05:32:02.977.
+	 Executed 1 test, with 0 failures (0 unexpected) in 260.697 (260.708) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 05:32:02.977.
+	 Executed 1 test, with 0 failures (0 unexpected) in 260.697 (260.710) seconds
+2026-12-26 05:32:06.887 xcodebuild[4363:19724] [MT] IDETestOperationsObserverDebug: 306.023 elapsed -- Testing started completed.
+2026-12-26 05:32:06.950 xcodebuild[4363:19724] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 05:32:06.950 xcodebuild[4363:19724] [MT] IDETestOperationsObserverDebug: 306.023 sec, +306.023 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
