@@ -1,0 +1,86 @@
+Downloading https://services.gradle.org/distributions/gradle-8.14.3-all.zip
+.....................10%.....................20%......................30%.....................40%......................50%.....................60%.....................70%......................80%.....................90%......................100%
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkDebugAarMetadata
+> Task :app:processDebugNavigationResources
+> Task :app:generateDebugResValues
+> Task :app:compileDebugNavigationResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:processDebugUnitTestManifest
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Ask.kt:414:9 Name shadowed: start
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Council.kt:238:9 Variable 'n' is never used
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Focus.kt:247:17 The expression is unused
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Glass.kt:309:17 Name shadowed: a
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Halls.kt:389:9 Variable 'ctx' is never used
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Leaf.kt:56:79 Parameter 'count' is never used
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Leaf.kt:202:45 Name shadowed: k
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/MainActivity.kt:33:27 The corresponding parameter in the supertype 'ComponentActivity' is named 'savedInstanceState'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:152:13 Condition 'c == null' is always 'true'
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:153:13 Condition 'c == null' is always 'true'
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:154:13 Condition 'c == null' is always 'true'
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:170:18 Condition 'c != null' is always 'false'
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:172:61 Unreachable code
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:172:114 Unreachable code
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:172:129 Unreachable code
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:193:49 Parameter 'again' is never used
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Majlis.kt:282:9 Variable 'n' is never used
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Reader.kt:502:111 Name shadowed: list
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/main/java/app/waqti/thameen/Reader.kt:646:21 Name shadowed: p
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///home/runner/work/waqti-thameen/waqti-thameen/android/app/src/testDebug/java/app/waqti/thameen/WalkTest.kt:278:13 Annotations on block-level expressions are being parsed differently depending on presence of a new line after them. Use new line if whole block-level expression must be annotated or wrap annotated expression in parentheses
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798294910600.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/waqti-thameen/waqti-thameen/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5m 28s
+30 actionable tasks: 29 executed, 1 from cache
