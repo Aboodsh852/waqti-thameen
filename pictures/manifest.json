@@ -1,0 +1,62 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "E671BA3F-BAD6-4960-BEFD-133FFC9A02FD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "21-answer-near-2_0_B80CD8FB-B1E4-45F4-843F-42913C6B7524.png",
+        "timestamp" : 1798295079.831
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "52ADAA14-D801-4C94-9E6B-EE3AFBAF82A5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "21-answer-near_0_26CBB9A2-C5D5-4965-9883-C78F412F05C0.png",
+        "timestamp" : 1798295075.591
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "04FEF77B-392E-4A29-B47D-DB53E5998C9B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-answer-4_0_9DFB8B42-D3B5-4D40-8EB4-41B97172430F.png",
+        "timestamp" : 1798295048.043
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "FB74FD60-D828-4221-8FE0-ADC685C30989.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-answer-3_0_713EB6DF-E499-49AD-A37C-7224090B6D76.png",
+        "timestamp" : 1798295044.305
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "25A57D9B-0270-48CC-B824-7D6587975617.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-answer-2_0_48B81E2A-9159-471E-BA78-E9413C240928.png",
+        "timestamp" : 1798295040.017
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "DA06DE67-9433-47C5-A674-C5A8905E0123",
+        "deviceName" : "iPhone 16 Plus",
+        "exportedFileName" : "A6815E76-E620-4470-9853-DE8039945B37.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-answer_0_3CF2D4DC-0A67-40A0-9EBA-1EE6D053FBF0.png",
+        "timestamp" : 1798295032.888
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testAnswerGallery()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testAnswerGallery"
+  }
+]

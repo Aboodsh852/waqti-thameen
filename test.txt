@@ -1,0 +1,88 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=DA06DE67-9433-47C5-A674-C5A8905E0123 "-only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:DA06DE67-9433-47C5-A674-C5A8905E0123, OS:26.2, name:iPhone 16 Plus }
+{ platform:iOS Simulator, arch:x86_64, id:DA06DE67-9433-47C5-A674-C5A8905E0123, OS:26.2, name:iPhone 16 Plus }
+2026-12-26 14:23:21.156432+0000 WaqtiUITests-Runner[6500:26181] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-26 14:23:21.171158+0000 WaqtiUITests-Runner[6500:26181] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 14:23:30.239.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-26 14:23:30.240.
+Test Suite 'AppFlowTests' started at 2026-12-26 14:23:30.240.
+Test Case '-[WaqtiUITests.AppFlowTests testAnswerGallery]' started.
+    t =     0.00s Start Test at 2026-12-26 14:23:30.243
+    t =     0.84s Set Up
+    t =     0.86s Open app.waqti.thameen
+    t =     0.86s     Launch app.waqti.thameen
+    t =    12.73s         Setting up automation session
+    t =    13.76s         Wait for app.waqti.thameen to idle
+    t =    18.46s Waiting 30.0s for "للاستئناس: من الفتاوى المعاصرة" StaticText to exist
+    t =    19.52s     Checking `Expect predicate `existsNoRetry == 1` for object "للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    19.52s         Checking existence of `"للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    22.65s Added attachment named '20-answer'
+    t =    22.65s Waiting 15.0s for "للاستئناس: من الفتاوى المعاصرة" StaticText to exist
+    t =    23.70s     Checking `Expect predicate `existsNoRetry == 1` for object "للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    23.70s         Checking existence of `"للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    23.83s Checking existence of `"جواب مسألتك" StaticText`
+    t =    23.92s Swipe up Target Application 'app.waqti.thameen'
+    t =    23.93s     Wait for app.waqti.thameen to idle
+    t =    23.93s     Find the Target Application 'app.waqti.thameen'
+    t =    24.09s     Check for interrupting elements affecting "وقتي ثمين" Application
+    t =    24.30s     Synthesize event
+    t =    25.01s     Wait for app.waqti.thameen to idle
+    t =    29.78s Added attachment named '20-answer-2'
+    t =    29.78s Swipe up Target Application 'app.waqti.thameen'
+    t =    29.78s     Wait for app.waqti.thameen to idle
+    t =    29.79s     Find the Target Application 'app.waqti.thameen'
+    t =    30.13s     Check for interrupting elements affecting "وقتي ثمين" Application
+    t =    30.36s     Synthesize event
+    t =    30.81s     Wait for app.waqti.thameen to idle
+    t =    34.06s Added attachment named '20-answer-3'
+    t =    34.07s Swipe up Target Application 'app.waqti.thameen'
+    t =    34.07s     Wait for app.waqti.thameen to idle
+    t =    34.07s     Find the Target Application 'app.waqti.thameen'
+    t =    34.11s     Check for interrupting elements affecting "وقتي ثمين" Application
+    t =    34.17s     Synthesize event
+    t =    34.59s     Wait for app.waqti.thameen to idle
+    t =    37.80s Added attachment named '20-answer-4'
+    t =    37.80s Terminate app.waqti.thameen:7723
+    t =    38.90s Open app.waqti.thameen
+    t =    38.90s     Launch app.waqti.thameen
+    t =    55.21s         Setting up automation session
+    t =    57.61s         Wait for app.waqti.thameen to idle
+    t =    60.93s Waiting 30.0s for "للاستئناس: من الفتاوى المعاصرة" StaticText to exist
+    t =    61.96s     Checking `Expect predicate `existsNoRetry == 1` for object "للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    61.96s         Checking existence of `"للاستئناس: من الفتاوى المعاصرة" StaticText`
+    t =    65.35s Added attachment named '21-answer-near'
+    t =    65.35s Swipe up Target Application 'app.waqti.thameen'
+    t =    65.35s     Wait for app.waqti.thameen to idle
+    t =    65.36s     Find the Target Application 'app.waqti.thameen'
+    t =    65.43s     Check for interrupting elements affecting "وقتي ثمين" Application
+    t =    65.47s     Synthesize event
+    t =    65.91s     Wait for app.waqti.thameen to idle
+    t =    69.59s Added attachment named '21-answer-near-2'
+    t =    69.59s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testAnswerGallery]' passed (70.085 seconds).
+Test Suite 'AppFlowTests' passed at 2026-12-26 14:24:40.327.
+	 Executed 1 test, with 0 failures (0 unexpected) in 70.085 (70.086) seconds
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-26 14:24:40.327.
+	 Executed 1 test, with 0 failures (0 unexpected) in 70.085 (70.087) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 14:24:40.328.
+	 Executed 1 test, with 0 failures (0 unexpected) in 70.085 (70.089) seconds
+2026-12-26 14:24:41.577 xcodebuild[3978:17004] [MT] IDETestOperationsObserverDebug: 138.014 elapsed -- Testing started completed.
+2026-12-26 14:24:41.578 xcodebuild[3978:17004] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 14:24:41.578 xcodebuild[3978:17004] [MT] IDETestOperationsObserverDebug: 138.014 sec, +138.014 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
