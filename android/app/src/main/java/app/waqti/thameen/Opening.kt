@@ -130,7 +130,7 @@ private fun Welcome(begin: () -> Unit) {
                         Txt("ساعتان", 13, Color.White.copy(.83f))
                     }
                     Spacer(Modifier.height(20.dp))
-                    Big("ابدأ", kind = 2) { store.set("goal", goal); store.set("hello", true); begin() }
+                    Big("ابدأ", kind = 2) { store.set("goal", goal); store.set("hello", true); store.set("ladder", true); begin() }
                     Txt("يمكنك تغيير هدفك في أي وقت", 13, Color.White.copy(.8f), mod = Modifier.padding(top = 9.dp), center = true)
                 }
             }

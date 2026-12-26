@@ -9,13 +9,13 @@ android {
         applicationId 'app.waqti.thameen'
         minSdk 26
         targetSdk 36
-        versionCode 30
-        versionName '2.8.0'
+        versionCode 31
+        versionName '2.9.0'
     }
     buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
     androidResources { localeFilters += ['ar', 'en'] }
     lint { checkReleaseBuilds false }
-    testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = project.hasProperty('lightBuild') ? '1500m' : '3g' } } }
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"; maxHeapSize = project.hasProperty('lightBuild') ? '1500m' : '3g' } } }
     buildFeatures { compose true }
     composeOptions { kotlinCompilerExtensionVersion '1.5.15' }
     compileOptions {
