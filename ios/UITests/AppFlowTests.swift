@@ -1,7 +1,7 @@
 import XCTest
 
 final class AppFlowTests: XCTestCase {
-    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false, full: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["WAQTI_OFFLINE_TESTS"] = "1"
@@ -11,6 +11,7 @@ final class AppFlowTests: XCTestCase {
         if admin { app.launchEnvironment["WAQTI_ADMIN_SAMPLE"] = "1" }
         app.launchArguments = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_JO"]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
+        if full { app.launchArguments += ["-focus.full", "YES"] } // the clock hides its buttons after a while, and a slow machine comes too late to touch one
         app.launch()
         let first = admin ? app.staticTexts["قرؤوا اليوم"] : answer.isEmpty ? app.buttons[firstLook ? "reader.first" : reader ? "reader.next" : "dock.today"]
             : app.staticTexts[Self.told[answer] ?? (answer == "near" ? "أقرب جواب في الكتب" : "جواب مسألتك")]
@@ -90,11 +91,10 @@ final class AppFlowTests: XCTestCase {
         let answer = launch(answer: "hadith")
         keep("s4-answer")
         answer.terminate()
-        let clock = launch()
+        let clock = launch(full: true)
         press(clock, "dock.focus")
         press(clock, "focus.play")
-        press(clock, "focus.full")
-        Thread.sleep(forTimeInterval: 7)
+        Thread.sleep(forTimeInterval: 8)
         keep("s3-clock")
         clock.terminate()
         let book = launch(reader: true, firstLook: true)

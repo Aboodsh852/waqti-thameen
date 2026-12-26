@@ -21,7 +21,7 @@ jobs:
           - { part: unit, on: macos-15-intel, only: '-skip-testing:WaqtiUITests' } # another kind of machine: fewer wait for the same one
           # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures come from it; the quiet tests stay on the one before
           - { part: gallery, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
-          - { part: hands, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
+          - { part: hands, on: macos-26, allow: 1500, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
           - { part: flows, on: macos-26, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
           - { part: store-phone, on: macos-26, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
           - { part: store-pad, on: macos-26, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
@@ -58,12 +58,13 @@ jobs:
         if: ${{ !cancelled() }}
         env: { TOKEN: '${{ github.token }}' }
         run: |
+          find res -size +40M -print -delete # a failed test brings a film with it, and GitHub refuses a file over 100 MB
           cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com
           git add -A -f; git commit -qm "${{ github.sha }} ${{ job.status }}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-${{ matrix.part }}
+          for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-${{ matrix.part }} && exit 0; sleep $((t * 8)); done; exit 1
   # the same code optimised for a real phone, unsigned: some mistakes show only here
   phone:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
