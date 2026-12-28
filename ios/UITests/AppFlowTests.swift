@@ -1,7 +1,7 @@
 import XCTest
 
 final class AppFlowTests: XCTestCase {
-    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false, full: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false, full: Bool = false, newcomer: Bool = false, place: Bool = false, offers: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["WAQTI_OFFLINE_TESTS"] = "1"
@@ -9,11 +9,14 @@ final class AppFlowTests: XCTestCase {
         if !answer.isEmpty { app.launchEnvironment["WAQTI_ANSWER_SAMPLE"] = answer }
         if firstLook { app.launchEnvironment["WAQTI_FIRST_LOOK"] = "1" }
         if admin { app.launchEnvironment["WAQTI_ADMIN_SAMPLE"] = "1" }
+        if newcomer { app.launchEnvironment["WAQTI_INTRO_SAMPLE"] = "1" }
+        if place { app.launchEnvironment["WAQTI_RAKWA_SAMPLE"] = "1" }
+        if offers { app.launchEnvironment["WAQTI_OFFERS_SAMPLE"] = "1" }
         app.launchArguments = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_JO"]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
         if full { app.launchArguments += ["-focus.full", "YES"] } // the clock hides its buttons after a while, and a slow machine comes too late to touch one
         app.launch()
-        let first = admin ? app.staticTexts["قرؤوا اليوم"] : answer.isEmpty ? app.buttons[firstLook ? "reader.first" : reader ? "reader.next" : "dock.today"]
+        let first = admin ? app.staticTexts["قرؤوا اليوم"] : newcomer ? app.buttons["intro.next"] : place ? app.buttons["الطريق إليها"] : offers ? app.staticTexts["كتب تناسبك"] : answer.isEmpty ? app.buttons[firstLook ? "reader.first" : reader ? "reader.next" : "dock.today"]
             : app.staticTexts[Self.told[answer] ?? "للاستئناس: من الفتاوى المعاصرة"]
         XCTAssertTrue(first.waitForExistence(timeout: 30))
         return app
@@ -94,10 +97,59 @@ final class AppFlowTests: XCTestCase {
         keep("12-bound-page")
     }
 
+    /// The first start: the initiative, the café, the goal. Then the café's own page and its pictures.
+    @MainActor func testPlaceGallery() {
+        let new = launch(newcomer: true)
+        keep("20-intro-initiative")
+        press(new, "intro.next")
+        Thread.sleep(forTimeInterval: 1)
+        keep("21-intro-place")
+        press(new, "intro.next")
+        press(new, "taste.like.2")
+        press(new, "taste.like.4")
+        keep("21b-intro-likes")
+        press(new, "intro.next")
+        press(new, "taste.reader.1")
+        press(new, "taste.span.1")
+        keep("21c-intro-reader")
+        press(new, "intro.next")
+        XCTAssertTrue(new.sliders.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(new.buttons["intro.next"].waitForNonExistence(timeout: 10))
+        keep("22-intro-goal")
+        new.buttons["ابدأ"].firstMatch.tap()
+        XCTAssertTrue(new.buttons["dock.today"].waitForExistence(timeout: 20))
+        XCTAssertTrue(new.staticTexts["كتب تناسبك"].waitForExistence(timeout: 40))
+        keep("22b-new-home")
+        new.swipeUp()
+        keep("22c-new-home-more")
+        new.terminate()
+        let app = launch(place: true)
+        keep("23-rakwa")
+        for i in 1...3 { app.swipeUp(); keep("23-rakwa-\(i)") }
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
+        XCTAssertTrue(app.buttons["أغلق الصور"].waitForExistence(timeout: 20))
+        keep("24-rakwa-album")
+        app.windows.firstMatch.swipeRight()
+        XCTAssertTrue(app.staticTexts["٢ من ٨"].waitForExistence(timeout: 10))
+        keep("24-rakwa-album-2")
+        app.buttons["أغلق الصور"].tap()
+        press(app, "رجوع")
+        XCTAssertTrue(app.buttons["dock.today"].waitForExistence(timeout: 20))
+        // a reader who was never asked: the invitation on the first page, then his books in its place
+        app.swipeUp(velocity: .slow) // out from under the raised clock
+        press(app, "taste.open")
+        press(app, "taste.like.3")
+        press(app, "intro.next")
+        press(app, "intro.next")
+        XCTAssertTrue(app.staticTexts["كتب تناسبك"].waitForExistence(timeout: 20))
+        keep("25-offers")
+    }
+
     /// The pictures of the App Store. Run on a large iPhone and a large iPad by scripts/ios.sh store-phone store-pad.
     @MainActor func testStorePictures() {
         let app = launch()
-        keep("s1-today")
         press(app, "dock.library")
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 30))
         keep("s5-library")
@@ -137,6 +189,22 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(guide.buttons["choose.another"].waitForExistence(timeout: 30))
         keep("s10-choose")
         guide.terminate()
+    }
+
+    /// The store's pictures of the first page: a reader's own, a new reader's with the books offered to him, the question they come from, and the café's page.
+    @MainActor func testStoreNews() {
+        let mine = launch()
+        keep("s1-today")
+        mine.terminate()
+        let new = launch(offers: true)
+        keep("s11-offers")
+        new.buttons["غيّر ميولك"].firstMatch.tap()
+        XCTAssertTrue(new.buttons["taste.like.2"].waitForExistence(timeout: 20))
+        keep("s13-likes")
+        new.terminate()
+        let place = launch(place: true)
+        keep("s12-rakwa")
+        place.terminate()
     }
 
     /// Chooses words by a long press and a drag, as a finger does. The page itself must have come first.
@@ -341,5 +409,118 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8))
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["dock.account"].waitForExistence(timeout: 8))
+    }
+}
+
+/// Do the notices arrive? Here the app is as a reader has it: it speaks to the real notification centre, and it is closed when they are due.
+/// Every other test keeps silent towards the system (Reminders.silent), so only these two can tell.
+final class BellTests: XCTestCase {
+    @MainActor private var home: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    @MainActor private func open(_ arguments: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_JO"] + arguments
+        app.launch()
+        // the first opening has its film and its pages, the second has none of them
+        let next = app.buttons["intro.next"], dock = app.buttons["dock.focus"]
+        for _ in 0..<120 where !next.exists && !(dock.exists && dock.isHittable) { Thread.sleep(forTimeInterval: 1) }
+        for _ in 0..<8 where next.exists { touch(next); Thread.sleep(forTimeInterval: 1.5) }
+        XCTAssertTrue(dock.waitForExistence(timeout: 90))
+        return app
+    }
+
+    @MainActor private func touch(_ element: XCUIElement, x: CGFloat = 0.5) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+    }
+
+    @MainActor private func press(_ app: XCUIApplication, _ id: String, line: UInt = #line) {
+        let button = app.buttons[id]
+        XCTAssertTrue(button.waitForExistence(timeout: 90), id, line: line)
+        touch(button)
+    }
+
+    @MainActor private func keep(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    /// the system's own question
+    @MainActor private func allow(_ name: String, wait: TimeInterval) -> Bool {
+        let yes = home.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "السماح", "سماح"])).firstMatch
+        guard yes.waitForExistence(timeout: wait) else { return false }
+        keep(name)
+        yes.tap()
+        return true
+    }
+
+    /// The reader has left and the app is closed. The banner on the home screen, how late it came, and where it leads.
+    @MainActor private func arrives(_ words: String, due: Date, _ name: String, _ app: XCUIApplication, line: UInt = #line) {
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 20), line: line)
+        XCTAssertGreaterThan(due.timeIntervalSinceNow, 5, "the machine was too slow to leave in time", line: line)
+        let notice = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: due.timeIntervalSinceNow + 60), "it never came", line: line)
+        let late = Date().timeIntervalSince(due)
+        keep(name)
+        let note = XCTAttachment(string: String(format: "%@: %.1f s after its time, the app %@", name, late, app.state == .notRunning ? "closed" : "running"))
+        note.name = name + "-late"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertGreaterThan(late, -5, "too early", line: line)
+        XCTAssertLessThan(late, 20, "too late", line: line)
+        if notice.exists { notice.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), "the notice did not open the app", line: line)
+    }
+
+    /// The system asks at the first session that has an end; four minutes later its end is told, though the app is closed.
+    @MainActor func test1SessionEndWhileClosed() {
+        let app = open()
+        press(app, "dock.focus")
+        press(app, "focus.duration")
+        let field = app.textFields["عدد الدقائق"].exists ? app.textFields["عدد الدقائق"] : app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 60))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "4")
+        keep("bell-1-length")
+        press(app, "ضبط المدة")
+        Thread.sleep(forTimeInterval: 2)
+        press(app, "focus.play")
+        let due = Date().addingTimeInterval(240)
+        XCTAssertTrue(allow("bell-2-asked", wait: 60), "the system did not ask")
+        Thread.sleep(forTimeInterval: 2)
+        keep("bell-3-running")
+        arrives("أتممت جلستك", due: due, "bell-4-session", app)
+        XCTAssertTrue(app.buttons["focus.close"].waitForExistence(timeout: 40), "the notice leads to the clock")
+        Thread.sleep(forTimeInterval: 2)
+        keep("bell-5-opened")
+    }
+
+    /// The reader chooses his hour, nine minutes from now, and closes the app. The slowest machines need most of them to get there.
+    @MainActor func test2ReminderWhileClosed() {
+        let now = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date().addingTimeInterval(540))
+        let due = Calendar.current.date(from: now)!
+        let app = open(["-daily.time", "<integer>\(now.hour! * 60 + now.minute!)</integer>"])
+        press(app, "dock.account")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "موعد القراءة")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        for _ in 0..<8 where !row.isHittable || row.frame.maxY > app.frame.height - 110 { app.swipeUp(velocity: .slow) }
+        touch(row)
+        let on = app.switches["ذكّرني كل يوم"]
+        XCTAssertTrue(on.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 1.5)
+        for place in [0.07, 0.93, 0.5] where on.value as? String != "1" { touch(on, x: place); Thread.sleep(forTimeInterval: 1) }
+        keep("bell-6-hour")
+        press(app, "حفظ الموعد")
+        _ = allow("bell-6-asked", wait: 15)
+        Thread.sleep(forTimeInterval: 2)
+        keep("bell-7-kept")
+        arrives("وِردك", due: due, "bell-8-reminder", app)
+        Thread.sleep(forTimeInterval: 4)
+        keep("bell-9-opened")
     }
 }

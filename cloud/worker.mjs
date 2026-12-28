@@ -2,6 +2,7 @@ import {management,localDay,selected,summary} from './club.mjs'
 import {majlis,upload} from './majlis.mjs'
 import {safety,mayWrite,decent,apart,ENOUGH} from './safety.mjs'
 import {page} from './pages.mjs'
+import {RAKWA} from './rakwa.mjs'
 const enc = new TextEncoder()
 const bytes = x => enc.encode(x)
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('')
@@ -53,6 +54,7 @@ async function dispatch(request, env, ctx) {
   const now=Date.now()
   if(/^(GET|HEAD)$/.test(request.method)&&!url.pathname.startsWith('/v1/')) return page(url.pathname)
   if(path==='GET /v1/selection') return reply(await selected(sql,localDay(now)))
+  if(path==='GET /v1/rakwa') return reply(RAKWA)
   check(PEPPER,503,'offline')
   const post=request.method==='POST'
   check(post || request.method==='GET',405)

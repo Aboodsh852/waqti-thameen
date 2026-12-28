@@ -70,6 +70,7 @@ class StudyWalkTest {
             s.set("goal",20)
         }
         advance(70)
+        repeat(2) { if (nodes("تخطَّ").fetchSemanticsNodes(false).isNotEmpty()) { tap("تخطَّ"); advance(24) } } // the introduction, then the two questions
         if (nodes("ابدأ").fetchSemanticsNodes(false).isNotEmpty()) tap("ابدأ")
         advance(23)
         waitFor("ساعة القراءة")

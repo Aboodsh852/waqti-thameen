@@ -15,10 +15,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -33,13 +31,13 @@ internal val Dawn = Color(0xff04171d)
 /** ما يُنتظر حتى تظهر أول لقطة؛ بعده يُرسم الشعار وحده دون الرمل. */
 private const val PATIENCE_MS = 1700L
 
-/** الشعار يتشكل من الرمل، كاملًا عند كل فتح. وفي أول مرة يليه اختيار الهدف. */
+/** الشعار يتشكل من الرمل، كاملًا عند كل فتح. وفي أول مرة يليه التعريف ثم اختيار الهدف. */
 @Composable
 fun Opening(opening: Boolean, welcome: Boolean, done: () -> Unit, begin: () -> Unit) {
     val goal = welcome && !opening
     var asked by remember { mutableStateOf(goal) }
     if (goal) asked = true
-    Crossfade(asked, animationSpec = tween(420), label = "opening") { if (it) Welcome(begin) else Film(opening, done) }
+    Crossfade(asked, animationSpec = tween(420), label = "opening") { if (it) Intro(begin = begin) else Film(opening, done) }
 }
 
 /** The drawing itself, whole at every opening. A device whose graphics card fails still sees the mark forming, without the sand. */
@@ -95,29 +93,20 @@ private fun Film(playing: Boolean, done: () -> Unit) {
     }
 }
 
-/** أول مرة فقط: كم يريد أن يقرأ كل يوم؟ */
+/** أول مرة فقط، آخر صفحات التعريف: كم يريد أن يقرأ كل يوم؟ السماء خلفها في [Intro]. */
 @Composable
-private fun Welcome(begin: () -> Unit) {
+internal fun Welcome(begin: () -> Unit) {
     val store = lib
     val motion = ValueAnimator.areAnimatorsEnabled()
-    val glass = myGlass()
     var goal by rememberSaveable { mutableIntStateOf(20) }
-    val preview by animateFloatAsState(goal / 120f, tween(330), label = "goal")
-    val stream = seconds(motion)
-    Box(Modifier.fillMaxSize().openingSky(store.sky)) {
+    Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val layout = OpeningLayout(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale, 1f)
             val height = maxHeight
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height)) {
                 Column(Modifier.align(Alignment.TopCenter).absoluteOffset(x = layout.shift.dp).padding(top = layout.top.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(layout.side.dp).openBook { 1f }) {
-                        inset(0f, 0f, 0f, size.width * .22f) {
-                            hourglass(glass, preview, stream.value, motion, glow = .67f, fall = Fall({ 1f }, { 0f }))
-                        }
-                    }
-                    Spacer(Modifier.height(layout.gap.dp))
-                    Image(painterResource(R.drawable.wordmark), null, Modifier.width(layout.word.dp))
+                    OfficialMark(layout.height.dp, motion)
                 }
                 Column(Modifier.align(Alignment.TopCenter).absoluteOffset(x = -layout.shift.dp).width(layout.controlsWidth.dp)
                     .padding(top = layout.controlsTop.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -136,4 +125,13 @@ private fun Welcome(begin: () -> Unit) {
             }
         }
     }
+}
+
+/** الشعار الرسمي كما يستقر في آخر الافتتاحية: ساعته بقلمها، وكتابه، واسمه. الرمل وحده يمضي فيها. */
+@Composable
+internal fun OfficialMark(height: Dp, moving: Boolean) {
+    val context = LocalContext.current.applicationContext
+    val mark = remember { OpeningMark(context.assets.open("opening/word.path").bufferedReader().use { it.readText() }, null) }
+    val stream = seconds(moving)
+    Canvas(Modifier.size(height * (MARK_WIDE / MARK_TALL), height).clearAndSetSemantics { }) { drawIntoCanvas { mark.still(it.nativeCanvas, size.width, size.height, stream.value) } }
 }

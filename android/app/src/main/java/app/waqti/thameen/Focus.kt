@@ -6,6 +6,8 @@ import android.provider.Settings
 import androidx.compose.ui.graphics.drawscope.inset
 import android.hardware.*
 import android.media.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
 import kotlin.math.*
 
@@ -35,7 +38,7 @@ import kotlin.math.*
  * يُحفظ وقت البدء على الجهاز، فتبقى الساعة صحيحة لو أُغلق التطبيق أو الشاشة.
  */
 @Stable
-class Focus(private val ctx: Context, owner: String = "guest") {
+class Focus(private val ctx: Context, val owner: String = "guest") {
     private val p = ctx.getSharedPreferences("focus",0).let { previous ->
         if (!previous.contains("owner")) previous.edit().putString("owner",owner).apply()
         if (previous.getString("owner",null) == owner) previous else ctx.getSharedPreferences("focus-$owner",0)
@@ -72,6 +75,10 @@ class Focus(private val ctx: Context, owner: String = "guest") {
         return (if (breakTick >= 0) breakTick - SystemClock.elapsedRealtime() else rest - System.currentTimeMillis()).coerceIn(0,300000)
     }
     fun resting() = ((breakMillis()+999L)/1000L).toInt()
+    /** كم بقي حتى يُنادى القارئ: تمام المدة أو انقضاء الاستراحة. ولا نداء لوقت مفتوح ولا لساعة متوقفة. */
+    fun due(): Long? = if (running) (if (target > 0) target * 60_000L - elapsedMillis() else null) else if (rest > 0) breakMillis() else null
+    /** ما زال الوقت يزيد. وبعد إعادة تشغيل الهاتف يقف عند المسموح. */
+    fun counting() = running && (tick >= 0 || elapsedMillis() < allowed() * 60_000L)
     fun sandLevel() = sandPosition(elapsedMillis(),target,breakMillis())
     fun untilNextSecond(): Long {
         val remaining = breakMillis()
@@ -85,7 +92,7 @@ class Focus(private val ctx: Context, owner: String = "guest") {
     fun pause() { if (!running) return; held = elapsedMillis(); running = false; keep(); Bell.quiet(ctx) }
     fun reset() { running = false; begun = false; held = 0; done = 0; rest = 0; breakTick = -1; tick = -1; keep(); Bell.quiet(ctx) }
     /** أنهى جولة: تُحفظ دقائقها وتبدأ استراحة خمس دقائق. */
-    fun breathe() { running = false; held = 0; done++; breakTick = SystemClock.elapsedRealtime() + 300_000; rest = System.currentTimeMillis() + 300_000; keep(); Bell.quiet(ctx) }
+    fun breathe() { running = false; held = 0; done++; breakTick = SystemClock.elapsedRealtime() + 300_000; rest = System.currentTimeMillis() + 300_000; keep(); Bell.focus(ctx, this) }
 }
 
 @Composable
@@ -109,6 +116,11 @@ fun FocusScreen(f: Focus) {
     val player = remember { Nature() }
     LaunchedEffect(sound, f.running) { player.play(if (f.running) sound else 0) }
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { player.stop(); view.keepScreenOn = false } }
+    // النهاية تصل بإشعار إن ابتعد القارئ. يُستأذن فيه مرة واحدة بعد أن تبدأ أول جلسة لها مدة، والساعة ماضية لا تنتظر الجواب
+    val permit = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) Bell.wake(ctx) }
+    LaunchedEffect(f.running) { if (f.running && f.target > 0 && !faceDown && Bell.mayAsk(ctx)) { delay(1200); Bell.asked(ctx); permit.launch(Bell.PERMIT) } }
+    var told by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) { Bell.facing = true; told = Bell.allowed(ctx, Bell.END) || Bell.mayAsk(ctx); onPauseOrDispose { Bell.facing = false } }
 
     // الميل والانقلاب من حسّاس الجاذبية
     var lean by remember { mutableFloatStateOf(0f) }
@@ -144,12 +156,12 @@ fun FocusScreen(f: Focus) {
     val goal = f.target * 60
     val hit = goal > 0 && now >= goal
     var wasHit by remember { mutableStateOf(hit) }
-    LaunchedEffect(hit) {
-        if (hit && !wasHit && f.running) { touch.performHapticFeedback(HapticFeedbackType.LongPress); Chime.ring() }
+    LaunchedEffect(hit) { // من عاد بعد النهاية بلّغه الإشعار، فلا يُقرع له الجرس متأخرًا
+        if (hit && !wasHit && f.running && now - goal < 5) { touch.performHapticFeedback(HapticFeedbackType.LongPress); Chime.ring() }
         wasHit = hit
     }
     var rested by remember { mutableStateOf(false) }
-    LaunchedEffect(rest > 0) { if (rest > 0) rested = true else if (rested) { rested = false; Chime.ring() } }
+    LaunchedEffect(rest > 0) { if (rest > 0) rested = true else if (rested) { rested = false; if (System.currentTimeMillis() - f.breakEnd < 5000) Chime.ring() } }
 
     // تُدار الساعة بالإصبع: إن جاوزت نصف الدورة انقلبت وبدأ الوقت
     val turn = remember { Animatable(0f) }
@@ -398,6 +410,7 @@ fun FocusScreen(f: Focus) {
             Chips(listOf("جولة واحدة", "جولتان", "٣ جولات", "٤ جولات"), f.rounds - 1) { if (!f.begun && f.target > 0) f.plan(it + 1) else if (!f.begun) panel = "duration" else s.notice = "غيّر الجولات قبل أن تبدأ" }
             Toggle("ملء الشاشة عند العد", full) { full = it; s.set("clockFull", if (it) 1 else 0) }
             Toggle("ابدأ بقلب الهاتف على وجهه", faceDown) { faceDown = it }
+            if (!told) Line(I.Info, "الإشعارات مغلقة، فلن يصلك تنبيه انتهاء الجلسة", "افتحها") { Bell.settings(ctx) }
             Line(I.Palette, "سماء القراءة") { panel = "sky" }
             Line(I.Goal, "وِردي اليومي", minutesWord(s.goal)) { panel = ""; n.ask("goal") }
             Line(I.Insights, "رحلتي") { panel = ""; n.open("journey") }

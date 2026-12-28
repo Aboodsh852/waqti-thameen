@@ -39,7 +39,7 @@ struct FocusView: View {
     @State private var rotation: Task<Void, Never>?
     @State private var screenOwner = UUID()
     @State private var visible = false
-    @State private var clockDenied = false
+    @State private var bell = Reminders.Access.unasked
     @State private var confirmReset = false
     @State private var customTime = 25
     @State private var timeEntry = ""
@@ -130,6 +130,7 @@ struct FocusView: View {
             setActivity()
         }
         .onChange(of: phase) { _ in setActivity() }
+        .task(id: phase) { bell = await Reminders.access() }
         .onChange(of: sound) { _ in setActivity() }
         .onChange(of: clock.record) { _ in
             snapshot = clock.face()
@@ -378,6 +379,15 @@ struct FocusView: View {
     private func start() {
         clock.start()
         Sensory.shared.tap()
+        // The first session that has an end is the time to ask whether that end may be told outside the app. The system asks only once.
+        if bell == .unasked && clock.record.target > 0 && !motion.faceDown && !store.isPreview { allowBell() }
+    }
+
+    private func allowBell() {
+        Task {
+            bell = await Reminders.authorize() ? .allowed : .blocked
+            if bell == .allowed { clock.persist() }
+        }
     }
 
     private func finish() {
@@ -516,13 +526,12 @@ struct FocusView: View {
                 Toggle("ابدأ بقلب الهاتف على وجهه", isOn: $faceControl)
                 if faceControl { Hint("تعمل هذه الخاصية في شاشة الساعة وتتوقف الجلسة مؤقتًا عند رفع الهاتف.") }
             }
-            RowAction(icon: "bell", title: "تنبيه عند انتهاء الوقت", detail: "السماح بتذكيرك إذا غادرت التطبيق") {
-                Task {
-                    clockDenied = !(await Reminders.authorize())
-                    if !clockDenied { clock.persist(); pane = nil }
-                }
+            switch bell {
+            case .unasked:
+                RowAction(icon: "bell", title: "تنبيه عند انتهاء الوقت", detail: "السماح بتذكيرك إذا غادرت التطبيق") { allowBell() }
+            case .allowed: Hint("يصلك تنبيه عند انتهاء الوقت إذا غادرت التطبيق.", icon: "bell")
+            case .blocked: NoticesOff("الإشعارات مغلقة، فلن يصلك تنبيه انتهاء الجلسة. اسمح بها من إعدادات الجهاز.")
             }
-            if clockDenied { Hint("الإشعارات مغلقة في إعدادات الجهاز.") }
             if #available(iOS 16.2, *) {
                 Toggle("اعرض المؤقّت على شاشة القفل", isOn: $showActivity)
                     .onChange(of: showActivity) { _ in clock.persist() }

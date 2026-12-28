@@ -1,7 +1,5 @@
 package app.waqti.thameen
 
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -19,6 +17,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
@@ -165,9 +164,12 @@ fun Account() {
             if (s.asks.isNotEmpty()) Line(I.History, "أسئلتي", ar(s.asks.size)) { n.open("asks") }
             Line(I.Users, "مجلس القراءة", "نقرأ معًا", last = true) { n.open("council") }
         }
+        Section("زُرنا")
+        Group { Line(I.Coffee, "ركوة ومحبرة", "المقهى والمكتبة", last = true) { n.open("rakwa") } }
         Section("القراءة")
         Group {
             Line(I.Goal, "وِردي اليومي", minutesWord(s.goal)) { n.ask("goal") }
+            Line(I.Explore, "ميولي في القراءة", s.taste.likes.let { if (it.isEmpty()) "" else if (it.size == 1) likings[it.first()].title else if (it.size == 2) "مجالان" else ar(it.size) + " مجالات" }) { n.open("tastes") }
             Reminder()
             Toggle("صوت الورق عند التقليب", s.int("rustle", 1) == 1) { s.set("rustle", if (it) 1 else 0) }
         }
@@ -208,17 +210,35 @@ private fun Reminder() {
     var pick by remember { mutableStateOf(false) }
     val at = Bell.time(ctx)
     var shown by remember { mutableIntStateOf(at) }
-    fun save(t: Int) { Bell.remind(ctx, t); shown = t }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) pick = true else s.notice = "اسمح بالإشعارات من إعدادات الهاتف ليصلك التذكير" }
-    Toggle(if (shown < 0) "ذكّرني بوِردي" else "تذكير كل يوم ${ar("%d:%02d".format(java.util.Locale.ROOT, shown / 60, shown % 60))}", shown >= 0) { on ->
-        if (!on) save(-1)
-        else if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else pick = true
+    // يُسأل الهاتف عند كل عودة: قد يُختار التذكير هنا وإشعارات التطبيق مغلقة في إعداداته
+    var open by remember { mutableStateOf(Bell.allowed(ctx)) }
+    var exact by remember { mutableStateOf(Bell.exact(ctx)) }
+    var away by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        open = Bell.allowed(ctx); exact = Bell.exact(ctx)
+        if (away && open && shown < 0) pick = true
+        away = false
+        onPauseOrDispose { }
     }
+    fun save(t: Int) { Bell.remind(ctx, t); shown = t }
+    fun settings() { away = true; Bell.settings(ctx) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        open = Bell.allowed(ctx)
+        if (!ok) s.notice = "اسمح بالإشعارات من إعدادات الهاتف ليصلك التذكير" else if (shown < 0) pick = true
+    }
+    Toggle(if (shown < 0) "ذكّرني بوِردي" else "تذكير كل يوم ${ar("%d:%02d".format(java.util.Locale.ROOT, shown / 60, shown % 60))}", shown >= 0 && open) { on ->
+        if (!on) save(-1)
+        else if (open) pick = true
+        else if (Bell.mayAsk(ctx, true)) { Bell.asked(ctx); ask.launch(Bell.PERMIT) }
+        else settings()
+    }
+    if (shown >= 0 && !open) Line(I.Info, "الإشعارات مغلقة، فلن يصلك التذكير", "افتحها", last = true) { settings() }
     if (pick) Sheet("متى نذكّرك؟", { pick = false }) {
         val t = rememberTimePickerState(if (shown >= 0) shown / 60 else 20, if (shown >= 0) shown % 60 else 0, true)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Box(fill, Alignment.Center) { TimeInput(t) } }
-        Txt("تذكير واحد، ولا يصلك إن كنت أتممت وِردك.", 14, P.muted)
+        Txt("تذكير واحد، ولا يصلك وأنت تقرأ، ولا إن كنت أتممت وِردك.", 14, P.muted)
+        if (!exact) Txt("قد يتأخر عن موعده. المس هنا ليصلك في وقته.", 14, P.link, mod = Modifier.press { Bell.punctual(ctx) }.padding(vertical = 4.dp))
+        if (Bell.stopped(ctx)) Txt("هاتفك قد يوقف التطبيقات ليوفّر البطارية فلا يصل التذكير. المس هنا، ثم افتح «البطارية» واسمح لوقتي ثمين بالعمل في الخلفية.", 14, P.link, mod = Modifier.press { Bell.page(ctx) }.padding(vertical = 4.dp))
         Big("اعتمد") { save(t.hour * 60 + t.minute); pick = false }
     }
 }
@@ -241,7 +261,7 @@ private fun SignIn() {
     var name by rememberSaveable { mutableStateOf("") }
     var identifier by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Txt("تقرأ بلا حساب كما تشاء. الحساب لتنتقل مكتبتك معك وتشارك في المجلس.", 14, P.muted)
+    Txt("تقرأ بلا حساب كما تشاء. وبالحساب تشارك في المجلس، وتنتقل مكتبتك معك، ومنها ما قرأته هنا.", 14, P.muted)
     Tile {
         Chips(listOf("تسجيل الدخول", "حساب جديد"), if (register) 1 else 0) { register = it == 1 }
         if (register) Field(name, "الاسم الذي يراه القرّاء", 32) { name = it }
@@ -306,9 +326,11 @@ fun Blocks() {
 @Composable
 fun About() {
     val browser = LocalUriHandler.current
+    val n = nav
     Page("عن وقتي ثمين") {
         Box(fill.clip(round).background(Color.White).padding(6.dp), Alignment.Center) { Image(painterResource(R.drawable.brand), "شعار وقتي ثمين", Modifier.size(190.dp)) }
         Txt("مبادرة قراءة انطلقت عام ٢٠٢٠ مع ركوة ومحبرة، برعاية جمعية الارتقاء الخيرية في إربد. يجتمع القرّاء على كتاب واحد، ويقسّمونه أورادًا، ويتبادلون ما استوقفهم حتى يُختم.", 16, tall = 1.8f)
+        RakwaCard()
         Tile {
             Head("مصدر الكتب", 18)
             Txt("نصوص الكتب من المكتبة الشاملة، وهو مشروع مجاني لا يهدف للربح. يجلب التطبيق الصفحة التي تفتحها من موقعه ويحفظها على هاتفك. الحقوق لأصحابها، وترقيم الصفحات كما في الشاملة.", 15, P.muted)
@@ -323,6 +345,7 @@ fun About() {
             Head("الخطوط", 18)
             Txt("خط المملكة ونسخ عثمان طه من مجمع الملك فهد لطباعة المصحف الشريف، وIBM Plex Sans Arabic وNoto Naskh وScheherazade New برخصة الخطوط المفتوحة.", 15, P.muted)
         }
+        Big("شاهد التعريف", I.PlayCircle, kind = 1) { n.open("intro") }
         Big("قناة المبادرة", I.OpenInNew) { browser.openUri(CHANNEL) }
         Big("أرشيف المبادرة في جمعية الارتقاء", I.History, kind = 1) { browser.openUri("https://alerteqaa.org/archive/p-waqti-thameen") }
         Column {
