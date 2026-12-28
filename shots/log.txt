@@ -1,0 +1,289 @@
+4s tap تخطَّ
+5s tap تخطَّ
+5s tap ابدأ
+5s wait اليوم
+10s shot m-today
+10s look مجلس القراءة
+14s tap مجلس القراءة
+18s shot m-council
+19s shot m-council-2
+19s shot m-council-3
+19s tap كيف تُحسب النقاط؟
+20s shot m-points
+20s back
+20s look اقرأ الورد
+20s tap اقرأ الورد
+21s tap ابدأ القراءة
+21s shot m-reading
+23s shot m-ward-end
+24s tap أتممت الورد
+24s shot m-gained
+25s wait سؤال الورد
+25s shot m-ward
+25s tap برأس المال الذي ينقص كل لحظة
+25s shot m-answered
+25s shot m-benefits
+25s shot m-benefits-2
+26s tap أبلغ
+26s shot m-flag
+26s tap تراجع
+26s look انشرها في المجلس
+26s tap انشرها في المجلس
+27s shot m-posted
+27s back
+28s tap إدارة هذا المجلس
+28s shot m-desk
+28s shot m-desk-2
+28s tap الورد الأول
+29s shot m-question
+29s back
+29s back
+29s back
+30s tap حسابي
+30s look إدارة المبادرة
+30s tap إدارة المبادرة
+30s shot m-admin
+31s shot m-admin-2
+31s shot m-admin-3
+31s tap البلاغات
+31s shot m-admin-flags
+32s tap أزله
+32s tap أكّد
+32s tap مجلس جديد
+32s shot m-new
+32s tap كتاب ورقي
+33s shot m-new-2
+33s tap اعقد المجلس
+33s shot m-new-sure
+33s back
+33s pdf failed: java.lang.IllegalStateException: document is closed! [android.graphics.pdf.PdfDocument.throwIfClosed(PdfDocument.java:228), android.graphics.pdf.PdfDocument.startPage(PdfDocument.java:116), app.waqti.thameen.WalkTest.majlis(WalkTest.kt:305), java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103), org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)]
+0s shot opening-12
+1s shot opening-24
+1s shot opening-36
+2s shot opening-48
+2s shot opening-60
+3s shot opening-72
+4s shot opening-84
+4s shot opening-96
+5s wait نقرأ الكتاب معًا
+5s shot intro-initiative
+5s tap التالي
+6s wait مقهى ومكتبة في إربد
+6s shot intro-place
+6s tap التالي
+6s wait ماذا تحب أن تقرأ؟
+6s shot intro-likes
+7s tap التالي
+7s wait أي قارئ أنت؟
+7s shot intro-reader
+7s tap التالي
+8s wait كم من الوقت تريد أن تقرأ
+8s shot welcome
+8s tap ابدأ
+8s shot today-new
+9s shot today-new-2
+9s tap المكتبة
+9s wait كتابًا
+9s shot library
+10s shot library-2
+10s shot library-3
+10s look الرقائق والآداب
+13s tap الرقائق والآداب
+13s shot hall
+14s tap عرض القائمة
+14s shot hall-list
+14s tap قصير
+14s tap رتّب الكتب
+14s tap الأقصر أولًا
+15s shot hall-short
+15s back
+16s tap اختر لي كتابًا
+16s shot choose
+16s tap اقترح غيره
+16s tap الحديث الشريف
+16s tap متوسط
+17s shot choose-2
+17s back
+18s tap كتاب أو مؤلف أو عبارة
+18s shot search-near
+18s tap مسح
+18s shot search-title
+18s tap داخل النصوص
+19s wait ابن الجوزي
+19s shot search-text
+19s back
+19s look قيمة الوقت
+20s tap قيمة الوقت
+20s shot path
+20s tap قيمة الزمن عند العلماء
+20s wait زمن القراءة
+20s shot book
+20s tap عن الكتاب
+21s shot book-about
+21s tap اقرأ
+21s shot cover-opening
+22s shot first-look
+22s tap ابدأ القراءة
+22s shot leaf-first
+23s shot leaf-curl
+24s gpu canvas true
+24s gpu sync 0
+28s shot leaf-page
+29s gpu canvas true
+29s gpu sync 0
+29s shot reader-tools
+30s tap المظهر
+30s shot reader-look
+30s tap ليل
+30s tap الخط
+30s tap شهرزاد
+31s back
+31s shot leaf-night
+32s tap الفهرس
+32s shot reader-contents
+32s back
+32s tap بحث
+33s tap كامل الكتاب عبر الإنترنت
+33s tap ابحث
+33s wait ص 
+33s shot reader-search
+33s back
+34s shot picked
+34s tap معنى وبحث
+34s shot word
+35s tap المعاجم
+39s shot word-lexicon
+39s tap الجملة
+39s shot sentence
+40s tap لون ٢
+40s shot highlighted
+40s tap اسأل عن هذه الصفحة
+41s shot ask-sheet
+41s tap قارن بكتب أخرى
+41s shot ask-compare
+41s tap أدوات أخرى
+42s tap اختبر فهمي
+42s shot ask-quiz
+42s shot ask-quiz-right
+42s back
+43s shot ruler-warm
+43s shot flow
+44s tap أغلق الكتاب
+44s shot harvest
+45s tap تمّ
+45s shot book-started
+45s tap خطة ختم
+45s shot plan
+46s tap ابدأ الخطة
+46s tap إلى رف
+46s tap أنشئ الرف
+46s shot rack
+47s back
+47s back
+47s back
+47s tap اسأل
+47s shot ask
+48s tap معنى كلمة
+48s shot ask-start
+48s tap معنى كلمة
+49s shot ask-2
+49s shot ask-typing
+49s tap اسأل الكتب: شرف الزمان
+49s shot ask-waiting
+50s shot ask-live
+50s live nothing
+50s look افتح الكتاب
+50s tap افتح الكتاب
+51s shot arrived
+51s tap أغلق الكتاب
+52s back
+52s tap مسح
+52s look ما حكم صيام الست
+52s tap ما حكم صيام الست
+53s shot answer
+53s shot answer-2
+53s shot answer-3
+53s back
+53s look أنا مرضع وخفت
+53s tap أنا مرضع وخفت
+54s shot found
+54s shot found-2
+54s shot found-3
+54s tap أبلغ عن خطأ في هذا الجواب
+54s shot flag-answer
+55s back
+55s back
+55s look مرضع في السفر
+55s tap مرضع في السفر
+55s shot found-near
+55s back
+56s tap اليوم
+56s tap أكمل
+57s shot bukhari
+61s shot narrator
+62s back
+62s tap أغلق الكتاب
+66s shot today
+67s shot today-2
+67s shot today-3
+68s shot today-4
+68s tap المكتبة
+68s shot library-used
+68s tap الساعة
+68s shot focus
+69s tap أي كتاب تقرأ؟
+69s shot focus-book
+69s back
+70s tap خيارات الجلسة
+70s shot focus-more
+70s back
+70s shot focus-turning
+71s shot focus-turning-2
+73s shot focus-running
+74s tap رجوع
+74s shot dock-running
+74s tap حسابي
+74s shot account
+74s look وِردي اليومي
+75s tap وِردي اليومي
+75s shot goal
+75s back
+75s look احفظ نسخة احتياطية
+75s shot account-2
+75s tap ادخل أو أنشئ حسابًا
+76s tap حساب جديد
+76s shot register
+76s back
+77s tap رحلتي وأوسمتي
+77s shot journey
+77s shot journey-2
+77s tap الأوسمة
+78s shot journey-3
+78s tap خزانتي
+78s shot journey-4
+79s tap ساعة الذهب
+79s shot road
+79s back
+80s back
+80s tap مجلس القراءة
+80s shot council-guest
+80s back
+81s look مقتطفاتي
+81s tap مقتطفاتي
+81s shot quotes
+81s tap صيد الخاطر  ٢
+81s tap لون ٢
+81s shot quotes-one
+82s tap ينبغي للإنسان
+82s tap احذف المقتطف
+82s shot undo
+82s tap تراجع
+82s back
+83s shot account-dark
+83s tap اليوم
+83s shot today-dark
+83s tap المكتبة
+84s shot library-dark
+84s tap اسأل
+84s shot ask-dark
+84s shot harvest-goal

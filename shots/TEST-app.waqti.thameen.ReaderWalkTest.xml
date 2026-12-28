@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.ReaderWalkTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:33.389Z" hostname="runnervmdxvd2" time="36.264">
+  <properties/>
+  <testcase name="timeIsCountedHonestly" classname="app.waqti.thameen.ReaderWalkTest" time="4.385"/>
+  <testcase name="sessionSurvivesReopenAndPause" classname="app.waqti.thameen.ReaderWalkTest" time="0.115"/>
+  <testcase name="inkReachesTheEndOfASpreadLine" classname="app.waqti.thameen.ReaderWalkTest" time="0.195"/>
+  <testcase name="coloursDoNotMix" classname="app.waqti.thameen.ReaderWalkTest" time="0.081"/>
+  <testcase name="readLocalBook" classname="app.waqti.thameen.ReaderWalkTest" time="31.486"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

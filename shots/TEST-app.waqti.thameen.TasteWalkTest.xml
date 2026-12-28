@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.TasteWalkTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:01:18.085Z" hostname="runnervmdxvd2" time="26.824">
+  <properties/>
+  <testcase name="anAccountWithReadingIsAsked" classname="app.waqti.thameen.TasteWalkTest" time="12.714"/>
+  <testcase name="aNewAccountReceivesHisReading" classname="app.waqti.thameen.TasteWalkTest" time="2.431"/>
+  <testcase name="newReader" classname="app.waqti.thameen.TasteWalkTest" time="1.941"/>
+  <testcase name="small" classname="app.waqti.thameen.TasteWalkTest" time="2.401"/>
+  <testcase name="readerAsksForThem" classname="app.waqti.thameen.TasteWalkTest" time="5.301"/>
+  <testcase name="afterSigningIn" classname="app.waqti.thameen.TasteWalkTest" time="2.036"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

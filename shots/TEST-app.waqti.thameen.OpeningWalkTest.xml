@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.OpeningWalkTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:01:13.204Z" hostname="runnervmdxvd2" time="28.242">
+  <properties/>
+  <testcase name="tablet" classname="app.waqti.thameen.OpeningWalkTest" time="12.345"/>
+  <testcase name="phone" classname="app.waqti.thameen.OpeningWalkTest" time="4.789"/>
+  <testcase name="compact" classname="app.waqti.thameen.OpeningWalkTest" time="3.354"/>
+  <testcase name="landscape" classname="app.waqti.thameen.OpeningWalkTest" time="3.647"/>
+  <testcase name="sameDayReturnsToTodayWithoutPromptingAgain" classname="app.waqti.thameen.OpeningWalkTest" time="0.602"/>
+  <testcase name="aTouchNeverCutsItShort" classname="app.waqti.thameen.OpeningWalkTest" time="3.505"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

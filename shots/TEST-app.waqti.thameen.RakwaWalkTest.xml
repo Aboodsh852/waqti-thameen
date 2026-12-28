@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.RakwaWalkTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:45.182Z" hostname="runnervmdxvd2" time="20.037">
+  <properties/>
+  <testcase name="tablet" classname="app.waqti.thameen.RakwaWalkTest" time="7.479"/>
+  <testcase name="factsFromTheServer" classname="app.waqti.thameen.RakwaWalkTest" time="1.949"/>
+  <testcase name="night" classname="app.waqti.thameen.RakwaWalkTest" time="2.51"/>
+  <testcase name="phone" classname="app.waqti.thameen.RakwaWalkTest" time="5.322"/>
+  <testcase name="small" classname="app.waqti.thameen.RakwaWalkTest" time="2.777"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

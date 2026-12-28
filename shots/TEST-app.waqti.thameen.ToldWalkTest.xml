@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.ToldWalkTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:01:16.128Z" hostname="runnervmdxvd2" time="14.29">
+  <properties/>
+  <testcase name="anEstateIsToldInFull" classname="app.waqti.thameen.ToldWalkTest" time="8.176"/>
+  <testcase name="nothingOpensWithoutAPlace" classname="app.waqti.thameen.ToldWalkTest" time="0.168"/>
+  <testcase name="theTableOfHeirsIsSetByTouch" classname="app.waqti.thameen.ToldWalkTest" time="1.016"/>
+  <testcase name="everyKindOfAnswer" classname="app.waqti.thameen.ToldWalkTest" time="4.83"/>
+  <testcase name="theHeirsReachTheServerAsTheyWereSet" classname="app.waqti.thameen.ToldWalkTest" time="0.1"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

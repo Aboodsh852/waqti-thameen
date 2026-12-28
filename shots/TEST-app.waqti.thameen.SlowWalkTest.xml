@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.SlowWalkTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:45.881Z" hostname="runnervmdxvd2" time="13.822">
+  <properties/>
+  <testcase name="newReaderOnALostLine" classname="app.waqti.thameen.SlowWalkTest" time="13.822"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

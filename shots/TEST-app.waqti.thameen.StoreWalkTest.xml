@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.StoreWalkTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:42.268Z" hostname="runnervmdxvd2" time="30.99">
+  <properties/>
+  <testcase name="largeTablet" classname="app.waqti.thameen.StoreWalkTest" time="14.888"/>
+  <testcase name="smallTablet" classname="app.waqti.thameen.StoreWalkTest" time="6.961"/>
+  <testcase name="newReader" classname="app.waqti.thameen.StoreWalkTest" time="1.541"/>
+  <testcase name="phone" classname="app.waqti.thameen.StoreWalkTest" time="7.599"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

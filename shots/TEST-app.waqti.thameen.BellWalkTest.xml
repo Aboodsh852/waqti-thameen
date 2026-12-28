@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.BellWalkTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:57.790Z" hostname="runnervmdxvd2" time="15.712">
+  <properties/>
+  <testcase name="twoBellsForOneHourSpeakOnce" classname="app.waqti.thameen.BellWalkTest" time="4.211"/>
+  <testcase name="theEndIsToldOnceAndOnlyWhenItCame" classname="app.waqti.thameen.BellWalkTest" time="0.152"/>
+  <testcase name="theFirstSessionAsksOnceAndGoesOn" classname="app.waqti.thameen.BellWalkTest" time="6.079"/>
+  <testcase name="aSessionCutByARestartDoesNotSilenceTheDaysAfterIt" classname="app.waqti.thameen.BellWalkTest" time="0.653"/>
+  <testcase name="theDailyBellComesBackWhateverDropsIt" classname="app.waqti.thameen.BellWalkTest" time="0.458"/>
+  <testcase name="whatIsKeptIsWhatTheReaderSees" classname="app.waqti.thameen.BellWalkTest" time="0.137"/>
+  <testcase name="eachNotificationOpensItsOwnPageOnce" classname="app.waqti.thameen.BellWalkTest" time="0.192"/>
+  <testcase name="aClosedChannelIsNotCalledOpen" classname="app.waqti.thameen.BellWalkTest" time="0.032"/>
+  <testcase name="aRestartKeepsTheSessionAndItsEnd" classname="app.waqti.thameen.BellWalkTest" time="0.112"/>
+  <testcase name="anotherAccountLeavesNothingBehind" classname="app.waqti.thameen.BellWalkTest" time="0.135"/>
+  <testcase name="theSettingSaysWhatThePhoneAllows" classname="app.waqti.thameen.BellWalkTest" time="1.793"/>
+  <testcase name="theReminderFollowsWhatWasRead" classname="app.waqti.thameen.BellWalkTest" time="0.037"/>
+  <testcase name="aReaderBeforeTheClockHearsOneBell" classname="app.waqti.thameen.BellWalkTest" time="0.062"/>
+  <testcase name="whoeverIsReadingIsNotReminded" classname="app.waqti.thameen.BellWalkTest" time="0.033"/>
+  <testcase name="aPhoneThatStopsSleepingAppsSaysWhereToAllowThem" classname="app.waqti.thameen.BellWalkTest" time="1.419"/>
+  <testcase name="theBreakTellsItsEndToo" classname="app.waqti.thameen.BellWalkTest" time="0.205"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

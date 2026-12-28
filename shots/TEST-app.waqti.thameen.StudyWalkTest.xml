@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.waqti.thameen.StudyWalkTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T19:00:41.660Z" hostname="runnervmdxvd2" time="11.657">
+  <properties/>
+  <testcase name="studyArchivesAreSeparateAndLegacyIsOptIn" classname="app.waqti.thameen.StudyWalkTest" time="6.004"/>
+  <testcase name="cancelledMissesAndClockDataDoNotCrossProfiles" classname="app.waqti.thameen.StudyWalkTest" time="0.13"/>
+  <testcase name="noChargeOnCachedOrRepeatedEmptyQueries" classname="app.waqti.thameen.StudyWalkTest" time="2.626"/>
+  <testcase name="findLocalEvidenceWithoutAsking" classname="app.waqti.thameen.StudyWalkTest" time="2.897"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
