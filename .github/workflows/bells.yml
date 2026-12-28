@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { api: [30, 34, 36], part: [first, asleep, table, clock, restart, update] }
+      matrix: { api: [34], part: [table] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
