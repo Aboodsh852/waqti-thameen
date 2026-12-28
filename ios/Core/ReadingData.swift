@@ -234,6 +234,7 @@ enum Route: Hashable {
     case centuries
     case browse(String, [Int], Int?)
     case shelf
+    case choose
     case ask(StudyPrompt, localApproved: Bool = false)
     case askBook(Book?)
     case history

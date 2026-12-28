@@ -58,6 +58,7 @@ private extension Store {
 struct JourneyView: View {
     @EnvironmentObject private var store: Store
     @State private var share: ShareItem?
+    @State private var tab = 0
     private var totals: ReadingTotals { store.totals }
 
     var body: some View {
@@ -71,24 +72,26 @@ struct JourneyView: View {
         } content: {
             Facts([(durationText(totals.minutes), "قرأت"), (ar(totals.streak), unit(totals.streak, "أيام متتابعة", "يومًا متتابعًا", "يوم متتابع")),
                    (ar(totals.pages), unit(totals.pages, "صفحات", "صفحة")), (ar(store.finished), unit(store.finished, "ختمات", "ختمة"))]).tile(Ink.parchment)
-            GlassCabinet()
-            SkyCollection()
-            ReadingWeek(inJourney: true)
-            details
-            ReadingCalendar()
-            fields
-            Heading("الأوسمة   \(ar(medals.filter(\.obtained).count)) من \(ar(medals.count))")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 102, maximum: 164), spacing: 10)], spacing: 10) {
-                ForEach(medals) { medal in MedalTile(medal: medal) }
+            Segments(["قراءتي", "الأوسمة", "خزانتي"], tab) { tab = $0 }
+            switch tab {
+            case 1: MedalBoard(medals: medals)
+            case 2:
+                GlassCabinet()
+                SkyCollection()
+            default:
+                ReadingWeek(inJourney: true)
+                details
+                ReadingCalendar()
+                fields
             }
         }.sheet(item: $share) { ActivitySheet(item: $0) }
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
-            stat("flame", "أطول تتابع", "\(ar(totals.longest)) يوم")
+            stat("flame", "أطول تتابع", daysNamed(totals.longest))
             stat("timer", "أطول جلسة", durationText(store.data.int("longest") / 60))
-            stat("calendar", "أيام قرأت فيها", ar(totals.days))
+            stat("calendar", "أيام قرأت فيها", daysNamed(totals.days))
             stat("clock.badge.checkmark", "أفضل يوم", minutesName(totals.best))
             if store.speed > 0 { stat("bolt", "سرعتك التقريبية", "\(ar(store.speed)) كلمة في الدقيقة") }
             Text(totals.graceUsed ? "حُفظ تتابعك بيوم السماح الأسبوعي." : "فاتك يوم؟ لك يوم سماح كل أسبوع، فلا ينقطع التتابع.")
@@ -142,6 +145,42 @@ struct JourneyView: View {
     }
 }
 
+/// The nearest medal first, then those the reader has, then those that wait.
+private struct MedalBoard: View {
+    @EnvironmentObject private var store: Store
+    let medals: [Medal]
+    private let columns = [GridItem(.adaptive(minimum: 102, maximum: 164), spacing: 10)]
+
+    var body: some View {
+        let got = medals.filter(\.obtained)
+        let waiting = medals.filter { !$0.obtained }
+        if let near = waiting.first {
+            HStack(spacing: 15) {
+                Image(systemName: near.icon).font(.system(size: 25)).foregroundColor(Ink.honey).frame(width: 58, height: 58)
+                    .background(.white.opacity(0.12), in: Circle()).overlay(Circle().stroke(Ink.leaf, lineWidth: 1.4))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("أقرب وسام إليك").font(.waqti(13, bold: true)).foregroundColor(Ink.honey)
+                    Text(near.title).font(.titleInk(21)).foregroundColor(.white)
+                    Text(near.line).font(.waqti(14)).foregroundColor(.white.opacity(0.88))
+                    Meter(fraction: near.progress, color: Ink.gold).padding(.top, 5)
+                    Text("\(ar(near.count)) من \(ar(near.target))").font(.waqti(13)).foregroundColor(.white.opacity(0.88))
+                }
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(NightSky(horizon: 0.84, glowX: 0.3, style: store.sky, words: NightSky.allWords, moon: nil))
+            .clipShape(RoundedRectangle(cornerRadius: 24)).accessibilityElement(children: .combine)
+        }
+        if !got.isEmpty {
+            Heading("نلتها  ·  \(ar(got.count)) من \(ar(medals.count))")
+            LazyVGrid(columns: columns, spacing: 10) { ForEach(got) { medal in MedalTile(medal: medal) } }
+        }
+        if waiting.count > 1 {
+            Heading("تنتظرك")
+            LazyVGrid(columns: columns, spacing: 10) { ForEach(waiting.dropFirst()) { medal in MedalTile(medal: medal) } }
+        }
+    }
+}
+
 private struct MedalTile: View {
     let medal: Medal
     var body: some View {
@@ -168,20 +207,24 @@ private struct MedalTile: View {
 
 private struct GlassCabinet: View {
     @EnvironmentObject private var store: Store
-    @State private var studio = false
+    @State private var studio: Sample?
+    private struct Sample: Identifiable { let first: Int?; var id: Int { first ?? -1 } }
+
     var body: some View {
+        let feats = store.feats
         Heading("خزانة الساعات  ·  \(ar(store.grains)) حبّة")
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(GlassFinish.displayed) { glass in
-                    let unlocked = glass.threshold <= store.grains
+                    let prize = Prize.of("g\(glass.id)")
+                    let unlocked = store.owns(prize.key)
                     let selected = glass.id == store.glass
                     Button {
                         if unlocked {
                             store.set("glass", glass.id)
                             Sensory.shared.tap()
                             store.show("وُضعت «\(glass.name)» في صفحتك الرئيسية")
-                        } else { store.show("بقي \(ar(glass.threshold - store.grains)) حبّة لفتحها") }
+                        } else { studio = Sample(first: glass.id) }
                     } label: {
                         VStack(spacing: 6) {
                             Hourglass(kind: glass.id, material: store.readingSand, fraction: 0.45).frame(width: 76, height: 123)
@@ -190,18 +233,22 @@ private struct GlassCabinet: View {
                             HStack(spacing: 5) {
                                 if !unlocked { Image(systemName: "lock.fill") }
                                 if selected { Image(systemName: "checkmark.circle.fill") }
-                                Text(unlocked ? (selected ? "في صفحتك" : "اخترها") : ar(glass.threshold))
+                                Text(unlocked ? (selected ? "في صفحتك" : "اخترها") : ar(Int(prize.fraction(feats) * 100)) + "٪")
                             }.font(.waqti(13)).foregroundColor(Ink.honey)
                         }.padding(.vertical, 14).frame(width: 116)
                             .background(NightSky()).clipShape(RoundedRectangle(cornerRadius: 21))
                             .overlay(RoundedRectangle(cornerRadius: 21).stroke(Ink.leaf, lineWidth: selected ? 3 : 0))
-                    }.buttonStyle(Pressed())
+                    }.buttonStyle(Pressed()).accessibilityIdentifier("cabinet.\(glass.id)")
                 }
             }.padding(3)
         }
-        NextGlass()
-        ActionButton("الساعات والرمل", "hourglass") { studio = true }
-            .sheet(isPresented: $studio) { ClockStudio { studio = false } }
+        if let next = store.nearestPrize(feats) {
+            Text("أقرب ما يُفتح لك").font(.waqti(15)).foregroundColor(Ink.muted)
+            Road(prize: next, feats: feats)
+        }
+        Text("كلما علت الساعة طال طريقها. وما فتحته يبقى لك.").font(.waqti(14)).foregroundColor(Ink.muted)
+        ActionButton("الساعات والرمل", "hourglass") { studio = Sample(first: nil) }
+            .sheet(item: $studio) { sample in ClockStudio(first: sample.first) { studio = nil } }
     }
 }
 
@@ -210,31 +257,11 @@ struct NextGlass: View {
     var dark = false
 
     var body: some View {
-        let total = store.totals.minutes
-        let grains = store.grains
-        let sky = ReadingSky.all.first { $0.minutes > total }
-        let sand = SandMaterial.all.first { $0.minutes > total }
-        let glass = GlassFinish.displayed.first { $0.threshold > grains }
-        let room = glass.map { $0.threshold - grains } ?? Int.max
-        if let sand, sand.minutes - total <= room && sand.minutes < (sky?.minutes ?? Int.max) {
-            let previous = SandMaterial.all[sand.id - 1].minutes
-            label("بقي \(minutesName(sand.minutes - total)) لفتح «\(sand.name)»",
-                  fraction: Double(total - previous) / Double(sand.minutes - previous))
-        } else if let sky, sky.minutes - total <= room {
-            let previous = ReadingSky.all[sky.id - 1].minutes
-            label("بقي \(minutesName(sky.minutes - total)) لفتح «\(sky.name)»",
-                  fraction: Double(total - previous) / Double(sky.minutes - previous))
-        } else if let glass {
-            let previous = GlassFinish.displayed.last { $0.threshold < glass.threshold }?.threshold ?? 0
-            label("بقي \(ar(glass.threshold - grains)) حبّة لفتح «\(glass.name)»",
-                  fraction: Double(grains - previous) / Double(glass.threshold - previous))
-        }
-    }
-
-    private func label(_ text: String, fraction: Double) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(text).font(.waqti(14)).foregroundColor(dark ? .white : Ink.muted)
-            Meter(fraction: fraction, color: dark ? Color(rgb: 0x88E5CF) : Ink.teal)
+        if let next = store.nextPrize {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(next.text).font(.waqti(14)).foregroundColor(dark ? .white : Ink.muted)
+                Meter(fraction: next.fraction, color: dark ? Color(rgb: 0x88E5CF) : Ink.teal)
+            }
         }
     }
 }

@@ -27,7 +27,7 @@ internal val missing = mapOf("words" to "لا كلمة غريبة في هذه ا
 private fun heading(r: Reply) = when (r.kind) {
     "quran" -> "من المصحف وتفاسيره"
     "hadith" -> if (r.hadith.isNotBlank()) "معنى الحديث" else "أحاديث الصفحة"
-    "saying" -> if (r.grade.isNotBlank() || r.points.any { it.kind == "grade" }) "ما قاله أهل الحديث" else "من قائلها؟"
+    "saying" -> if (r.grade.isNotBlank() || r.points.any { it.kind == "grade" }) "ما قاله أهل الحديث" else if (r.saying.isBlank() && r.level != "sure") "مواضع قريبة من بحثك" else "من قائلها؟"
     "people" -> "ترجمته"
     "words" -> "معناها"
     "summary" -> "زبدة الصفحة بلفظها"

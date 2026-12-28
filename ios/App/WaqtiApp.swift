@@ -39,7 +39,19 @@ final class WaqtiDelegate: NSObject, UIApplicationDelegate, ObservableObject, UN
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Self.current = self
         return true
+    }
+
+    fileprivate static weak var current: WaqtiDelegate?
+
+    /// A long press on the icon: read on, the clock, a question, or a book to begin.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem { destination = item.type }
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = QuickActions.self
+        return configuration
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -58,6 +70,14 @@ final class WaqtiDelegate: NSObject, UIApplicationDelegate, ObservableObject, UN
     }
 }
 
+final class QuickActions: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ scene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        WaqtiDelegate.current?.destination = item.type
+        completionHandler(true)
+    }
+}
+
 struct Root: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var delegate: WaqtiDelegate
@@ -67,6 +87,7 @@ struct Root: View {
     @State private var importError = ""
     @State private var importing = false
     @State private var initialized = false
+    @State private var typing = false
 
     private var welcome: Bool {
         !welcomed && !store.data.flag("hello") && store.totals.minutes == 0 && !store.logged
@@ -85,7 +106,10 @@ struct Root: View {
             NavigationStack(path: $store.path) {
                 MainTabs()
                     .id(store.owner)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { Dock() }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { if !typing { Dock() } }
+                    // the keyboard needs the room, and nobody changes the page while typing
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { route in
                         Destination(route: route)
@@ -104,7 +128,7 @@ struct Root: View {
                 }).transition(.opacity).zIndex(4)
             }
             if let harvest = store.harvest, !store.focusVisible {
-                HarvestView(harvest: harvest) { store.harvest = nil }
+                HarvestView(harvest: harvest) { store.harvest = nil; store.won = [] }
                     .transition(.opacity).zIndex(5)
             }
             if !store.notice.isEmpty {
@@ -141,6 +165,14 @@ struct Root: View {
             }
         }
         .onChange(of: delegate.destination) { _ in deliver() }
+        // what the reader has earned is written at once, and told when the book is closed
+        .task(id: store.feats) { store.settle() }
+        .task(id: news) {
+            guard !news.isEmpty else { return }
+            do { try await Task.sleep(for: .milliseconds(900)) } catch { return }
+            store.show("فُتح لك " + news + "، وتجده في رحلتي")
+            store.won = []
+        }
         .onChange(of: phase) { state in
             if state == .active {
                 if initialized && !store.isPreview {
@@ -188,6 +220,12 @@ struct Root: View {
             Reminders.updateDaily(store)
             await store.refresh(force: true)
         }
+    }
+
+    private var news: String {
+        if case .read? = store.path.last { return "" }
+        guard store.harvest == nil, !store.focusVisible, !opening, !welcome else { return "" }
+        return store.won.map { "«\($0.name)»" }.joined(separator: " و")
     }
 
     private func deliver() {
@@ -240,6 +278,7 @@ struct Destination: View {
         case .centuries: CenturiesView()
         case .browse(let label, let cats, let century): BrowseView(title: label, categories: cats, century: century)
         case .shelf: ShelfView()
+        case .choose: ChooseView()
         case .ask(let q, let approved): AnswerView(prompt: q, localApproved: approved).id(route)
         case .askBook(let b): AskView(draft: $question, only: b, inner: true)
         case .history: HistoryView()

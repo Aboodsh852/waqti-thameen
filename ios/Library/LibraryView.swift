@@ -35,6 +35,7 @@ struct LibraryView: View {
             ActionButton("افتح ملفًا", "doc.badge.plus") { store.importing = true }
             ActionButton(store.quotes.isEmpty ? "مقتطفاتي" : "مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
         }
+        if store.ready { ChooseLine() }
         if !store.books.isEmpty {
             Heading("على رفّك", more: "كتبي") { store.push(.shelf) }
             BookRail(books: Array((store.recent + store.books).unique().prefix(18)), resume: true)

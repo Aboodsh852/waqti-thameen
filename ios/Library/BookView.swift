@@ -95,6 +95,19 @@ struct BookView: View {
             Text(store.done(book) ? "ختمت هذا الكتاب" : "وصلت إلى الصفحة \(ar(store.position(book) + 1)) من \(ar(store.total(book)))")
                 .font(.waqti(14)).foregroundColor(Ink.muted)
         }
+        if store.plan(book) == nil, count > 0, !store.done(book), !book.paper {
+            let left = max(1, count - store.position(book))
+            let days = Pick.days(Pick.minutes(pages: left, pace: store.pace(book)), goal: store.goal)
+            Button { pane = .plan } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "hourglass")
+                    Text("بوِردك " + (store.progress(book) > 0 ? "تختم ما بقي في " : "تختمه في ") + Pick.daysText(days))
+                        .font(.waqti(15, bold: true)).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").font(.caption)
+                }.foregroundColor(Ink.brass).tile(Ink.parchment, radius: 24, padding: 13)
+            }.buttonStyle(Pressed())
+        }
         if let plan = store.plan(book), let goal = store.target(book) {
             RowAction(icon: "calendar", title: "هدف اليوم حتى ص \(ar(goal + 1))",
                       detail: "موعد الختم " + Day.label(plan.finish, format: "d MMMM yyyy")) { pane = .plan }

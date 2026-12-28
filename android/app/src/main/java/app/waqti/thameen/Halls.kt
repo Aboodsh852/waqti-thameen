@@ -57,6 +57,7 @@ fun Halls(import: () -> Unit) {
                 }
             }
         }
+        if (s.ready) item { Box(side.padding(top = 12.dp)) { ChooseLine() } }
         if (shelf.isNotEmpty()) item {
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(13.dp)) {
                 Box(side) { Section("على رفّك", "كتبي") { n.open("shelf") } }
@@ -125,6 +126,10 @@ private fun Centuries() {
     }
 }
 
+private val orders = listOf("ترتيب المكتبة", "الأقدم أولًا", "الأقصر أولًا", "أبجديًّا")
+/** طول الكتاب كما في «اختر لي كتابًا». ما لا يُعرف طوله لا يُصنَّف. */
+fun sizeOf(b: Book) = if (b.volumes > 1) 3 else if (b.length == 0) 0 else lengthClass(bookMinutes(b.length))
+
 private fun sort(list: List<Book>, how: Int) = when (how) {
     0 -> list
     1 -> list.sortedBy { if (it.death == 0) 9999 else it.death }
@@ -141,7 +146,10 @@ fun HallPage(index: Int, age: Boolean) {
     var cat by rememberSaveable { mutableIntStateOf(if (age || cats.size > 1) 0 else cats[0]) }
     var order by rememberSaveable { mutableIntStateOf(if (age) 1 else 0) }
     var lines by rememberSaveable { mutableStateOf(false) }
-    val books = remember(s.ready, cat, order) { sort(Shamela.rows.filter { (if (age) century(it.death) == index else it.cat in cats) && (cat == 0 || it.cat == cat) }, order) }
+    var length by rememberSaveable { mutableIntStateOf(0) }
+    var ordering by remember { mutableStateOf(false) }
+    val books = remember(s.ready, cat, order, length) { sort(Shamela.rows.filter { (if (age) century(it.death) == index else it.cat in cats) && (cat == 0 || it.cat == cat) && (length == 0 || sizeOf(it) == length) }, order) }
+    if (ordering) Sheet("رتّب الكتب", { ordering = false }) { Column { orders.forEachIndexed { i, t -> Line(null, t, if (i == order) "✓" else "", last = i == orders.lastIndex) { order = i; ordering = false } } } }
     val grid = rememberLazyGridState()
     val far = with(LocalDensity.current) { 90.dp.roundToPx() }
     Strip { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > far }
@@ -156,9 +164,13 @@ fun HallPage(index: Int, age: Boolean) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column((if (lines) Modifier else Modifier.layoutWide(12.dp)).padding(bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
                 if (cats.size > 1) LazyRow(fill, contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(listOf(0) + cats) { c -> Chip(if (c == 0) "الكل" else categories[c], c == cat) { cat = c } } }
-                Row(side.press { order = (order + 1) % 4 }.semantics(true) { contentDescription = "غيّر الترتيب" }.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Icon(I.Filter, null, Modifier.size(17.dp), P.amber); Txt(listOf("ترتيب المكتبة", "الأقدم أولًا", "الأقصر أولًا", "أبجديًّا")[order], 13, P.amber, true)
+                Row(fill.horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Row(Modifier.press { ordering = true }.semantics(true) { contentDescription = "رتّب الكتب، " + orders[order] }.background(P.cream, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                        Icon(I.Filter, null, Modifier.size(16.dp), P.amber); Txt(orders[order], 13, P.amber, true, lines = 1); Icon(I.ExpandMore, null, Modifier.size(15.dp), P.amber)
+                    }
+                    lengths.forEachIndexed { i, t -> Chip(t, i == length) { length = i } }
                 }
+                if (books.isEmpty() && s.ready) Txt("لا كتب بهذا الطول هنا. جرّب طولًا آخر.", 14, P.muted, mod = side.padding(vertical = 10.dp))
             }
         }
         items(books, key = { it.id }) { b ->
@@ -311,11 +323,11 @@ fun MyShelf(import: () -> Unit) {
 val inks = listOf(Color(0xffF0CF78), Color(0xff8FCFCB), Color(0xffD9E7B0), Color(0xffF2C6A0))
 
 @Composable
-fun QuoteTile(q: org.json.JSONObject) {
+fun QuoteTile(q: org.json.JSONObject, lines: Int = 7) {
     val n = nav
     val line = inks[q.optInt("c").coerceIn(0, 3)]
     Column(fill.press { n.ask("quote", text = q.optString("i")) }.background(P.cream, RoundedCornerShape(20.dp)).padding(horizontal = 17.dp, vertical = 14.dp), Arrangement.spacedBy(6.dp)) {
-        Excerpt(q.optString("x"), 18, 7, 1.85f)
+        Excerpt(q.optString("x"), 18, lines, 1.85f)
         if (q.optString("k").isNotBlank()) Txt(q.optString("k"), 14, P.link)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(line, CircleShape)); Txt(listOf(q.optString("t"), q.optString("n")).filter { it.isNotBlank() }.joinToString("، "), 12, P.amber, lines = 1)
@@ -329,16 +341,44 @@ fun Quotes() {
     val s = lib
     val n = nav
     var q by rememberSaveable { mutableStateOf("") }
-    val shown = if (q.isBlank()) s.quotes else normalize(q).let { k -> s.quotes.filter { normalize(it.optString("x") + it.optString("k") + it.optString("t")).contains(k) } }
+    var ink by rememberSaveable { mutableIntStateOf(-1) }
+    var from by rememberSaveable { mutableStateOf("") }
+    val used = remember(s.quotes) { s.quotes.map { it.optInt("c").coerceIn(0, 3) }.toSet().sorted() }
+    // الكتب بحسب ما أُخذ منها، والأكثر أولًا
+    val sources = remember(s.quotes) { s.quotes.groupBy { it.optString("b") }.map { (id, l) -> Triple(id, l.first().optString("t"), l.size) }.sortedByDescending { it.third } }
+    LaunchedEffect(used, sources) { if (ink !in used) ink = -1; if (sources.none { it.first == from }) from = "" }
+    val shown = s.quotes.filter { (ink < 0 || it.optInt("c") == ink) && (from.isEmpty() || it.optString("b") == from) }
+        .let { all -> if (q.isBlank()) all else normalize(q).let { k -> all.filter { normalize(it.optString("x") + it.optString("k") + it.optString("t")).contains(k) } } }
     val list = rememberLazyListState()
     Strip(list)
     LazyColumn(Modifier.fillMaxSize().background(P.bg), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Crown("مقتطفاتي", extra = { if (s.quotes.isNotEmpty()) Round(I.Share, "صدّر المقتطفات", Color.White, Color.White.copy(.13f)) { shareText(ctx, s.quotes.joinToString("\n\n") { x -> "«${x.optString("x")}»\n${listOf(x.optString("t"), x.optString("a"), x.optString("n")).filter { it.isNotBlank() }.joinToString("، ")}" + (x.optString("k").takeIf { it.isNotBlank() }?.let { "\nخاطرتي: $it" } ?: "") }) } }) }
         if (s.due().isNotEmpty()) item { Box(side) { Big("راجع ${ar(s.due().size)} اليوم", I.Cards, kind = 2) { n.open("review") } } }
         if (s.quotes.size > 4) item { Box(side) { Field(q, "ابحث في مقتطفاتك", icon = I.Search) { q = it } } }
+        if (sources.size > 1 || used.size > 1) item {
+            Column(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(10.dp)) {
+                if (sources.size > 1) Row(fill.horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp), Arrangement.spacedBy(8.dp)) {
+                    Chip("كل الكتب", from.isEmpty()) { from = "" }
+                    sources.take(20).forEach { (id, title, n) -> Chip(title.substringBefore(" - ").take(26) + "  " + ar(n), from == id) { from = if (from == id) "" else id } }
+                }
+                if (used.size > 1) Row(side, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Txt("اللون", 13, P.muted, mod = Modifier.padding(end = 4.dp))
+                    used.forEach { i -> Inkwell(i, ink == i) { ink = if (ink == i) -1 else i } }
+                }
+            }
+        }
+        if (s.quotes.isNotEmpty() && shown.isEmpty()) item { Txt("لا مقتطفات بهذا الاختيار.", 15, P.muted, mod = side) }
         if (s.quotes.isEmpty()) item { Txt("أثناء القراءة اضغط مطوّلًا ثم اسحب إصبعك لتحدّد ما شئت، واختر لونًا فيُحفظ هنا مع اسم الكتاب ورقم الصفحة.", 15, P.muted, mod = side) }
         items(shown, key = { it.optString("i") }) { Box(side) { QuoteTile(it) } }
         item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
+    }
+}
+
+/** دائرة لون، ومساحة لمسها أوسع منها. */
+@Composable
+private fun Inkwell(i: Int, on: Boolean, act: () -> Unit) {
+    Box(Modifier.size(44.dp).press(act = act).semantics { contentDescription = "لون " + ar(i + 1); selected = on }, Alignment.Center) {
+        Box(Modifier.size(30.dp).then(if (on) Modifier.border(2.dp, P.link, CircleShape) else Modifier).padding(4.dp).background(inks[i], CircleShape))
     }
 }
 
@@ -419,6 +459,16 @@ fun BookPage(b: Book) {
         if (pages > 0) item {
             val pace = s.pace(b).let { if (it > 0) it else 75 }
             Box(side) { Facts(ar(pages) to unit(pages, "صفحات", "صفحة"), hours((pages.toLong() * pace / 60).toInt().coerceAtLeast(1)) to "زمن القراءة", (if (s.int("bs-" + b.id) >= 60) hours(s.int("bs-" + b.id) / 60) to "قرأت فيه" else if (b.death > 0) ar(century(b.death)) to "القرن" else ar(b.volumes) to "الأجزاء")) }
+        }
+        if (pages > 0 && !s.done(b) && !b.club && !b.own) item {
+            val plan = s.plan(b)
+            val left = (pages - s.int("pos-" + b.id)).coerceAtLeast(1)
+            Row(fill.then(side).press { n.ask("plan", b, card?.pages ?: s.int("total-" + b.id)) }.background(P.cream, CircleShape).padding(horizontal = 18.dp, vertical = 11.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+                Icon(I.HourglassTop, null, Modifier.size(18.dp), P.amber)
+                Txt(if (plan != null) "نصيب اليوم من خطتك: " + pagesWord(((s.target(b) ?: 0) - s.int("pos-" + b.id)).coerceAtLeast(0)).let { if (it.startsWith("٠")) "تمّ" else it }
+                    else "بوِردك " + (if (started) "تختم ما بقي في " else "تختمه في ") + daysWord(daysAt(bookMinutes(left, s.pace(b)), s.goal)).bent(), 14, P.amber, true, Modifier.weight(1f))
+                Icon(I.ChevronLeft, null, Modifier.size(16.dp), P.amber.copy(.7f))
+            }
         }
         if (started && !b.club) item {
             Column(side, Arrangement.spacedBy(7.dp)) { Meter(s.progress(b)); Txt(if (s.done(b)) "ختمت هذا الكتاب" else "وصلت إلى الصفحة ${ar(s.int("pos-" + b.id) + 1)} من ${ar(s.int("total-" + b.id))}", 13, P.muted) }

@@ -1,3 +1,4 @@
+import { guard } from './ready.mjs';
 // The memory. A general question that was answered once, and surely, is kept with the signs of its meaning; when it is asked again in other words its answer is
 // opened for a sixth of the price. Three locks stand before it: both strong models must say that the two questions are one, with the same conditions, and the
 // second must say that the kept text answers this reader. On trial 12 of 16 rewordings opened, and none of 24 look-alikes (2026-12-26).
@@ -26,8 +27,9 @@ export const bankOf = env => env.DESK && (async (what, o = {}) => (await env.DES
 /** the kept answer of the same question, or null */
 export async function recall(bank, q, sig, clef, { same = .72, fits = .74, why = null } = {}) {
   for (const x of await bank('find', { sig })) {
+    if (guard(x.ans)?.level !== 'sure') continue;
     const two = `السؤال الأول:\n${q.slice(0, 600)}\n\nالسؤال الثاني، وقد أجيب عنه:\n${x.q.slice(0, 600)}`, no = v => why?.push([x.h, x.q.slice(0, 60), v]);
     if ((await clef('clef-flash', two, SAME, 'same-flash')).same.noul < .35) { no('no'); continue; } const [a, b] = await Promise.all([clef('clef', two, SAME, 'same'), clef('clef-2', two, SAME, 'same2')]), v = (a.same.noul + b.same.noul) / 2; no(+v.toFixed(2)); if (a.same.noul < .5 || v < same) continue;
-    const c = await clef('clef-2', `سؤال القارئ:\n${q.slice(0, 600)}\n\nالنص المعروض عليه:\n${(x.ans.lead || '').slice(0, 800)}`, FITS, 'fits'); no('fits ' + c.full.noul.toFixed(2)); if (c.full.noul < fits) continue; bank('used', { id: x.id }).catch(() => {}); return { ...x.ans, of: x.id };
+    const c = await clef('clef-2', `سؤال القارئ:\n${q.slice(0, 600)}\n\nالنص المعروض عليه:\n${(x.ans.lead || '').slice(0, 800)}`, FITS, 'fits'); no('fits ' + c.full.noul.toFixed(2)); if (c.full.noul < fits) continue; bank('used', { id: x.id }).catch(() => {}); return { ...guard(x.ans), of: x.id };
   } return null;
 }

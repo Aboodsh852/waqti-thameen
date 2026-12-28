@@ -64,15 +64,84 @@ final class OrbitAndRecallTests: XCTestCase {
 
     func testMaterialsAndStableClockIDs() {
         XCTAssertEqual(GlassFinish.displayed.map(\.id), [5,0,4,1,2,3])
-        XCTAssertEqual(GlassFinish.selected(5, grains: 0), 5)
-        XCTAssertEqual(GlassFinish.selected(3, grains: 4999), 0)
-        XCTAssertEqual(GlassFinish.selected(1, grains: 300), 1)
-        XCTAssertEqual(SandMaterial.selected(1, total: 0), 1)
-        XCTAssertEqual(SandMaterial.selected(3, total: 24), 0)
-        XCTAssertEqual(SandMaterial.selected(3, total: 25), 3)
-        XCTAssertEqual(SandMaterial.selected(-2, total: 90), 0)
-        XCTAssertEqual(SandMaterial.earned(total: 120, minutes: 111).map(\.id), [2,3,4,5])
-        XCTAssertTrue(SandMaterial.earned(total: 10, minutes: 0).isEmpty)
+        for glass in GlassFinish.all {
+            XCTAssertEqual(Prize.of("g\(glass.id)").name, glass.name)
+            XCTAssertEqual(Prize.of("g\(glass.id)").amount, glass.threshold)
+        }
+        for sand in SandMaterial.all { XCTAssertEqual(Prize.of("s\(sand.id)").name, sand.name) }
+        XCTAssertEqual(Set(Prize.all.map(\.key)).count, 12)
+    }
+
+    func testEveryStepOfTheLadderIsLongerThanTheOneBefore() {
+        for side in ["g", "s"] {
+            let road = Prize.all.filter { $0.key.hasPrefix(side) }.map(\.amount)
+            XCTAssertEqual(road.first, 0)
+            for i in 2..<road.count { XCTAssertGreaterThan(road[i] - road[i - 1], road[i - 1] - road[i - 2]) }
+        }
+        let moon = Prize.of("g4")
+        XCTAssertFalse(moon.met(Feats(minutes: 5000, grains: 5000)))
+        XCTAssertTrue(moon.met(Feats(minutes: 900, grains: 1000, streak: 7)))
+        XCTAssertFalse(Prize.of("s1").met(Feats(minutes: 119, grains: 9000)))
+        XCTAssertEqual(moon.left(Feats(minutes: 500, grains: 660, streak: 2)), "٣٤٠ حبّة، وتتابع ٧ أيام")
+        XCTAssertEqual(Prize.of("g1").left(Feats(minutes: 4000, grains: 4000)), "ختم كتاب كامل")
+        XCTAssertEqual(Prize.of("s2").left(Feats(minutes: 900, grains: 900)), "إتمام وِردك ٢٠ مرة")
+    }
+
+    func testWhatWasOpenStaysOpen() {
+        XCTAssertTrue(Prize.keptBefore(minutes: 0, grains: 0).isEmpty)
+        XCTAssertEqual(Prize.keptBefore(minutes: 9, grains: 9), ["g0", "g4", "s1"])
+        XCTAssertEqual(Prize.keptBefore(minutes: 1462, grains: 1600), ["g0", "g4", "g1", "g2", "s1", "s2", "s3", "s4", "s5"])
+    }
+
+    @MainActor func testOldReaderKeepsAndNewReaderEarns() {
+        let old = Store(offline: true, sample: ["ص"])
+        old.set("glass", 5)
+        old.set("readingSand", 0)
+        old.edit(totalsChanged: true) { $0["ladder"] = nil; $0["min-" + old.day] = 60 }
+        old.settle()
+        XCTAssertTrue(old.owns("g4") && old.owns("s4"))
+        XCTAssertFalse(old.owns("g1") || old.owns("s5"))
+        XCTAssertTrue(old.won.isEmpty)
+
+        let new = Store(offline: true, sample: ["ص"])
+        new.edit(totalsChanged: true) { shelf in
+            for key in Array(shelf.keys) where key.hasPrefix("min-") || key.hasPrefix("own-") { shelf[key] = nil }
+            shelf["ladder"] = nil
+        }
+        new.passed = { 1439 }
+        new.log(30, show: false)
+        new.settle()
+        XCTAssertFalse(new.owns("g0") || new.owns("s1"))
+        for i in 1...4 { new.edit(totalsChanged: true) { $0["min-" + Day.shift(new.day, -i)] = 30 } }
+        new.settle()
+        XCTAssertEqual(new.won.map(\.key), new.grains >= 150 ? ["g0", "s1"] : ["s1"])
+        new.dressClock(5, sand: 1)
+        XCTAssertEqual(new.readingSand, 1)
+        new.dressClock(3, sand: 0)
+        XCTAssertNotEqual(new.glass, 3)
+    }
+
+    func testChosenBooks() {
+        XCTAssertEqual(Pick.parse("1969\t0\tسطر\nسطر ناقص\n12718\t3\tسطر آخر").map(\.number), [1969, 12718])
+        XCTAssertEqual([28, 150, 300, 301].map { Pick.length($0) }, [1, 1, 2, 3])
+        XCTAssertEqual(Pick.minutes(pages: 230), 287)
+        XCTAssertEqual(Pick.days(287, goal: 20), 15)
+        XCTAssertEqual(Pick.daysText(2), "يومين")
+        let list = Array(0..<40)
+        XCTAssertEqual(Pick.shuffled(list, seed: 9), Pick.shuffled(list, seed: 9))
+        XCTAssertNotEqual(Pick.shuffled(list, seed: 9), Pick.shuffled(list, seed: 10))
+        XCTAssertEqual(Pick.shuffled(list, seed: 9).sorted(), list)
+    }
+
+    func testEveryChosenBookIsInTheLibrary() throws {
+        let catalog = try Catalog.load()
+        XCTAssertGreaterThan(Pick.all.count, 60)
+        for pick in Pick.all {
+            let book = try XCTUnwrap(catalog.book(pick.number), "\(pick.number)")
+            XCTAssertGreaterThan(book.length, 0, book.title)
+            XCTAssertTrue((0..<8).contains(pick.hall))
+        }
+        for hall in 0..<8 { XCTAssertGreaterThan(Pick.all.filter { $0.hall == hall }.count, 3) }
     }
 
     func testDayUsesSecondsButRewardsUseSavedMinutes() {

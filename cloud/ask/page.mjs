@@ -13,8 +13,24 @@ const base = (B, kind) => ({ kind, level: 'sure', free: true, from: null, points
 const vol = at => ({ vol: at?.split('/')[0], page: at?.split('/')[1] });
 
 /** معاني الكلمات */
+export function selectedContext(text, pick) {
+  const strip = s => s.replace(/[\u064b-\u065f\u0670ـ]/g, '');
+  const target = pick.trim();
+  const hits = [...text.matchAll(/[ء-ي\u064b-\u065f\u0670ـ]+/g)].filter(m => strip(m[0]) === strip(target));
+  const exact = hits.filter(m => m[0] === target);
+  const match = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
+  if (!match) return { word: target, around: '' };
+  const word = strip(target) === target ? match[0] : target;
+  return { word, around: text.slice(Math.max(0, match.index - 90), match.index + match[0].length + 90) };
+}
+
 export async function hardWords(env, here, pick, decide) {
-  const { f: F, b: B } = library(env), { X } = desk(env); if (pick && tokens(pick).length < 3) { const i = here.text.indexOf(pick), a = await word(env, pick, { word: tokens(pick).length < 2 ? pick : pick.split(/\s+/).at(-1), told: true, around: i < 0 ? '' : here.text.slice(Math.max(0, i - 90), i + pick.length + 90), n: 1 }, decide); if (a) return a; }
+  const { f: F, b: B } = library(env), { X } = desk(env);
+  if (pick && tokens(pick).length === 1) {
+    const selected = selectedContext(here.text, pick);
+    const a = await word(env, selected.word, { ...selected, told: true, n: 1 }, decide);
+    if (a) return a;
+  }
   const L = await fit(await hard(F, X, pick || here.text, { max: 7 }), decide); if (!L.length) return null;
   return { ...base(B, 'words'), lead: '', points: L.slice(0, 7).map(w => ({ text: w.word.replace(/[\u064b-\u0650\u0652]+$/, ''), kind: 'word', cites: [{ b: w.b, p: w.p, title: DICT[w.b][0], author: DICT[w.b][1], at: placed(vol(w.at)), of: 'book', quote: w.text, here: false }] })) };
 }

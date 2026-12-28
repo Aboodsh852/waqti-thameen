@@ -47,6 +47,7 @@ extension Store {
         guard earned > 0 else { notice = "لا يتسع يومك لدقائق أكثر مما مضى منه"; return }
         let hit = minutes < goal && minutes + now >= goal
         edit(totalsChanged: true) { shelf in
+            if totals.minutes == 0 { shelf["ladder"] = true } // a new reader starts the ladder from its foot
             if eve > 0 {
                 let was = shelf.int("min-" + old)
                 shelf.add(minutes: eve, on: old, book: book)
@@ -102,6 +103,7 @@ extension Store {
         session.earned += 1
         if hit { session.goalHit = true }
         edit(totalsChanged: true) { shelf in
+            if totals.minutes == 0 { shelf["ladder"] = true }
             shelf.add(minutes: 1, on: day, book: book)
             shelf.increment("bs-" + book.id, by: seconds)
             shelf.increment("wsec", by: seconds)

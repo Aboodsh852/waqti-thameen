@@ -423,8 +423,15 @@ fun Reader(b: Book, start: Int, find: String = "") {
                 ReadingShortcuts(b.pdf)
                 var drag by remember { mutableFloatStateOf(-1f) }
                 val shown = if (drag >= 0) drag.roundToInt() else page
-                Row(fill.padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
-                    Txt(card?.toc?.filter { it.page <= shown + 1 }?.maxByOrNull { it.page }?.title ?: b.title, 13, P.muted, lines = 1, mod = Modifier.weight(1f))
+                Row(fill.padding(horizontal = 4.dp, vertical = 3.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(card?.toc?.filter { it.page <= shown + 1 }?.maxByOrNull { it.page }?.title ?: b.title, 14, P.ink, true, lines = 1, tall = 1.45f)
+                        if (!b.pdf && count > 1) {
+                            val after = card?.toc?.filter { it.page > shown + 1 }?.minOfOrNull { it.page }
+                            val left = ((after ?: (count + 1)) - shown - 1).coerceAtLeast(1)
+                            Txt((if (after != null) "بقي في الباب نحو " else "بقي في الكتاب نحو ") + (left * s.pace(b).let { if (it > 0) it else 75 } / 60).coerceAtLeast(1).let { if (it < 60) minutesWord(it).bent() else roughly(it) }, 12, P.muted, lines = 1, tall = 1.45f)
+                        }
+                    }
                     Txt("${ar(shown + 1)} من ${ar(count)}", 13, P.link, true, Modifier.press { panel = "jump" }.padding(horizontal = 8.dp))
                 }
                 if (count > 1) Slide(if (drag >= 0) drag else page.toFloat(), 0f..(count - 1).toFloat(), done = { if (drag >= 0) jump(drag.roundToInt()); drag = -1f }) { drag = it }
@@ -768,7 +775,7 @@ private fun SittingSheet(b: Book, close: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             OrbitStrip(orbit, false, false) {}
         }
-        nextReward(s.allMinutes, s.grains)?.let { reward ->
+        s.nextReward()?.let { reward ->
             Txt(reward.label, 15, P.link, true)
             Meter(reward.fraction)
         }

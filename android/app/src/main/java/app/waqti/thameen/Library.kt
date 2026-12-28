@@ -371,7 +371,15 @@ class Library(val app:Application):AndroidViewModel(app) {
         notice=if(p.text.length>QUOTE)"حُفظ أول ${ar(QUOTE)} حرف في مقتطفاتك" else "حُفظ في مقتطفاتك"
         return true
     }
-    fun dropQuote(id:String)=edit{put("quotes",JSONArray(quotes.filter{it.optString("i")!=id}))}
+    /** كيف يُستعاد آخر ما حُذف، ما دامت رسالته ظاهرة. */
+    var undo:(()->Unit)?=null
+    fun dropQuote(id:String){
+        val at=quotes.indexOfFirst{it.optString("i")==id};if(at<0)return
+        val one=quotes[at];val who=owner
+        edit{put("quotes",JSONArray(quotes.filter{it.optString("i")!=id}))}
+        undo={if(who==owner&&quotes.none{it.optString("i")==id})edit{put("quotes",JSONArray(quotes.toMutableList().apply{add(at.coerceAtMost(size),one)}))}}
+        notice="حُذف المقتطف"
+    }
     fun thought(id:String,text:String)=edit{
         put("quotes",JSONArray(quotes.map{if(it.optString("i")==id)JSONObject(it.toString()).put("k",text.take(400)) else it}))
     }
@@ -409,7 +417,14 @@ class Library(val app:Application):AndroidViewModel(app) {
         val now=if(racks.any{it.name==name})racks else racks+Rack(name,emptyList())
         put("racks",JSONArray(now.take(30).map{r->obj("n" to r.name,"b" to JSONArray(if(r.name!=name)r.books else if(b.id in r.books)r.books-b.id else (r.books+b.id).takeLast(200)))}))
     }
-    fun dropRack(name:String)=edit{put("racks",JSONArray(racks.filter{it.name!=name}.map{obj("n" to it.name,"b" to JSONArray(it.books))}))}
+    private fun racked(all:List<Rack>)=JSONArray(all.map{obj("n" to it.name,"b" to JSONArray(it.books))})
+    fun dropRack(name:String){
+        val at=racks.indexOfFirst{it.name==name};if(at<0)return
+        val one=racks[at];val who=owner
+        edit{put("racks",racked(racks.filter{it.name!=name}))}
+        undo={if(who==owner&&racks.none{it.name==name})edit{put("racks",racked(racks.toMutableList().apply{add(at.coerceAtMost(size),one)}))}}
+        notice="حُذف رف «$name»"
+    }
 
     // ---- أسئلة الكتب: تبقى على الهاتف وحده
     private val askPrefs get()=app.getSharedPreferences("ask",0)
@@ -595,12 +610,13 @@ class Library(val app:Application):AndroidViewModel(app) {
     }
     fun set(key:String,value:Any)=edit { put(key,value) }
     fun dressClock(kind: Int, sand: Int): Boolean {
-        if (selectedCase(kind,grains).kind != kind || selectedSand(sand,allMinutes).id != sand) return false
+        if (kind !in glasses.indices || sand !in sands.indices || !owns("g$kind") || !owns("s$sand")) return false
         edit { put("glass", kind); put("readingSand", sand) }
         return true
     }
     fun applyPaper(values: Map<String, Int>) = edit { values.forEach { (key, value) -> put(key, value) } }
     private fun JSONObject.count(m:Int,b:Book?){
+        if(allMinutes==0)put("ladder",true) // قارئ جديد: يبدأ السلّم من أوله
         put("min-$day",(optInt("min-$day")+m).coerceAtMost(1440))
         tally(m,b)
     }
@@ -625,7 +641,7 @@ class Library(val app:Application):AndroidViewModel(app) {
         val before=this.minutes
         val old=day.minusDays(1)
         edit {
-            if(eve>0){val was=optInt("min-$old");put("min-$old",was+eve);if(was<goal&&was+eve>=goal)put("goals",optInt("goals")+1);tally(eve,book)}
+            if(eve>0){if(allMinutes==0)put("ladder",true);val was=optInt("min-$old");put("min-$old",was+eve);if(was<goal&&was+eve>=goal)put("goals",optInt("goals")+1);tally(eve,book)}
             if(now>0)count(now,book)
             put("sits",optInt("sits")+1)
             if(m>optInt("long-$day"))put("long-$day",m)
@@ -696,6 +712,20 @@ class Library(val app:Application):AndroidViewModel(app) {
         s.book=null;carry=0
         flush()
     }
+    private var fresh=false
+    /** ساعات ورمال فُتحت ولم يرها القارئ بعد. */
+    var won by mutableStateOf<List<Prize>>(emptyList())
+    /** يكتب ما استحقه القارئ فلا يُغلق بعدها. وأول مرة يحفظ له ما كان مفتوحًا بالسلّم القديم. */
+    fun settle(){
+        // نسخة الخادم تُجلب أولًا: كتابة قبلها تصنع تعارضًا لا سبب له
+        if(allMinutes==0||logged&&!fresh&&!changed)return
+        if(!flag("ladder")){val old=kept();edit{put("ladder",true);old.forEach{put("own-$it",true)}}}
+        val f=feats
+        val new=prizes.filter{it.amount>0&&!flag("own-"+it.key)&&it.met(f)}
+        if(new.isEmpty())return
+        edit{new.forEach{put("own-"+it.key,true)}}
+        won=won+new
+    }
     fun claim(i:Int,prize:Int)=edit{
         put("quest-$day-$i",true);put("bonus",optInt("bonus")+prize);put("quests",optInt("quests")+1)
         keys().asSequence().filter{(it.startsWith("quest-")&&!it.startsWith("quest-$day"))||(it.startsWith("long-")&&it!="long-$day")}
@@ -753,6 +783,7 @@ class Library(val app:Application):AndroidViewModel(app) {
             }
             conflict=false; persist(true)
             status=if(changed)"بانتظار المزامنة" else "مكتبتك متزامنة"
+            if(!fresh){fresh=true;settle()}
         } catch(e:IOException){
             if(who==token){status=message(e);conflict=(e as? ServiceError)?.code=="conflict"}
         }
@@ -773,7 +804,7 @@ class Library(val app:Application):AndroidViewModel(app) {
         vault.save(to);account=to;admin=false
         data=cached();version=prefs.getInt("version",0);changed=prefs.getBoolean("dirty",false)
         loadAnswers()
-        status="";conflict=false
+        status="";conflict=false;fresh=false;won=emptyList();undo=null
         wards.clear();ward=null;circleKnown=false
         circle=runCatching{Circle(JSONObject(club.getString("j",null)!!))}.getOrNull()
     }

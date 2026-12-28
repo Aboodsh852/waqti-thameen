@@ -115,7 +115,7 @@ private struct Welcome: View {
                 Text("ساعتان")
             }.font(.waqti(13)).foregroundColor(.white.opacity(0.83))
             ActionButton("ابدأ", tint: .gilded) {
-                store.edit { $0["goal"] = Int(goal); $0["hello"] = true }
+                store.edit { $0["goal"] = Int(goal); $0["hello"] = true; $0["ladder"] = true }
                 store.flush()
                 begin()
             }.padding(.top, 14)

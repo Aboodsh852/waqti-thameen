@@ -277,7 +277,59 @@ struct StudyReply: Sendable {
     let allBooks: Int
     let allFatwas: Int
 
-    init(_ j: JSON) {
+    // The reader may have cached a response before books-only mode.
+    private static let modernFatwaBooks: Set<Int> = [107,287,432,635,663,815,879,894,900,1156,1425,1436,1611,1708,2300,4382,4482,6351,6394,7470,7524,7686,7687,8380,8381,8476,8599,8612,8613,9087,9209,9924,10517,11377,11378,12064,12293,12838,14242,14260,14566,20771,21537,21576,21760,21771,21772,26332,27107,30275,30908,30944,31086,31088,31225,31226,31252,31267,31475,36570,36575,36975,96334,96784,142186]
+    private static func readingCopy(_ input: JSON) -> JSON {
+        guard input.str("kind").isEmpty else { return input }
+        func blocked(_ c: JSON) -> Bool {
+            ["author", "title", "url", "quote"].contains { field in
+                let t = c.str(field).replacingOccurrences(of: "إ", with: "ا").replacingOccurrences(of: "أ", with: "ا")
+                return t.contains("دار الافتاء المصرية") || t.lowercased().contains("dar-alifta.")
+            }
+        }
+        func modern(_ c: JSON) -> Bool {
+            ["web","fatwa"].contains(c.str("of")) || modernFatwaBooks.contains(c.int("b")) ||
+                c.str("at").trimmed.hasPrefix("فتوى ") ||
+                ["اسلام ويب","الاسلام سؤال وجواب"].contains(c.str("author").trimmed.replacingOccurrences(of: "إ", with: "ا"))
+        }
+        var copy = input
+        var extra: JSON?
+        var lost = false
+        var kept: [JSON] = []
+        for var p in input.rows("points") {
+            let cites = p.rows("cites")
+            let allowed = cites.filter { !blocked($0) && !modern($0) }
+            if allowed.count != cites.count && p.str("kind") == "rest" { lost = true }
+            if extra == nil { extra = cites.first { modern($0) && !blocked($0) } }
+            if !allowed.isEmpty || cites.isEmpty {
+                p["cites"] = allowed
+                kept.append(p)
+            }
+        }
+        if var from = input["from"] as? JSON, blocked(from) || modern(from) {
+            if !blocked(from) {
+                if from.str("quote").isEmpty { from["quote"] = input.str("lead") }
+                extra = from
+            }
+            copy["from"] = nil
+            copy["lead"] = ""
+            copy["asked"] = ""
+            copy["by"] = ""
+            lost = true
+        }
+        if lost {
+            copy["level"] = copy["from"] == nil ? "books" : "near"
+            copy["split"] = false
+            copy["parts"] = nil
+            if copy.str("note").isEmpty { copy["note"] = "لم يثبت من الكتب جواب كامل لهذه الصورة." }
+        }
+        if let extra { kept.append(["kind":"fatwa", "text":"للاستئناس", "cites":[extra]]) }
+        copy["points"] = kept
+        return copy
+    }
+
+    init(_ input: JSON) {
+        let j = Self.readingCopy(input)
         lead = j.str("lead")
         points = j.rows("points").map { p in
             StudyPoint(text: p.str("text"), sources: p.rows("cites").map { Citation($0) }, kind: p.str("kind"), note: p.str("note"), verdict: p.str("verdict"))

@@ -166,5 +166,11 @@ fun StarWeek(inJourney: Boolean = false) {
             if(s.pagesOn(chosen)>0) Txt(pagesWord(s.pagesOn(chosen)),13,P.honey)
             else if(amounts[pick]>=target) Icon(I.CheckCircle,null,Modifier.size(17.dp),P.honey)
         }
+        val before=(7L..13L).sumOf { s.minutesOn(s.day.minusDays(it)) }
+        if(before>0) Txt(when {
+            s.week>before -> "أكثر من الأسبوع الذي قبله بـ" + (s.week-before).let { if(it<60) minutesWord(it).bent() else roughly(it) }
+            s.week==before -> "مثل الأسبوع الذي قبله تمامًا"
+            else -> "الأسبوع الذي قبله: " + hours(before)
+        },12,Color.White.copy(.82f),mod=Modifier.padding(horizontal=4.dp))
     }
 }

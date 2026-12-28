@@ -37,26 +37,286 @@ export class Lexicon {
     const out = new Map(); for (const i of ids) { const b = Math.floor(i / this.block), L = await this.kept.get(b), c = (L[i - b * this.block] || '').split('\t'); if (c.length > 5) out.set(i, { i, b: +c[0], p: +c[1], at: c[2], r: c[3], h: c[4], s: c.slice(5) }); } while (this.kept.size > 160) this.kept.delete(this.kept.keys().next().value); return out;
   }
 }
+// Context features rank attested senses only. Never add text to the definition.
+const groups=[
+ ['ماء','مياه','ينبوع','نبع','ينابيع','نهر','شرب','شربت','تدفق','سقى','يسقي','سقا','تفجرت','ينابيع'],
+ ['منزل','مبيت','يسكن','سكن','مسكن','يسكنه','دار','سكني'],
+ ['لغة','لغات','يتحدث','لسان','لهجة','ينطق','عربي','يتكلم'],
+ ['فم','ذوق','تذوق','ذاق','طعم','طعام','مذاق'],
+ ['مقام','رفعة','منزلة','شرف','قيمة','اجتماعية','جدارة'],
+ ['حب','هوي','عشق','شوق','شوقه','أحبه','عشقه','لمحبوبه','محبة','مشتاق','محبوب','حبيب'],
+ ['زمن','سنين','سنة','سنوات','عام','أعوام','قرن','قرون','مدة','عشرة'],
+ ['سفر','طريق','مسافر','رحلة','راحل','سار','قافلة','ارتحال','رحيل'], ['يمشي','قدم','قدمين','ساق','فخذ','مشية'],
+ ['كتابة','كتب','قلم','كتاب','ورق','حروف','سطور','سطر','حبر','خط','رسم'],
+ ['أذن','سمع','صوت','صدى','أصوات','ضجيج','ضوضاء','موسيقى','يسمع'],
+ ['غذاء','طعام','أكل','أطعمة','طبخ','يأكل','تناول','خبز','جوع','وجبة','مطبخ'],
+ ['حرب','جيش','جنود','قتال','سلاح','معركة','جندي','محارب','حارب','قتال','قاتل','عدو'],
+ ['تجارة','شراء','اشترى','بائع','مشتري','صفقة','ثمن','سعر','سوق','بضاعة','تاجر'],
+ ['سماء','نجوم','كوكب','قمر','شمس','فلك','فضاء','جرم','نجم','كواكب'],
+ ['قصيدة','أبيات','شاعر','وزن','قافية','عروض','شطر','نظم','شعري'],
+ ['مرض','مريض','دواء','طب','طبيب','شفاء','علاج','صحة','عالج','مستشفى'],
+ ['بحر','موج','شواطئ','شاطئ','سفينة','سفن','ميناء','أبحر','بحار','أمواج'],
+ ['درس','دراسة','تلميذ','طالب','معلم','تعلم','مدرسة','جامعة','طلاب','تعليم','مدرس'],
+ ['غضب','تأنى','غضبه','ثورة','انفعال','حليم','غاضب','غضبان','يستفز'],
+ ['جاسوس','تجسس','يتجسس','جواسيس','مخابرات','استطلاع','أخبار','عدو','خصم','أوفد','راقب','يراقب','تحركات','سرا','رصد','تجسس','تسلل'],
+ ['بصر','ابصار','نظر','رؤية','رؤيه','رأى','عدسة','قرنية'],
+ ['شجر','شجرة','اشجار','جذع','اغصان','غصن','نبات'],
+ ['راية','علم','رفرف','لواء','مرفوع','يرفرف'],
+ ['اتفاق','أبرم','أبرمت','طرفين','تعاقد','عقد','توقيع','وقع','بيع','ايجار'],
+ ['ليل','فجر','شروق','صباح','صباحا'],
+ ['شامة','وجه','خد','بشرة','وجنة','داكنة','جلد'],
+ ['ام','اخ','قرابة','اقارب','والدة','عائلة','أخت','أخته','أخيه','أبناء']
+].map(g=>new Set(g.map(skin)));
+const baseForm=w=>skin(w).replace(/^(?:[وفبك]?ال|لل)(?=.{2})/,'');
+const termsOf=s=>(s.match(/[ء-ي\u064b-\u0652]+/g)||[]).map(baseForm);
+// Contextual collocations can use different vocabulary from the definition.
+// Require both a cue in the reader's sentence and a related term in the definition.
+// These sets affect ranking only; the displayed text must still come from the lexicon.
+const extendedFields = [
+ ['طبيب جراح مستشفى مريض آلام ألم عيادة إصابة أصيب جسم نبض عظام جرح', 'عضو جسم بدن تش طب إنسان عظم عضلي مرض طبي جراحة'],
+ ['غصن تربة شجرة أشجار نبتة نبات فروع بذور جذور', 'نبت نبات نباتية نت شجر شجرة ورق نباتي'],
+ ['انتخاب انتخابات مرشح فاز فرز اقتراع ناخب', 'اقتراع تصويت انتخاب رأي منتخب'],
+ ['عروض قافية شعر قصيدة شطر أبيات قصائد شاعر', 'شعر شطر موزون وزن عروض شعري قصيدة'],
+ ['حساب رياضيات عدد أعداد رياضي جمع طرح ضرب قسمة تربيعي', 'جب حس عدد حساب رياضي أعداد رياضيات'],
+ ['طباعة طبع طابعة مطبعة كتاب كتابة قلم صحيفة رسالة حبر مطبوع', 'طبع يكتب كتابة طباعة ورق صحيفة مكتوب'],
+];
+const fields = [
+ ['أسلاك سلك كهرباء مصباح موصل كهربائي جهد بطارية تيار', 'كهرباء كهربائي شحنة إلكترونات تيار'],
+ ['إذاعة راديو بث بثت تلفزيون مذيع مذياع تردد', 'أثير إذاعي إذاعة تردد موجية موجات تلفزيون تلفزيوني بث'],
+ ['محصول مزارع زراعة فلاح زرع حصد قمح مزرعة سقي حراثة', 'زراعة زراعية زرع مزروع محصول فلاحة'],
+ ['تلاميذ تلميذ مدرسة مدرس معلم دراسة يدرس مدارس طالب طلاب مادة دراسي', 'تلاميذ صف مدرسة تعليم مدارس دراسة دراسي مقرر'],
+ ['قانون نصوص لائحة قضائية مخالفة قواعد تشريع دستور تشريعي معاهدة', 'قانون دستور معاهدة شرعي تشريع لائحة قانونية'],
+ ['وظيفة عمل عامل موظف موظفين عزل مدير عمال شركة', 'وظيفة عمل عزل عامل إدارة إداري مكتب مهنة أجر'],
+ ['مسرحية ممثل مسرح تمثيل مخرج عرض مسرحي سينما شخصية', 'تمثيل ممثل مسرح مسرحية سينما مسرحي فن شخصية'],
+ ['مشهور شهرة فنان نجومية لمع معروف سينما', 'شهرة مشهور لمعان نبوغ ذائع'],
+ ['كرة ركل ركلها ملعب لاعب رياضة قدم رياضي', 'أداة لعبة لعب رياضة مستديرة رياضي قدم'],
+ ['نبضات نبض خفقان دقات شرايين أوردة دم عضلة', 'قلب عضلي دم عضلة أوردة شرايين'],
+ ['دوّن دون خط كتب قلم كتابة بيضاء بياض صفحة حبر', 'كتابة يكتب قرطاس ورق تدوين'],
+ ['زهور أزهار أزهر تفتحت زهر براعم نوار', 'زهر زهور أزهار نوار'],
+ ['ظلام أضاء إضاءة شعاع مصباح ضوء شمس منير', 'ضوء إضاءة ضياء سطوع إشراق'],
+ ['غنم ماعز قافلة بعير إبل ناقة جمل قطيع', 'إبل ماشية بعير ناقة حيوان'],
+ ['قصيدة شاعر نظم قصائد قافية موزونة مقفاة أبيات', 'موزون مقفى قصيدة قافية شعر عروض شعري وزن'],
+ ['مشط خصلات سرح تمشيط فروة رأس حلاقة', 'شعر فروة جلد رأس زوائد خيطية'],
+ ['زجر عنف نهر توبيخ وبخ صرخ صياح', 'زجر وبخ توبيخ ردع انتهر'],
+ ['أثر تأثير سبب أسباب مسبب عوامل ظاهرة حدوث نتيجة', 'سبب مسبب باعث مؤثر تأثير عامل'],
+ ['سكين سيف شحذ نصل شفرة قطع قاطع حاد', 'طرف حاد شفرة قاطع سيف سكين']
+];
+const fieldSets=groups=>groups.map(([a,b])=>[new Set(a.split(' ').map(skin)),new Set(b.split(' ').map(skin))]);
+const regular=fieldSets(fields),extended=fieldSets([...extendedFields,...fields]);
+
+export function fieldsFor(word,around,contextual=false){
+  if(!around) return [];
+  const omit=baseForm(word);
+  const cues=new Set(termsOf(around).filter(w=>w.length>=3 && w!==omit));
+  return (contextual?extended:regular).filter(([terms])=>[...cues].some(w=>terms.has(w) ||
+    (w.length>=4 && terms.has(w.replace(/(?:ها|هم|ه|ي)$/,'')))));
+}
+function fieldBonus(active,word){
+  if (!active.length) return ()=>0;
+  const own=baseForm(word);
+  return t=>{
+    const words=termsOf(t.split(/["﴿؛.]/)[0].slice(0,115)).filter(w=>w!==own);
+    let best=0;
+    for(const [,terms] of active){
+      const hits=new Set(words.filter(w=>terms.has(w)));
+      if(hits.size)best=Math.max(best,hits.size===1?1.55:2.05);
+    }
+    return best;
+  };
+}
+function contextBonus(word,around){
+ const own=baseForm(word),ignore=new Set([own,'هذه','هذا','كان','التي','الذي','علي','من','الي','في','عن','قال','وقد','كلمه','معني','رجل','شخص']);
+ const context=new Set(termsOf(around).filter(w=>w.length>1&&!ignore.has(w)));
+ const phrase=termsOf(around).join(' ');
+ const active=groups.filter(g=>[...context].some(w=>g.has(w)||w.length>=4&&g.has(w.slice(0,-1))));
+ return t=>{
+   if(!context.size)return 0;
+   // Only reward a whole example or a multiword collocation, never the head alone.
+   const examples=t.split('"').filter((_,i)=>i%2).flatMap(x=>x.split(/- |[؛]/));
+   let match=0;
+   for(const x of examples){
+     const ws=termsOf(x);
+     if(ws.length<2 || !ws.some(w=>!ignore.has(w)&&w.length>2))continue;
+     const part=ws.join(' ');
+     if(part===phrase && ws.length>=3) return 4.1;
+     if((' '+phrase+' ').includes(' '+part+' '))match=Math.max(match,1.3);
+   }
+   const terms=new Set(termsOf(t.split(/[﴿.؛]/)[0].slice(0,135)).filter(w=>!ignore.has(w)));
+   const direct=[...terms].filter(w=>w.length>=3&&context.has(w)).length;
+   const related=active.some(g=>[...terms].some(w=>g.has(w)||w.length>=4&&g.has(w.slice(0,-1))));
+   return match+Math.min(2.5,direct*.8+(related?1.45:0));
+ };
+}
 const VOWEL = /[\u064b-\u0650\u0652]/;
 /** do the vowels written on the page agree with those of the dictionary's head? */
 export function vowels(word, head) {
   const cut = t => { const o = []; for (const c of t.replace(/[\u0640\u0670]/g, '')) { if (/[ء-ي]/.test(c)) o.push([plain(c), '']); else if (o.length && /[\u064b-\u0652]/.test(c)) o.at(-1)[1] += c; } return o; }, W = cut(word); if (!W.some(x => VOWEL.test(x[1]) || x[1].includes('\u0651'))) return 0; let best = -1;
-  for (const h of head.split(/[\s/،()]+/)) { const H = cut(h); if (H.length < 2) continue; for (let o = 0; o <= W.length - Math.min(H.length, W.length) && o < 4; o++) { let s = 0, n = 0, ok = true; for (let i = 0; i < Math.min(H.length, W.length - o); i++) { if (H[i][0] !== W[o + i][0]) { if (i < 2) ok = false; break; } if (i === H.length - 1) break; const a = W[o + i][1].replace(/[\u064b-\u064d]/g, ''), b = H[i][1].replace(/[\u064b-\u064d]/g, ''); if (!a || !b) continue; n++; s += a === b ? 1 : -1.5; } if (ok && n) best = Math.max(best, s / n); } } return best;
+  for (const h of head.split(/[\s/،()]+/)) { const H = cut(h); if (H.length < 2) continue; for (let o = 0; o <= W.length - Math.min(H.length, W.length) && o < 4; o++) { let s = 0, n = 0, ok = true; for (let i = 0; i < Math.min(H.length, W.length - o); i++) { if (H[i][0] !== W[o + i][0]) { if (i < 2) ok = false; break; } if (i === H.length - 1) break; const article=i===0&&o>=2&&W[o-1][0]==='ل'&&/[تثدذرزسشصضطظلن]/.test(H[0][0]);const written=W[o+i][1], a=(article?written.replace(/ّ/g,''):written).replace(/[\u064b-\u064d]/g, ''), b = (article?H[i][1].replace(/ّ/g,''):H[i][1]).replace(/[\u064b-\u064d]/g, ''); if (!a || !b) continue; n++; s += a === b ? 1 : -1.5; } if(ok&&!n)best=Math.max(best,0); if (ok && n) best = Math.max(best, s / n); } } return best;
 }
 /** a hamza heard inside the word is part of its root: «أطؤها» is of «وطئ» and never of «طوى» */
 const HAMZA = w => /[ؤئء]|[ء-ي][\u064b-\u0652]*أ/.test(w.replace(/^(و|ف|س|ل|ب|ك)?[\u064b-\u0652]*أ/, 'ا').replace(/اء?$/, 'ا'));
 const DERIVED = /^\(?(انظر\s*:|صفة مشبهة تدل|اسم فاعل من|اسم مفعول من|صيغة مبالغة من|صفة مشبهة تدل على|مؤنث|جمع|مثنى|انظر|اسم المر[ةّ]|لغة في)\s+\S+(\s+(و|أو|من)?\S+)?\.?\s*$/, lean = w => skin(w).replace(/^(وال|فال|بال|كال|لل|ال|و|ف|ب|ل|ك)(?=.{3})/, '').replace(/(هما|ها|هم|هن|ات|ون|ين|ان|نا|ه|ي|ا)$/, m => m.length > 2 ? m : '');
 /** the senses a word may have, the likeliest first: { b, p, h, text, score }. around: the words beside it; kind: quran, hadith, law or nothing */
-export async function senses(X, word, { around = '', kind = '', max = 6 } = {}) {
+function markedHead(t,word) {
+  const first = (t.match(/[ء-ي\u064b-\u0652]+/g)||[]).slice(0,4).find(w=>baseForm(w)===baseForm(word));
+  if (!first) return 0;
+  const v = vowels(word,first.replace(/^ا[َُِ]?ل[َُِْ]?/,''));
+  return v > 0 ? .55 : v < 0 ? -1.8 : 0;
+}
+// Equal lookup scores occasionally come from homographs with the same
+// spelling. Prefer the meaning corroborated independently by a second lexicon.
+function preferCorroborated(out) {
+  if (out.length < 2) return;
+  const high = Math.max(...out.map(s=>s.score));
+  const tied = out.filter(s => s.score===high);
+  if (tied.length<2) return;
+  const features = t => termsOf(t.split(/["﴿]/)[0].slice(0,100)).filter(w=>w.length>=4 && !COMMON.has(w));
+  for (const s of tied) {
+    const ws = new Set(features(s.text));
+    if (out.some(o=>o.b!==s.b && o.score>=high-.6 && features(o.text).some(w=>ws.has(w)))) s.score+=.01;
+  }
+}
+// Consult only definitions of neighbouring words. No examples, generated
+// definitions or reader data are stored. A failed lookup keeps the base ranking.
+const coreText=t=>t.split(/["«﴿]/,1)[0].slice(0,160);
+const generic=new Set('فلان شخص امر شيء نحو غير نفسه صاحب يكون عمل واحد بين غيره عليه عند منه فيها الذي يقال اسم جمع مصدر رجل مثل كل لها قال على هذا لذلك كان هذه'.split(' ').map(skin));
+function significant(t,omit) {
+  return [...new Set(termsOf(t).filter(w=>w.length>=3 && w!==omit && !COMMON.has(w) && !generic.has(w)))];
+}
+async function neighbours(X,word,around,contextual){
+  const own=baseForm(word);
+  const tokens=termsOf(around);
+  const index=tokens.indexOf(own);
+  const closest=significant(around,own).sort((a,b)=>Math.abs(tokens.indexOf(a)-index)-Math.abs(tokens.indexOf(b)-index));
+  const ids=new Map();
+  for(const cue of closest.slice(0,3)){
+    if(cue.length>own.length && cue.startsWith(own))continue;
+    for(const [form,cost] of shapes(cue).slice(0,5)){
+      if(cost>.45 || form===own || form.length<3)continue;
+      const found=X.under(form).slice(0,2);
+      for(const id of found)ids.set(id,form);
+      if(found.length)break;
+    }
+  }
+  const vocabulary=new Set();
+  if(ids.size){
+    for(const [id,e] of await X.read([...ids.keys()])){
+      if(![29511,7028].includes(e.b)||baseForm(e.h.split(/[ /]/)[0])!==ids.get(id))continue;
+      for(const t of e.s.slice(0,4)){
+        if(/^(مصدر|اسم فاعل|اسم مفعول|صفة مشبهة)/.test(bare(t)))continue;
+        for(const w of significant(coreText(t).slice(0,70),own))if(w.length>=4)vocabulary.add(w);
+      }
+    }
+  }
+  // The question may give a bare lemma even when the sentence has a determiner.
+  const surface=(around.match(/[ء-ي\u064b-\u0652]+/g)||[]).map(skin);
+  const nominal=surface.some(w=>baseForm(w)===own && w!==own && /^(?:[وفبك]?ال|لل)/.test(w))
+    || index>0 && /^(في|من|علي|الي|عن|هذا|هذه|تلك|ذلك|بعد|قبل|عند|تحت|فوق)$/.test(tokens[index-1]);
+  return {vocabulary,own,tokens,index,contextual,nominal:contextual&&nominal,article:/^(?:ال|وال|فال|بال|لل)/.test(skin(word))};
+}
+function lexicalFit(ctx,entry,noun,same,text){
+  if(!ctx)return 0;
+  const {own,tokens,vocabulary,index}=ctx;
+  const def=coreText(text);
+  if(ctx.contextual && /(?:دار (?:النشر|الكتب|المعارف)|بيروت|القاهرة)/.test(bare(def)) && /[٠-٩0-9]{3,4}/.test(def))return -6;
+  const words=significant(def,own);
+  const hits=words.filter(w=>vocabulary.has(w)&&!tokens.includes(w));
+  const connected=Math.min(.95,hits.length*.48);
+  // A whole phrase observed next to the lemma outweighs a distant topic.
+  const adjacent=index<0 ? [] : tokens.slice(Math.max(0,index-2),index+3);
+  const direct=words.filter(w=>w.length>=3 && adjacent.includes(w));
+  const support=ctx.contextual && direct.length && entry.s.length>1 ? Math.min(.72,.36*direct.length) : 0;
+  if(!same)return connected*.2;
+  if(ctx.article && !noun)return -.45;
+  if(ctx.nominal && !noun && index>=0)return -.52;
+  const phrase=def.split(':');
+  let collocation=0;
+  if(phrase.length>1){
+    const left=termsOf(phrase[0]);
+    const modifiers=significant(phrase[0],own);
+    if(left.includes(own)&&modifiers.length && (!ctx.article || noun)){
+      if(modifiers.some(w=>tokens.includes(w)))collocation=1.2;
+      else if(ctx.contextual && noun && index>=0 && modifiers.every(w=>!vocabulary.has(w))
+        && left.length<=4 && !/^(?:كل|أحد) /.test(phrase[0]))collocation=-.48;
+      else if(noun && !ctx.article && !hits.length && !/^(?:كل|أحد) /.test(phrase[0]))collocation=-.55;
+    }
+    if(!noun && index>=0 && ['في','علي','عن','من','الي'].includes(tokens[index+1])&&left.includes(tokens[index+1]))collocation+=.72;
+  }
+  // Prefer a definition under the actual headword over a derivative found
+  // by root. An unvocalized word at the beginning of a sentence may be a verb.
+  const asVerb=!ctx.article && !noun && (index===0 || tokens.some(t=>t===own+'ت'||t===own+'وا'||t==='ي'+own));
+  return (ctx.article ? .25 : 1)*(connected+collocation+support) + (asVerb ? .46 : 0) + (ctx.nominal && noun ? .14 : 0)
+    + (entry.b===29511 && tokens.length>=2 && !ctx.article ? .24 : 0);
+}
+export async function senses(X, word, { around = '', kind = '', max = 6, expand = false, contextual = false } = {}) {
+  const scoreContext=contextBonus(word,around),field=fieldBonus(fieldsFor(word,around,contextual),word);
+  const bonus=t=>{const score=scoreContext(t);return score>=4?score:score+field(t)};
   const deep = HAMZA(word); await X.open(); const got = new Map(); for (const [f, c] of shapes(word)) { if (c > 1) break; for (const i of X.under(f)) if (!(got.get(i)?.c <= c)) got.set(i, { c }); if (got.size > 90) break; }
   const R = roots(word, r => X.under('r:' + r).length > 0).slice(0, 5), byRoot = new Map(); for (const [r, s] of R) for (const i of X.under('r:' + r)) if (!byRoot.has(i)) byRoot.set(i, s); const near = [...got].sort((a, b) => a[1].c - b[1].c).slice(0, 44), E = await X.read([...near.map(x => x[0]), ...[...byRoot.keys()].slice(0, 60)]), near_ = new Set((around.match(/[ء-ي\u064b-\u0652]+/g) || []).map(lean).filter(w => w.length > 2)), out = [];
+  const ctx=expand && around && near.length ? await neighbours(X,word,around,contextual).catch(()=>null) : null;
   const touch = t => { let n = 0; for (const w of new Set((t.match(/[ء-ي\u064b-\u0652]+/g) || []).map(lean))) if (w.length > 2 && near_.has(w)) n++; return Math.min(.8, n * .22); }, prior = b => (kind === 'quran' ? { 30053: .7, 23636: .5 }[b] : kind === 'hadith' ? { 23691: .5 }[b] : kind === 'law' ? { 13939: .45, 1214: .45, 12145: .3, 1406: .2 }[b] : { 29511: .25 }[b]) || (b === 29511 ? .15 : b === 21710 ? -.35 : 0);
-  for (const [i, { c }] of near) { const e = E.get(i); if (!e || ![29511, 7028, 1214, 13939, 7312, 30053].includes(e.b)) continue; const v = vowels(word, e.h), base = 3 - c * 1.7 + v * .55 + prior(e.b) - (deep && !HAMZA(e.h + ' ' + e.r) && !/[أؤئء]/.test(e.r + e.h) ? .9 : 0); e.s.slice(0, 7).forEach((t, k) => { if (t.length < 6 || /^\(?انظر\s*:/.test(t)) return; out.push({ b: e.b, p: e.p, at: e.at, h: e.h, r: e.r, text: t, score: base - k * .07 - (DERIVED.test(bare(t)) ? 1.3 : 0) + touch(t) }); }); }
-  for (const [i, s] of byRoot) { const e = E.get(i); if (!e) continue; if (e.b === 29511) continue; const c = clause(e.s[0], word); if (c) out.push({ b: e.b, p: e.p, at: e.at, h: e.h, r: e.r, text: c.text, score: (c.s - .6) * s + prior(e.b) - .15 + touch(c.text) - (deep && !/[أؤئء]/.test(e.r + e.h) ? .9 : 0) }); }
+  for (const [i, { c }] of near) { const e = E.get(i); if (!e || ![29511, 7028, 1214, 13939, 7312, 30053].includes(e.b)) continue; const head=e.h.split(/[ (،/]/)[0],same=baseForm(head)===baseForm(word),v=vowels(word,head);
+    const noun=same&&!/^[^ ]+(?:\/| [يت]\S+(?:،| ))/.test(e.h);
+    const exactEnd=bare(word).endsWith('ى')&&!bare(head).endsWith('ى') ? .65:0;
+
+    const variant=head.includes('ّ')&&!word.includes('ّ')&&!around&&noun ? .17:0;
+    const base=3-(around && VOWEL.test(word) && !noun && same && v<=0 ? .9:0)+(same ? .42:0)+(noun&&e.b===29511 ? .38:0)-variant-exactEnd-c*1.7+v*1.35+prior(e.b)
+      -(deep&&!HAMZA(e.h+' '+e.r)&&!/[أؤئء]/.test(e.r+e.h) ? .9:0);
+    e.s.slice(0,around?24:7).forEach((t,k)=>{
+      if (t.trim().length<3 || /^\(?انظر\s*:/.test(t)) return;
+      const wording=bare(t);
+      const derivation=DERIVED.test(wording) ||
+        /^(?:صفة مشبهة تدل على|صفة ثابتة للمفعول|اسم فاعل من|اسم مفعول من|مصدر|اسم منسوب)\s/.test(wording);
+      const specialized=/اسم (?:سورة|من أسماء الله)/.test(wording) && !kind && !around;
+      const mixed=around && e.b!==29511 && t.length>130 && /[.؛]/.test(t.slice(0,90));
+      const concise=!around && !kind && same && e.b===7028 && bare(e.h).startsWith('ال')
+        && !VOWEL.test(word) && k===0 && wording.length>=7
+        && (wording.length<115 || /^ال[ء-ي]+ في ال[ء-ي]+ و/.test(wording))
+        && !/^(?:الذي|التي|\(ج\)|جمع|اسم|مصدر)/.test(wording);
+      const contrasted=!around && same && e.b===13939 && v>0 && /بالكسر|بالضم|بالفتح/.test(wording);
+      const score=base + lexicalFit(ctx,e,noun,same,t) + (e.b===1214&&same&&!kind ? .09:0) - Math.min(k,8)*.07
+        - (derivation ? 3.55:0) - (specialized ? .55:0) + touch(t.split(/[.؛﴿]/)[0])+bonus(t)
+        - (mixed ? .58:0) + (concise ? .58:0) + (contrasted ? .68:0)
+        - (/^[ء-ي]{5,}\.$/.test(wording) ? .65:0);
+      out.push({b:e.b,p:e.p,at:e.at,h:e.h,r:e.r,text:t,score});
+    });
+  }
+  for (const [i, s] of byRoot) { const e = E.get(i); if (!e) continue; if (e.b === 29511) continue; const c = clause(e.s[0], word); if (c) out.push({ b: e.b, p: e.p, at: e.at, h: e.h, r: e.r, text: c.text, score: (c.s - .6) * s + (!around&&e.b===1406&&baseForm(e.h)===baseForm(word)&&!VOWEL.test(word) ? .3:0) + (markedHead(c.text,word)) + prior(e.b) - .15 + touch(c.text)+bonus(c.text.split(/[؛.﴿]/)[0]) - (deep && !/[أؤئء]/.test(e.r + e.h) ? .9 : 0) }); }
+  // Follow explicit, numbered dictionary references with the same vocalization. Never infer a definition from root membership.
+  const links = new Map();
+  for (const [i] of near) {
+    const e=E.get(i);
+    if (e?.b!==29511 || baseForm(e.h.split(' ')[0])!==baseForm(word) || vowels(word,e.h.split(' ')[0])<0) continue;
+    for (const sense of e.s) {
+      if (!/^مصدر /.test(sense)) continue;
+      for(const ref of sense.slice(5).split(/\s+و|\//)){
+        const verb=ref.trim().split(/[ .]/)[0];
+        if(verb && /[٠-٩]/.test(verb)) links.set(verb,e.h);
+      }
+    }
+  }
+  for (const e of E.values()) {
+    if (e.b!==29511) continue;
+    const head=e.h.split(/[ /]/)[0];
+    const linked=links.has(head);
+    const plurals=/\(ج ([^،)]+)/.exec(e.h)?.[1].split(/\s+/)||[];
+    const plural=plurals.some(p=>{
+      const variant=p.replace(/^و(?=.)/,'');
+      return skin(variant)===baseForm(word) && vowels(word,variant)>0;
+    });
+    if (!linked && !plural) continue;
+    for (const [j,t] of e.s.slice(0,linked&&around?5:1).entries()){
+      if (!t || /^(?:مصدر|انظر|اسم فاعل|اسم مفعول) /.test(bare(t))) continue;
+      const related=bonus(t),sourceHead=links.get(head);
+      const direct=sourceHead && vowels(word,sourceHead.split(' ')[0])>0;
+      out.push({b:e.b,p:e.p,at:e.at,h:e.h,r:e.r,text:t,score:(plural?4.45:direct?4.65:3.35)+related+(related && direct ? .4 : 0)-j*.06});
+    }
+  }
+  if (!around) preferCorroborated(out);
   const seen = [], res = [], per = new Map(); for (const o of out.sort((a, b) => b.score - a.score)) { const k = skin(o.text).slice(0, 34), head = o.b + o.h; if (seen.some(x => x.startsWith(k.slice(0, 20))) || (per.get(head) || 0) > 2) continue; seen.push(k); per.set(head, (per.get(head) || 0) + 1); res.push({ ...o, title: DICT[o.b][0], author: DICT[o.b][1] }); if (res.length >= max) break; } return res;
 }
 /** a sense as it is shown: its explanation, with one example at most */
-export function shown(t, max = 230) { let x = t.replace(/\s+/g, ' ').replace(/^\((?:طب|حن|نت|قن|جغ|حي|فز|كم|دب|نف|سف|فق|لغ|نح|سة|قص|جر|هس|رض|فن|سق|بغ|عر|دن|فك|جو|حس|بئ|نحو|هـ|س)\)\s*/, '').replace(/\s*\((?:مج|مو|محدثة|د|مع)\)/g, '').replace(/\s*«[٠-٩]+»/g, '').replace(/\s*\(ج\)\s*/g, '، والجمع: ').trim(); const q = x.indexOf('"'); if (q > 12) { const e = /^"([^"]*?)(?:- [^"]*)?"/.exec(x.slice(q)), a = e?.[1].trim(); x = x.slice(0, q).trim().replace(/[،:]$/, '') + (a && a.length < 90 ? `: «${a}»` : ''); } if (x.length > max) { const c = x.slice(0, max), i = Math.max(c.lastIndexOf('. '), c.lastIndexOf('؛ '), c.lastIndexOf('، ')); x = c.slice(0, i > max * .5 ? i : c.lastIndexOf(' ')).trim() + ' …'; } return x; }
+export function shown(t, max = 230) { let x = t.replace(/\s+/g, ' ').replace(/^\((?:طب|حن|نت|قن|جغ|حي|فز|كم|دب|نف|سف|فق|لغ|نح|سة|قص|جر|هس|رض|فن|سق|بغ|عر|دن|فك|جو|حس|بئ|نحو|هـ|س)\)\s*/, '').replace(/\s*\((?:مج|مو|محدثة|د|مع)\)/g, '').replace(/\s*«[٠-٩]+»/g, '').replace(/\s*\(ج\)\s*/g, '، والجمع: ').trim(); const q = x.indexOf('"'); if (q > 1) { const e = /^"([^"]*?)(?:- [^"]*)?"/.exec(x.slice(q)), a = e?.[1].trim(); x = x.slice(0, q).trim().replace(/[،:]$/, '') + (a && a.length < 90 ? `: «${a}»` : ''); } if (x.length > max) { const c = x.slice(0, max), i = Math.max(c.lastIndexOf('. '), c.lastIndexOf('؛ '), c.lastIndexOf('، ')); x = c.slice(0, i > max * .5 ? i : c.lastIndexOf(' ')).trim() + ' …'; } return x; }
 const KIN = /^(بن|ابن|ابو|ابي|ابا|بنت|ام|عبد|بني|ال|سيدنا|بنو)$/, TELL = /^(حدثنا|حدثني|اخبرنا|اخبرني|انبانا|عن|سمعت|قال|قالت|روي|رواه|اخرجه)$/;
 const PLACE = /^(و|ف|ب|ل|ك)?(ال)?(جامع|مسجد|مدرسه|باب|نهر|جبل|وادي|مدينه|بلد|بلاد|قريه|سوق|صاحب|شارع|حي|قبيله|بنو|بني|اخبار|تاريخ|ديار|ارض)$/, NISBA = w => /^(و|ف|ب|ل|ك)?ال.{3,}ي$/.test(w);
 const COMMON = new Set(`قال قالت قالوا يقول تقول قلت قيل قول قوله كان كانت كانوا يكون تكون كنت كن ليس ليست علي عليه عليها عليهم عليك علينا عليكم الي اليه اليها اليهم اليك الينا عن عنه عنها عنهم عني في فيه فيها فيهم من منه منها منهم منك منا ومن بن به بها بهم بك بنا له لها لهم لك لنا لي هو هي هم هما هن انا انت انتم نحن هذا هذه ذلك تلك هولاء اوليك ذا الذي التي الذين اللذان اللاتي ما ماذا لا لم لن لما اذا اذ لو لولا ان انه انها انهم اني انك انا انما كان كانه كما كل كلها كلهم كله بعض بعضهم بعد قبل عند عنده بين حتي ثم او ام بل قد لقد سوف غير سوي دون فوق تحت مع معه معهم معها الا اي ايضا حيث كيف متي اين هنا هناك هل يا ايها رسول الله النبي صلي وسلم رضي رحمه تعالي عز وجل سبحانه الامام الشيخ ابو ابي ابا ابن بنت ام عبد محمد احمد علي عمر عثمان بكر وهو وهي وهم فهو فهي وهذا فهذا وذلك فذلك وكان وكانت فكان وقال فقال وقد فقد ولا فلا وما فما ومن فمن وان فان واذا فاذا ولم فلم وفي وعن وعلي والي وله وبه وانه فانه ولو ولكن لكن باب كتاب فصل حديث يوم الناس رجل الرجل شيء شيا مثل نحو ذكر جاء اخر اول الاول الثاني الثالث واحد اثنان ثلاثه اربعه خمسه سته سبعه ثمانيه تسعه عشره مايه الف`.split(/\s+/).map(skin));

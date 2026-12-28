@@ -18,18 +18,18 @@ import kotlin.math.*
 
 /** Live sample entirely separate from the reading clock. Closing the sheet discards the draft. */
 @Composable
-fun ClockStudio(close: () -> Unit) {
+fun ClockStudio(first: Int? = null, close: () -> Unit) {
     val s = lib
     val saved = s.chosenGlass
-    var kind by remember(s.owner) { mutableIntStateOf(saved.kind) }
+    var kind by remember(s.owner) { mutableIntStateOf(first ?: saved.kind) }
     var grain by remember(s.owner) { mutableIntStateOf(saved.sand) }
     var tab by remember { mutableIntStateOf(0) }
     val move = android.animation.ValueAnimator.areAnimatorsEnabled()
     var playing by remember { mutableStateOf(move) }
     val clock = glasses[kind].copy(sand = grain)
     val material = sands[grain]
-    val secret = max(0, clock.need - s.grains)
-    val missing = max(0, material.minutes - s.allMinutes)
+    val owned = remember(s.data) { prizes.filter { s.owns(it.key) }.map { it.key }.toSet() }
+    val shut = listOf(prize("g$kind"), prize("s$grain")).filter { it.key !in owned }
     val wideText = LocalDensity.current.fontScale > 1.25f
     val short = LocalConfiguration.current.screenHeightDp < 710
     Sheet("", close) {
@@ -80,7 +80,7 @@ fun ClockStudio(close: () -> Unit) {
                         val item = sands[i]
                         val active = if(isCase) kind==model.kind else grain==item.id
                         val name = if(isCase) model.name else item.name
-                        val locked = if(isCase) model.need > s.grains else item.minutes > s.allMinutes
+                        val locked = (if(isCase) "g${model.kind}" else "s${item.id}") !in owned
                         val border = if(active) P.link else P.line
                         Box(Modifier.weight(1f).heightIn(min=if(short) 88.dp else 104.dp)
                             .clip(RoundedCornerShape(18.dp))
@@ -104,17 +104,35 @@ fun ClockStudio(close: () -> Unit) {
                 }
             }
         }
-        if (secret>0 || missing>0) {
-            val left = listOfNotNull(if(secret>0) grainsWord(secret) + " لفتح «" + clock.name + "»" else null,
-                if(missing>0) minutesWord(missing) + " لفتح «" + material.name + "»" else null)
-            Txt("بقي " + left.joinToString("، و"),14,P.link,true)
-            Meter(if(missing>0) s.allMinutes.toFloat()/material.minutes else s.grains.toFloat()/clock.need)
+        if (shut.isNotEmpty()) {
+            shut.forEach { Road(it, s.feats) }
             Big("العودة إلى اختياري",kind=1) { kind=saved.kind;grain=saved.sand }
         } else {
             Big(if(clock==saved) "تمّ" else "اعتمد المظهر",I.Check) {
                 if(clock==saved || s.dressClock(kind,grain)) close()
             }
         }
+    }
+}
+
+/** الطريق إلى ساعة أو رمل: كم قرأ القارئ، وما العمل الذي بقي. */
+@Composable
+fun Road(p: Prize, f: Feats) {
+    @Composable fun step(title: String, have: Int, need: Int, value: String) {
+        Column(fill, Arrangement.spacedBy(6.dp)) {
+            Row(fill, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icon(if (have >= need) I.CheckCircle else I.RadioButtonUnchecked, null, Modifier.size(17.dp), if (have >= need) P.gold else P.muted)
+                Txt(title, 14, P.ink, mod = Modifier.weight(1f))
+                Txt(value, 13, P.muted)
+            }
+            Meter(have.toFloat() / need, if (have >= need) P.gold else P.link)
+        }
+    }
+    Tile(pad = 15, gap = 12) {
+        Row(fill, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(I.Lock, null, Modifier.size(16.dp), P.amber); Head("الطريق إلى «${p.name}»", 16) }
+        if (p.sand) step("وقت القراءة", f.minutes, p.amount, "${hours(minOf(f.minutes, p.amount))} من ${hours(p.amount)}")
+        else step("حبّات القراءة", f.grains, p.amount, "${many(minOf(f.grains, p.amount))} من ${many(p.amount)}")
+        if (p.times > 0) step(p.deed.said(p.times), p.done(f), p.times, "${ar(minOf(p.done(f), p.times))} من ${ar(p.times)}")
     }
 }
 

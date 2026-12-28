@@ -5,6 +5,28 @@ struct QuestionDraft {
     var scope = 0
 }
 
+/// A kind of question the books answer: a beginning to be completed, and examples of it.
+struct QuestionStart: Equatable {
+    let name: String
+    let words: String
+    let hint: String
+    let tries: [String]
+
+    static let all = [
+        QuestionStart(name: "معنى كلمة", words: "ما معنى كلمة ", hint: "اكتب الكلمة",
+                      tries: ["ما معنى كلمة مغبون؟", "ما معنى كلمة القنوت؟", "ما معنى كلمة الورع؟"]),
+        QuestionStart(name: "صحة حديث", words: "هل يصح حديث ", hint: "اكتب طرف الحديث",
+                      tries: ["هل يصح حديث «اطلبوا العلم ولو في الصين»؟", "هل يصح حديث «اختلاف أمتي رحمة»؟"]),
+        QuestionStart(name: "ترجمة عالم", words: "من هو ", hint: "اكتب اسم العالم",
+                      tries: ["من هو سيبويه؟", "من هو ابن الجوزي؟", "من هو سعيد بن المسيب؟"]),
+        QuestionStart(name: "الفرق بين", words: "ما الفرق بين ", hint: "اكتب الشيئين",
+                      tries: ["ما الفرق بين الحمد والشكر؟", "ما الفرق بين الخوف والخشية؟"]),
+        QuestionStart(name: "حكم مسألة", words: "ما حكم ", hint: "اكتب المسألة بتفصيلها",
+                      tries: ["ما حكم صيام الست من شوال؟", "ما حكم المسح على الجوارب؟"])
+    ]
+    static func of(_ text: String) -> QuestionStart? { all.first { $0.words.trimmed == text.trimmed } }
+}
+
 struct AskView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var desk: StudyDesk
@@ -14,6 +36,11 @@ struct AskView: View {
     @State private var suggested: [Book] = []
     @State private var matches: [RecallHit] = []
     @State private var dividing = false
+    @State private var call = 0
+    private var start: QuestionStart? { only == nil ? QuestionStart.of(draft.text) : nil }
+    /// The beginning alone is not a question yet.
+    private var empty: Bool { draft.text.trimmed.isEmpty || start != nil }
+    private func send() { if start == nil { store.push(.ask(question)) } }
     private struct Lookup: Equatable {
         let owner: String
         let prompt: StudyPrompt
@@ -45,12 +72,12 @@ struct AskView: View {
                            subtitle: "مع كل اقتباس طريق إلى موضعه", back: inner) { history } content: {
                     if let only { BookRow(book: only, note: "البحث محصور في هذا الكتاب") }
                     QueryAllowance()
-                    QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟") { store.push(.ask(question)) }
+                    QuestionField(text: $draft.text, hint: "ما الذي تبحث عنه؟", call: call, send: send)
                     below
                 }
             } else {
                 HeroScreen { hero } content: {
-                    QuestionField(text: $draft.text, hint: "عمّ تريد أن تسأل؟", raised: true) { store.push(.ask(question)) }
+                    QuestionField(text: $draft.text, hint: "عمّ تريد أن تسأل؟", raised: true, call: call, send: send)
                     below
                 }
             }
@@ -103,8 +130,9 @@ struct AskView: View {
                     .font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
             }
             filters
+            if only == nil && empty { beginnings }
             if !matches.isEmpty { RecallResults(items: matches) }
-            if draft.text.trimmed.count > 1, only == nil {
+            if !empty, draft.text.trimmed.count > 1, only == nil {
                 ActionButton("ابحث في النصوص دون استخدام سؤال", "magnifyingglass", tint: .secondary) {
                     store.push(.fullText(draft.text.trimmed, categories))
                 }
@@ -117,7 +145,23 @@ struct AskView: View {
                 Heading("من أسئلتك", more: "كل الأسئلة") { store.push(.history) }
                 ForEach(recent) { entry in AskedRow(entry: entry) }
             }
-            if draft.text.trimmed.isEmpty { prompts }
+            if empty { prompts }
+    }
+
+    private var beginnings: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(start.map { $0.hint + "، ثم أرسل" } ?? "ابدأ سؤالك بـ").font(.waqti(14, bold: start != nil))
+                .foregroundColor(start == nil ? Ink.muted : Ink.brass)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(QuestionStart.all, id: \.name) { item in
+                        Chip(item.name, selected: item == start) {
+                            if item == start { draft.text = "" } else { draft.text = item.words; call += 1 }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var filters: some View {
@@ -145,12 +189,12 @@ struct AskView: View {
     }
 
     private var prompts: some View {
-        let ideas = only == nil ?
+        let ideas = start?.tries ?? (only == nil ?
             ["كيف كان العلماء يحفظون أوقاتهم؟", "ما الفرق بين الحمد والشكر؟",
              "لماذا سُمّي سيبويه بهذا الاسم؟", "متى يكون الصمت خيرًا من الكلام؟"] :
-            ["ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟"]
+            ["ما موضوع هذا الكتاب؟", "ما أهم ما ينصح به المؤلف؟", "ماذا قال عن العلم والعمل؟"])
         return VStack(alignment: .leading, spacing: 10) {
-            Heading("جرّب سؤالًا")
+            Heading(start == nil ? "جرّب سؤالًا" : "أمثلة")
             ForEach(ideas.indices, id: \.self) { i in
                 let title = ideas[i]
                 Button { draft.text = title } label: {
@@ -263,6 +307,8 @@ struct QuestionField: View {
     let hint: String
     /// On the sky of the first sight it stands above the sheet, with a shadow of its own.
     var raised = false
+    /// Each new number brings the cursor to the field.
+    var call = 0
     let send: () -> Void
     @FocusState private var editing: Bool
 
@@ -271,6 +317,7 @@ struct QuestionField: View {
             TextField(hint, text: $text, axis: .vertical)
                 .focused($editing).lineLimit(2...6).font(.waqti(18))
                 .foregroundColor(Ink.text).padding(.horizontal, 5)
+                .onChange(of: call) { _ in editing = true }
                 .onChange(of: text) { if $0.utf16.count > 600 { text = $0.clipped(600) } }
             HStack {
                 VoiceButton { text = $0 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
@@ -58,8 +59,18 @@ fun Journey() {
             Fact(ar(s.allPages), unit(s.allPages, "صفحات", "صفحة"), color = white, quiet = white.copy(.78f)); if (s.finished > 0) Fact(ar(s.finished), unit(s.finished, "ختمات", "ختمة"), color = white, quiet = white.copy(.78f)) else Fact(ar(s.readingDays), unit(s.readingDays, "أيام قراءة", "يوم قراءة"), color = white, quiet = white.copy(.78f))
         }
     }) {
-        Cabinet()
-        SkyCollection()
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        Tabs(listOf("قراءتي", "الأوسمة", "خزانتي"), tab) { tab = it }
+        if (tab == 2) { Cabinet(); SkyCollection() }
+        if (tab == 1) Medals()
+        if (tab == 0) Readings()
+    }
+}
+
+@Composable
+private fun Readings() {
+    val s = lib
+    Column(fill, Arrangement.spacedBy(22.dp)) {
         StarWeek(true)
         Column(Modifier.padding(top = 4.dp)) {
             Stat(I.LocalFireDepartment, "أطول تتابع", daysWord(s.longestStreak)); Stat(I.Schedule, "أطول جلسة", minutesWord(s.int("longest") / 60)); Stat(I.EventAvailable, "أيام قرأت فيها", daysWord(s.readingDays))
@@ -68,16 +79,37 @@ fun Journey() {
         }
         Year()
         Fields()
-        val list = medals(s)
-        Column(fill, Arrangement.spacedBy(12.dp)) {
-            Section("الأوسمة", "${ar(list.count { it.have >= it.need })} من ${ar(list.size)}")
-            list.sortedByDescending { (it.have.toFloat() / it.need).coerceAtMost(1f) }.chunked(3).forEach { row ->
-                Row(fill.height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
-                    row.forEach { MedalTile(it, Modifier.weight(1f).fillMaxHeight()) }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** أقرب وسام أولًا، ثم ما ناله القارئ، ثم ما ينتظره. */
+@Composable
+private fun Medals() {
+    val list = medals(lib)
+    val (got, rest) = list.partition { it.have >= it.need }
+    val waiting = rest.sortedByDescending { it.have.toFloat() / it.need }
+    @Composable fun grid(all: List<Medal>) = all.chunked(3).forEach { row ->
+        Row(fill.height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
+            row.forEach { MedalTile(it, Modifier.weight(1f).fillMaxHeight()) }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    Column(fill, Arrangement.spacedBy(12.dp)) {
+        waiting.firstOrNull()?.let { m ->
+            Row(fill.clip(RoundedCornerShape(24.dp)).clockHorizon(lib.sky, .84f, .3f, true, allWords, null).padding(18.dp), Arrangement.spacedBy(15.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(Color.White.copy(.12f), CircleShape).border(1.4.dp, goldLeaf, CircleShape), Alignment.Center) { Icon(m.icon, null, Modifier.size(26.dp), P.honey) }
+                Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+                    Txt("أقرب وسام إليك", 12, P.honey, true)
+                    Head(m.title, 19, Color.White)
+                    Txt(m.line, 13, Color.White.copy(.85f))
+                    Spacer(Modifier.height(4.dp))
+                    Meter(m.have.toFloat() / m.need, P.gold, Color.White.copy(.2f))
+                    Txt(if (m.have == 0) "لم يبدأ" else "${ar(m.have)} من ${ar(m.need)}", 12, Color.White.copy(.85f))
                 }
             }
         }
+        if (got.isNotEmpty()) { Section("نلتها  ·  ${ar(got.size)} من ${ar(list.size)}"); grid(got) }
+        if (waiting.size > 1) { Section("تنتظرك"); grid(waiting.drop(1)) }
     }
 }
 
@@ -91,29 +123,32 @@ private fun Stat(icon: ImageVector, title: String, value: String) {
 @Composable
 private fun Cabinet() {
     val s = lib
-    val grains = s.grains
     val mine = s.chosenGlass.kind
     var studio by remember { mutableStateOf(false) }
-    val next = nextReward(s.allMinutes,grains)
+    var first by remember { mutableStateOf<Int?>(null) }
+    val f = s.feats
+    val next = nearestPrize(f) { s.owns(it) }
     Column(fill, Arrangement.spacedBy(12.dp)) {
-        Section("خزانة الساعات", "الساعات والرمل") { studio = true }
-        if (studio) ClockStudio { studio = false }
+        Section("خزانة الساعات", "الساعات والرمل") { first = null; studio = true }
+        if (studio) ClockStudio(first) { studio = false }
         Row(Modifier.layoutWide(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(11.dp)) {
             casesByTime.forEach { g ->
                 val i = g.kind
-                val open = g.need <= grains
+                val gate = prize("g$i")
+                val open = s.owns(gate.key)
                 Column(
-                    Modifier.width(112.dp).press(open) { s.set("glass", i); s.notice = "وُضعت «${g.name}» في صفحتك الرئيسية" }.clip(RoundedCornerShape(20.dp)).dial(.5f, 72.dp, 0f, 14.dp, 26)
-                        .then(if (i == mine) Modifier.border(2.dp, goldLeaf, RoundedCornerShape(20.dp)) else Modifier).padding(vertical = 13.dp, horizontal = 8.dp).semantics(true) { contentDescription = g.name + if (open) "، مفتوحة" else "، تُفتح عند ${grainsWord(g.need)}" },
+                    Modifier.width(112.dp).press { if (open) { s.set("glass", i); s.notice = "وُضعت «${g.name}» في صفحتك الرئيسية" } else { first = i; studio = true } }.clip(RoundedCornerShape(20.dp)).dial(.5f, 72.dp, 0f, 14.dp, 26)
+                        .then(if (i == mine) Modifier.border(2.dp, goldLeaf, RoundedCornerShape(20.dp)) else Modifier).padding(vertical = 13.dp, horizontal = 8.dp).semantics(true) { contentDescription = g.name + if (open) "، مفتوحة" else "، لم تُفتح بعد" },
                     Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally
                 ) {
                     Canvas(Modifier.size(74.dp, 119.dp).alpha(if (open) 1f else .45f)) { hourglass(g.copy(sand=s.chosenGlass.sand), .45f, 0f, false, glow = if (open) .9f else 0f) }
                     Txt(g.name, 13, Color.White, true, lines = 1)
-                    if (open) Txt(if (i == mine) "في صفحتك" else "اخترها", 12, P.honey) else Row(verticalAlignment = Alignment.CenterVertically) { Icon(I.Lock, null, Modifier.size(12.dp), Color.White.copy(.8f)); Spacer(Modifier.width(4.dp)); Txt(ar(g.need), 12, Color.White.copy(.85f)) }
+                    if (open) Txt(if (i == mine) "في صفحتك" else "اخترها", 12, P.honey) else Row(verticalAlignment = Alignment.CenterVertically) { Icon(I.Lock, null, Modifier.size(12.dp), Color.White.copy(.8f)); Spacer(Modifier.width(4.dp)); Txt(ar((gate.fraction(f) * 100).toInt()) + "٪", 12, Color.White.copy(.85f)) }
                 }
             }
         }
-        if (next != null) { Meter(next.fraction); Txt(next.label, 13, P.muted) }
+        if (next != null) { Txt("أقرب ما يُفتح لك", 14, P.muted, mod = Modifier.padding(top = 4.dp)); Road(next, f) }
+        Txt("كلما علت الساعة طال طريقها. وما فتحته يبقى لك.", 13, P.muted)
     }
 }
 

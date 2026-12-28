@@ -3,6 +3,21 @@ import XCTest
 @testable import Waqti
 
 final class CouncilAndStudyTests: XCTestCase {
+    func testLegacyFatwaCanOnlyBeSupplementary() {
+        let source: JSON = ["of":"fatwa","quote":"نص محفوظ"]
+        let raw: JSON = ["lead":"نص محفوظ","level":"sure","from":source]
+        let shown = StudyReply(raw)
+        XCTAssertEqual(shown.level, "books")
+        XCTAssertNil(shown.from)
+        XCTAssertEqual(shown.points.first?.kind, "fatwa")
+        XCTAssertEqual(raw.str("level"), "sure")
+        for c: JSON in [["at":"فتوى ١١٩١"], ["author":"إسلام ويب"], ["b":27107]] {
+            let old = StudyReply(["level":"sure","from":c,"lead":"نص محفوظ"])
+            XCTAssertNil(old.from)
+            XCTAssertEqual(old.points.first?.kind, "fatwa")
+        }
+    }
+
     func testEvenAndUnevenWardDistribution() throws {
         for pages in [1, 2, 13, 41, 60, 73, 219, 4000, 99_995] {
             for count in 1...min(60, pages) {
@@ -149,7 +164,7 @@ final class CouncilAndStudyTests: XCTestCase {
             let point: JSON = ["text": kind, "kind": kind, "cites": [cite]]
             return point
         }
-        let from: JSON = ["b": 2, "p": 3, "title": "عنوان الفتوى", "author": "الجهة", "at": "فتوى 12", "quote": "الحكم"]
+        let from: JSON = ["b": 2, "p": 3, "title": "عنوان الكتاب", "author": "المؤلف", "at": "ص 12", "quote": "الحكم"]
         let follow: [String] = ["مسألة", "مسألة", "أخرى"]
         let stats: JSON = ["pages": 40, "books": 2]
         let whole: JSON = ["lead": "الحكم", "level": "sure", "asked": "سؤال صاحبها", "from": from,
@@ -157,10 +172,20 @@ final class CouncilAndStudyTests: XCTestCase {
         let reply = StudyReply(whole)
         XCTAssertEqual(reply.points.map(\.kind), kinds)
         XCTAssertEqual(reply.books, 2)
-        XCTAssertEqual(reply.from?.house, "الجهة، فتوى ١٢")
+        XCTAssertEqual(reply.from?.house, "المؤلف، ص ١٢")
         XCTAssertEqual(reply.follow, ["مسألة", "أخرى"])
         let shared = reply.shared(title: "السؤال")
-        XCTAssertTrue(shared.contains("[عنوان الفتوى، الجهة، فتوى ١٢]"))
+        XCTAssertTrue(shared.contains("[عنوان الكتاب، المؤلف، ص ١٢]"))
+        var old = whole
+        old["from"] = ["b": 2, "p": 3, "title": "عنوان الفتوى", "author": "الجهة", "at": "فتوى 12", "quote": "الحكم"] as JSON
+        let limited = StudyReply(old)
+        XCTAssertEqual(limited.points.map(\.kind), kinds + ["fatwa"])
+        XCTAssertNil(limited.from)
+        XCTAssertEqual(limited.level, "books")
+        XCTAssertEqual(limited.points.last?.sources.first?.house, "الجهة، فتوى ١٢")
+        let output = limited.shared(title: "السؤال")
+        XCTAssertTrue(output.contains("للاستئناس"))
+        XCTAssertTrue(output.contains("عنوان الفتوى، الجهة، فتوى ١٢"))
         XCTAssertTrue(shared.contains("«نصّ rest»"))
         XCTAssertEqual(StudyReply(["lead": "قديم"]).level, "")
         XCTAssertNil(StudyReply(["lead": "قديم"]).from)

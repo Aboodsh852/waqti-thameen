@@ -88,7 +88,7 @@ struct AccountView: View {
     private var navigation: some View {
         VStack(alignment: .leading, spacing: 10) {
             Heading("مكتبتي")
-            RowAction(icon: "chart.bar.fill", title: "رحلتي وأوسمتي", detail: streakLabel(store.totals.streak)) { store.push(.journey) }
+            RowAction(icon: "chart.bar.fill", title: "رحلتي وأوسمتي", detail: streakLabel(store.totals.streak)) { store.push(.journey) }.accessibilityIdentifier("account.journey")
             RowAction(icon: "books.vertical", title: "كتبي ورفوفي") { store.push(.shelf) }
             RowAction(icon: "quote.opening", title: "دفتر القراءة", detail: store.quotes.isEmpty ? "لا مقتطفات بعد" : counted(store.quotes.count, one: "مقتطف واحد", two: "مقتطفان", few: "مقتطفات", many: "مقتطفًا")) {
                 store.push(.notebook(nil))

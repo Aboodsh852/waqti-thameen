@@ -352,6 +352,23 @@ fun Chips(labels: List<String>, current: Int, mod: Modifier = fill, pick: (Int) 
     }
 }
 
+/** اختيار بين صفحات قليلة متساوية، في شريط واحد. */
+@Composable
+fun Tabs(labels: List<String>, current: Int, pick: (Int) -> Unit) {
+    Row(fill.background(P.soft, CircleShape).padding(4.dp), Arrangement.spacedBy(3.dp)) {
+        labels.forEachIndexed { i, label ->
+            val back by animateColorAsState2(if (i == current) P.teal else Color.Transparent)
+            Box(Modifier.weight(1f).heightIn(min = 42.dp).press { pick(i) }.background(back, CircleShape).semantics { selected = i == current }.padding(vertical = 6.dp), Alignment.Center) {
+                Txt(label, 14, if (i == current) Color.White else P.muted, i == current, lines = 1)
+            }
+        }
+    }
+}
+
+/** أسطر متصلة في بطاقة واحدة، والسطر الأخير بلا شعرة تحته. */
+@Composable
+fun Group(block: @Composable ColumnScope.() -> Unit) = Column(fill.clip(RoundedCornerShape(24.dp)).background(P.card).padding(horizontal = 16.dp, vertical = 4.dp), content = block)
+
 @Composable
 fun Chip(title: String, on: Boolean, icon: ImageVector? = null, act: () -> Unit) {
     val back by animateColorAsState2(if (on) P.teal else P.bg)
@@ -536,7 +553,7 @@ fun BookLine(b: Book, note: String = "", topic: Boolean = true, act: (() -> Unit
 
 /** سطر في قائمة: أيقونة ونص وقيمة وسهم. */
 @Composable
-fun Line(icon: ImageVector?, title: String, value: String = "", tint: Color = P.link, ink: Color = P.ink, act: () -> Unit) {
+fun Line(icon: ImageVector?, title: String, value: String = "", tint: Color = P.link, ink: Color = P.ink, last: Boolean = false, act: () -> Unit) {
     Column(fill.press(act = act)) {
         Row(fill.heightIn(min = 55.dp).padding(vertical = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, Modifier.size(21.dp), tint)
@@ -544,7 +561,7 @@ fun Line(icon: ImageVector?, title: String, value: String = "", tint: Color = P.
             if (value.isNotBlank()) Txt(value, 13, P.muted, lines = 1)
             Icon(I.ChevronLeft, null, Modifier.size(17.dp), P.muted.copy(.6f))
         }
-        Hair()
+        if (!last) Hair()
     }
 }
 
@@ -555,10 +572,12 @@ fun minutesWord(n: Int) = when { n == 1 -> "دقيقة"; n == 2 -> "دقيقتا
 /** للعناوين: العدد القريب يُكتب كلمة. */
 fun minutesSaid(n: Int) = if (n in 3..10) listOf("ثلاث", "أربع", "خمس", "ستّ", "سبع", "ثماني", "تسع", "عشر")[n - 3] + " دقائق" else minutesWord(n).let { if (n == 1) "دقيقة واحدة" else it }
 fun daysWord(n: Int) = when { n == 1 -> "يوم واحد"; n == 2 -> "يومان"; else -> ar(n) + " " + unit(n, "أيام", "يومًا", "يوم") }
-fun grainsWord(n: Int) = when { n == 1 -> "حبّة"; n == 2 -> "حبّتان"; else -> ar(n) + " " + unit(n, "حبّات", "حبّة") }
-fun booksWord(n: Int) = when { n == 1 -> "كتاب واحد"; n == 2 -> "كتابان"; else -> ar("%,d".format(java.util.Locale.ROOT, n).replace(',', '٬')) + " " + unit(n, "كتب", "كتابًا", "كتاب") }
+/** ١٬٥٤٧. بخط Plex وحده: خط العناوين بلا فاصلة آلاف، فتبدو فيه صفرًا. */
+fun many(n: Int) = ar("%,d".format(java.util.Locale.ROOT, n).replace(',', '٬'))
+fun grainsWord(n: Int) = when { n == 1 -> "حبّة"; n == 2 -> "حبّتان"; else -> many(n) + " " + unit(n, "حبّات", "حبّة") }
+fun booksWord(n: Int) = when { n == 1 -> "كتاب واحد"; n == 2 -> "كتابان"; else -> many(n) + " " + unit(n, "كتب", "كتابًا", "كتاب") }
 /** بعد «من» وما يعمل عملها: المثنى بالياء. */
-fun String.bent() = replace("صفحتان", "صفحتين").replace("كتابان", "كتابين").replace("فتويان", "فتويين")
+fun String.bent() = replace("صفحتان", "صفحتين").replace("كتابان", "كتابين").replace("فتويان", "فتويين").replace("يومان", "يومين").replace("دقيقتان", "دقيقتين")
 /** زمن تقريبي بكلام الناس: «ساعتين ونصف». يأتي بعد «نحو». */
 fun roughly(m: Int): String {
     val half = (m + 15) / 30; val h = half / 2; val more = if (half % 2 == 1) " ونصف" else ""

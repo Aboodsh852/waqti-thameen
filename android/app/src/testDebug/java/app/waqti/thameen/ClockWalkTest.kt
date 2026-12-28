@@ -115,7 +115,8 @@ class ClockWalkTest {
         advance(25)
         waitFor("تمّ")
         Assert.assertTrue(s.allMinutes in 19..21)
-        Assert.assertTrue(newSands(s.allMinutes,s.allMinutes-9).any { it.id == 2 })
+        // ما كان مفتوحًا بالسلّم القديم بقي، والجديد لا يُفتح بعشر دقائق
+        Assert.assertTrue(s.owns("g4") && s.owns("s1") && !s.owns("s2") && !s.owns("g1"))
         shot("reward26")
     }
 

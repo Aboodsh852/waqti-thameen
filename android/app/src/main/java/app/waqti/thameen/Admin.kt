@@ -47,7 +47,7 @@ fun Dashboard(book: Book?, first: Int = 0) {
                         (6L downTo 0L).forEach { i ->
                             val d = today.minusDays(i).toString()
                             val c = quiz.find { it.optString("day") == d }?.optInt("count") ?: 0
-                            Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(5)), 13, P.muted); Box(Modifier.weight(1f)) { Meter(c.toFloat() / high) }; Txt(ar(c), 14, P.link, true) }
+                            Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(2).toInt()) + " " + monthName(d).substringBeforeLast(' '), 13, P.muted, lines = 1, mod = Modifier.width(96.dp)); Box(Modifier.weight(1f)) { Meter(c.toFloat() / high) }; Txt(ar(c), 14, P.link, true) }
                         }
                     }
                     j.optJSONObject("asks")?.let { a ->
@@ -60,7 +60,7 @@ fun Dashboard(book: Book?, first: Int = 0) {
                             (6L downTo 0L).forEach { i ->
                                 val d = today.minusDays(i).toString()
                                 val c = days.find { it.optString("day") == d }?.optInt("count") ?: 0
-                                Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(5)), 13, P.muted); Box(Modifier.weight(1f)) { Meter(c.toFloat() / top) }; Txt(ar(c), 14, P.link, true) }
+                                Row(fill, Arrangement.spacedBy(12.dp), androidx.compose.ui.Alignment.CenterVertically) { Txt(ar(d.takeLast(2).toInt()) + " " + monthName(d).substringBeforeLast(' '), 13, P.muted, lines = 1, mod = Modifier.width(96.dp)); Box(Modifier.weight(1f)) { Meter(c.toFloat() / top) }; Txt(ar(c), 14, P.link, true) }
                             }
                             listOf("sure" to "أجوبة جازمة", "books" to "مواضع من الكتب بلا جزم", "none" to "لم يوجد لها جواب", "failed" to "تعطّلت").forEach { (k, v) ->
                                 Row(fill, Arrangement.SpaceBetween) { Txt(v, 14, P.muted); Txt(ar(a.optInt(k)), 15, P.link, true) }

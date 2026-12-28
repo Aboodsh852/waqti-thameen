@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -29,7 +30,7 @@ fun Connect() {
     Tile {
         Head("انضم إلى القرّاء", 18)
         Txt("بحساب تنضم إلى مجلس القراءة وتكتب فوائدك، وتنتقل مكتبتك معك إلى أي هاتف.", 15, P.muted)
-        Big("ادخل أو أنشئ حسابًا", I.Person) { n.go(3) }
+        Big("ادخل أو أنشئ حسابًا", I.Person) { n.ask("signin") }
     }
 }
 
@@ -150,41 +151,44 @@ fun Account() {
     }) {
         if (s.conflict) Big("راجع التعارض", I.Info) { n.ask("conflict") }
         if (s.admin) Big("إدارة المبادرة", I.AdminPanelSettings, kind = 1) { n.open("admin") }
-        Column {
+        if (!s.logged) Row(fill.press { n.ask("signin") }.background(P.cream, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 14.dp).semantics(true) {}, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).background(goldLeaf, CircleShape), Alignment.Center) { Icon(I.Users, null, Modifier.size(20.dp), Color(0xff3A2903)) }
+            Column(Modifier.weight(1f)) { Head("ادخل أو أنشئ حسابًا", 17); Txt("لتنتقل مكتبتك معك وتشارك في المجلس", 13, P.muted, lines = 2) }
+            Icon(I.ChevronLeft, null, Modifier.size(17.dp), P.amber)
+        }
+        Section("مكتبتي")
+        Group {
             Line(I.Insights, "رحلتي وأوسمتي", daysWord(s.streak).takeIf { s.streak > 0 }.orEmpty()) { n.open("journey") }
             Line(I.Shelf, "كتبي ورفوفي", ar(s.recent().size)) { n.open("shelf") }
             Line(I.FormatQuote, "مقتطفاتي", ar(s.quotes.size)) { n.open("quotes") }
             if (s.quotes.isNotEmpty()) Line(I.Cards, "مراجعة المقتطفات", s.due().size.let { if (it == 0) "" else ar(it) }) { n.open("review") }
-            Line(I.Users, "مجلس القراءة", "نقرأ معًا") { n.open("council") }
+            if (s.asks.isNotEmpty()) Line(I.History, "أسئلتي", ar(s.asks.size)) { n.open("asks") }
+            Line(I.Users, "مجلس القراءة", "نقرأ معًا", last = true) { n.open("council") }
         }
         Section("القراءة")
-        Column {
+        Group {
             Line(I.Goal, "وِردي اليومي", minutesWord(s.goal)) { n.ask("goal") }
             Reminder()
             Toggle("صوت الورق عند التقليب", s.int("rustle", 1) == 1) { s.set("rustle", if (it) 1 else 0) }
         }
         Section("المظهر")
         Chips(listOf("نهاري", "ليلي", "مثل الهاتف"), listOf(1, 2, 0).indexOf(s.int("theme", 1))) { s.set("theme", listOf(1, 2, 0)[it]) }
-        if (s.asks.isNotEmpty()) Section("اسأل الكتب")
-        Column {
-            if (s.asks.isNotEmpty()) Line(I.History, "أسئلتي", ar(s.asks.size)) { n.open("asks") }
-        }
         Section("بياناتي")
-        Column {
+        Group {
             if (s.logged) Line(I.Sync, "زامن الآن") { s.runTask { s.sync() } }
             Line(I.Save, "احفظ نسخة احتياطية") { put.launch("waqti-${s.day}.json") }
             Line(I.Upload, "استعد من نسخة") { take.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
             var size by remember { mutableLongStateOf(-1) }
             val scope = rememberCoroutineScope()
             LaunchedEffect(Unit) { size = withContext(Dispatchers.IO) { Shamela.size() } }
-            Line(I.DeleteOutline, "امسح الكتب المنزّلة", if (size < 0) "…" else if (size < 1_000_000) "أقل من ١ م.ب" else ar(size / 1_000_000) + " م.ب") { scope.launch { withContext(Dispatchers.IO) { Shamela.clear() }; size = 0; s.notice = "مُسحت الصفحات، وبقي موضعك ومقتطفاتك" } }
+            Line(I.DeleteOutline, "امسح الكتب المنزّلة", if (size < 0) "…" else if (size < 1_000_000) "أقل من ١ م.ب" else ar(size / 1_000_000) + " م.ب", last = true) { scope.launch { withContext(Dispatchers.IO) { Shamela.clear() }; size = 0; s.notice = "مُسحت الصفحات، وبقي موضعك ومقتطفاتك" } }
         }
-        if (!s.logged) { Section("حساب للقراءة معًا"); SignIn() }
-        Column(Modifier.padding(top = 10.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Group {
             if (s.logged) Line(I.Forum, "المحظورون") { n.open("blocks") }
-            Line(I.Info, "عن وقتي ثمين") { n.open("about") }
-            if (s.logged) Line(I.Logout, "تسجيل الخروج") { s.runTask { s.leave(); n.go(0) } }
-            if (s.logged && !s.admin) Line(I.DeleteOutline, "احذف الحساب وبياناته", "", red, red) { n.ask("delete") }
+            Line(I.Info, "عن وقتي ثمين", last = !s.logged) { n.open("about") }
+            if (s.logged) Line(I.Logout, "تسجيل الخروج", last = s.admin) { s.runTask { s.leave(); n.go(0) } }
+            if (s.logged && !s.admin) Line(I.DeleteOutline, "احذف الحساب وبياناته", "", red, red, last = true) { n.ask("delete") }
         }
     }
     back?.let { text ->
@@ -217,6 +221,15 @@ private fun Reminder() {
         Txt("تذكير واحد، ولا يصلك إن كنت أتممت وِردك.", 14, P.muted)
         Big("اعتمد") { save(t.hour * 60 + t.minute); pick = false }
     }
+}
+
+/** الدخول من أي مكان، ثم يعود القارئ إلى ما كان فيه. */
+@Composable
+fun SignInSheet() {
+    val s = lib
+    val n = nav
+    LaunchedEffect(s.logged) { if (s.logged) { n.sheet = null; s.notice = "أهلًا بك يا " + s.name } }
+    Sheet("حساب للقراءة معًا", { n.sheet = null }) { SignIn() }
 }
 
 @Composable
@@ -304,7 +317,7 @@ fun About() {
         }
         Tile {
             Head("اسأل الكتب", 18)
-            Txt("يبحث السؤال في كتب المكتبة الشاملة، ثم يصوغ الجواب ذكاء اصطناعي من النصوص التي وُجدت وحدها، ويُطابَق كل اقتباس بنص صفحته قبل أن تراه. يُرسل سؤالك ونص الصفحة التي تسأل عنها إلى خادم التطبيق ومزوّد النموذج، بلا اسمك ولا حسابك. لا تكتب في السؤال ما يخصّك.", 15, P.muted)
+            Txt("يختار الذكاء الاصطناعي نصوصًا من كتب المكتبة الشاملة والفتاوى المنشورة، ويعرضها بلفظها مع مصادرها. وفي أدوات الصفحة، كالشرح والتلخيص، يصوغ الجواب من نصوصها وحدها. وقد يخطئ، فارجع إلى الموضع. يُرسل سؤالك ونص الصفحة التي تسأل عنها إلى خادم التطبيق ومزوّد النموذج، بلا اسمك ولا حسابك. لا تكتب في السؤال ما يخصّك.", 15, P.muted)
         }
         Tile {
             Head("الخطوط", 18)

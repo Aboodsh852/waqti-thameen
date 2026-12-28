@@ -98,6 +98,7 @@ func roughly(_ minutes: Int) -> String {
 /// Words between quotation marks. A line that begins with a mark has no direction of its own, so it is told: right to left.
 func quoted(_ text: String) -> String { "\u{200F}«\(text)»\u{200F}" }
 func pagesCounted(_ n: Int) -> String { counted(n, one: "صفحة واحدة", two: "صفحتين", few: "صفحات", many: "صفحة") }
+func daysNamed(_ n: Int) -> String { counted(n, one: "يوم واحد", two: "يومان", few: "أيام", many: unit(n, "أيام", "يومًا", "يوم")) }
 func pagesNamed(_ n: Int) -> String { counted(n, one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة") }
 func booksNamed(_ n: Int) -> String { counted(n, one: "كتاب واحد", two: "كتابان", few: "كتب", many: unit(n, "كتب", "كتابًا", "كتاب")) }
 func booksCounted(_ n: Int) -> String { counted(n, one: "كتاب واحد", two: "كتابين", few: "كتب", many: "كتابًا") }

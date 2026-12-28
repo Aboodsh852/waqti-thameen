@@ -197,6 +197,7 @@ private fun FirstSteps() {
         if (s.ready) {
             Shamela.book(paths[0].books[0])?.let { FirstBook(it, paths[0].line) }
             Txt("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.", 15, P.muted, mod = Modifier.padding(top = 8.dp))
+            ChooseLine()
             Box(Modifier.layoutWide()) { ShelfRow(paths.take(2).flatMap { it.books }.distinct().drop(1).mapNotNull { Shamela.book(it) }, 96.dp, 22.dp) { n.open("book", it) } }
         }
         paths.take(3).forEach { PathLine(it) }
@@ -291,7 +292,7 @@ private fun Memory() {
     val q = s.quotes[(s.day.toEpochDay() * 7 % s.quotes.size).toInt()]
     Column(fill, Arrangement.spacedBy(10.dp)) {
         Section("من مقتطفاتك", "كلها") { n.open("quotes") }
-        QuoteTile(q)
+        QuoteTile(q, 4)
         val due = s.due().size
         if (due > 0) Big("راجع ${ar(due)} من مقتطفاتك", I.Cards, kind = 1) { n.open("review") }
     }
@@ -308,9 +309,10 @@ fun GoalSheet() {
     Sheet("وِردك اليومي", { n.sheet = null }) {
         Row(fill, Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
             Cased(122, 176) { HourglassView(myGlass(), 1f - goal / 130f, Modifier.size(96.dp, 155.dp), false) }
-            Column(Modifier.weight(1f)) { Head(minutesSaid(goal), 28, P.link); Txt("نحو ${ar((goal * 365 / 60))} ساعة في السنة", 14, P.muted) }
+            Column(Modifier.weight(1f)) { Head(minutesSaid(goal), 28, P.link); Txt("نحو ${ar((goal * 365 / 60))} ساعة في السنة،\nتكفي ${booksWord((goal * 365 / bookMinutes(250)).coerceAtLeast(1)).bent()} من ٢٥٠ صفحة", 14, P.muted) }
         }
         Slide(goal.toFloat(), 5f..120f) { goal = (it / 5).roundToInt() * 5 }
+        Chips(listOf("١٠ د", "٢٠ د", "٣٠ د", "٤٥ د", "ساعة"), listOf(10, 20, 30, 45, 60).indexOf(goal)) { goal = listOf(10, 20, 30, 45, 60)[it] }
         Big("اعتمد الوِرد") { s.set("goal", goal); n.sheet = null }
     }
 }

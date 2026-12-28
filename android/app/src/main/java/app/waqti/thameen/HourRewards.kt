@@ -35,38 +35,98 @@ data class DailyOrbit(val target: Int, val saved: Int, val seconds: Int) {
     }
 }
 
-data class ReadingReward(val name: String, val left: Int, val span: Int, val isSky: Boolean, val isSand: Boolean = false) {
-    val fraction get() = (1f - left.toFloat() / span.coerceAtLeast(1)).coerceIn(0f,1f)
-    val label get() = if (isSky || isSand) "بقي " + minutesWord(left) + " لفتح «" + name + "»"
-        else "بقي " + grainsWord(left) + " لفتح «" + name + "»"
-}
-fun nextReward(total: Int, grains: Int): ReadingReward? {
-    val sky = skyRewards.getOrNull(availableSky(total) + 1)
-    val case = casesByTime.firstOrNull { it.need > grains.coerceAtLeast(0) }
-    val sand = sands.firstOrNull { it.minutes > total.coerceAtLeast(0) }
-    return listOfNotNull(
-        sky?.let { ReadingReward(it.name, it.minutes - total, it.minutes - skyRewards[availableSky(total)].minutes, true) },
-        sand?.let { ReadingReward(it.name, it.minutes - total, it.minutes - sands[it.id - 1].minutes, false, true) },
-        case?.let { g -> ReadingReward(g.name, g.need - grains, g.need - casesByTime.last { it.need < g.need }.need, false) }
-    ).minByOrNull { it.left }
+/** عمل يُطلب مع وقت القراءة: الساعات والرمال البعيدة لا تُفتح بطول الجلوس وحده. */
+enum class Deed(val said: (Int) -> String) {
+    NONE({ "" }),
+    STREAK({ "تتابع " + daysWord(it).bent() }),
+    BOOKS({ if (it == 1) "ختم كتاب كامل" else "ختم " + booksWord(it).bent() }),
+    GOALS({ "إتمام وِردك " + ar(it) + " " + unit(it, "مرات", "مرة") }),
+    HALLS({ "القراءة من " + ar(it) + " مجالات" }),
+    QUOTES({ "حفظ " + ar(it) + " " + unit(it, "مقتطفات", "مقتطفًا", "مقتطف") })
 }
 
-data class SandKind(val id: Int, val name: String, val minutes: Int, val color: Long, val light: Long,
+/** ما بلغه القارئ. الحبّات للساعات، والدقائق للرمال. */
+data class Feats(val minutes: Int, val grains: Int, val streak: Int = 0, val books: Int = 0, val goals: Int = 0, val halls: Int = 0, val quotes: Int = 0) {
+    fun of(d: Deed) = when (d) { Deed.NONE -> 0; Deed.STREAK -> streak; Deed.BOOKS -> books; Deed.GOALS -> goals; Deed.HALLS -> halls; Deed.QUOTES -> quotes }
+}
+
+/** ساعة أو رمل، وما يُفتح به: قدر من القراءة، وعمل معه. */
+data class Prize(val key: String, val name: String, val amount: Int, val deed: Deed = Deed.NONE, val times: Int = 0) {
+    val sand get() = key[0] == 's'
+    val id get() = key.drop(1).toInt()
+    fun have(f: Feats) = if (sand) f.minutes else f.grains
+    fun done(f: Feats) = f.of(deed)
+    fun met(f: Feats) = have(f) >= amount && done(f) >= times
+    fun fraction(f: Feats): Float {
+        val time = if (amount <= 0) 1f else (have(f).toFloat() / amount).coerceIn(0f, 1f)
+        return if (times == 0) time else time * .7f + (done(f).toFloat() / times).coerceIn(0f, 1f) * .3f
+    }
+    /** ما بقي منه، بكلام قصير. */
+    fun left(f: Feats): String {
+        val time = (amount - have(f)).takeIf { it > 0 }?.let { if (sand) if (it < 60) minutesWord(it) else hours(it) else grainsWord(it) }
+        return listOfNotNull(time, deed.said(times).takeIf { done(f) < times }).joinToString("، و")
+    }
+}
+
+/** سلّم يطول كلما علا: أوله في أيام، وآخره في سنين. الأرقام نفسها في الآيفون. */
+val prizes = listOf(
+    Prize("g5", "سكينة", 0),
+    Prize("g0", "ساعة الفيروز", 150),
+    Prize("g4", "مدار القمر", 1000, Deed.STREAK, 7),
+    Prize("g1", "ساعة العاج", 3500, Deed.BOOKS, 1),
+    Prize("g2", "ساعة الفضة", 10000, Deed.STREAK, 40),
+    Prize("g3", "ساعة الذهب", 25000, Deed.BOOKS, 10),
+    Prize("s0", "رمل الكهرمان", 0),
+    Prize("s1", "الرمل المضيء", 120),
+    Prize("s2", "رمل الورد", 900, Deed.GOALS, 20),
+    Prize("s3", "غبار النجوم", 3000, Deed.HALLS, 4),
+    Prize("s4", "جمر الغروب", 8000, Deed.QUOTES, 40),
+    Prize("s5", "ثلج القمر", 18000, Deed.GOALS, 200)
+)
+fun prize(key: String) = prizes.first { it.key == key }
+
+/** ما كان مفتوحًا بالسلّم القديم يبقى لصاحبه. */
+fun keptBefore(minutes: Int, grains: Int): Set<String> = if (minutes <= 0) emptySet() else buildSet {
+    listOf("g0" to 0, "g4" to 0, "g1" to 300, "g2" to 1500, "g3" to 5000).forEach { (k, n) -> if (grains >= n) add(k) }
+    listOf("s1" to 0, "s2" to 10, "s3" to 25, "s4" to 45, "s5" to 120).forEach { (k, n) -> if (minutes >= n) add(k) }
+}
+
+val Library.feats get() = Feats(allMinutes, grains, longestStreak, finished, int("goals"),
+    halls.count { h -> h.cats.any { int("cat-$it") > 0 } }, quotes.size)
+/** ما كان لصاحب هذه المكتبة قبل السلّم الجديد، ومعه ما اختاره بيده. */
+fun Library.kept(): Set<String> = if (flag("ladder")) emptySet() else keptBefore(allMinutes, grains) +
+    listOfNotNull(int("glass", 5).takeIf { it in 0..4 }?.let { "g$it" }, int("readingSand").takeIf { it in 1..5 }?.let { "s$it" })
+/** ما فُتح مرة لا يُغلق، ولو حُذف مقتطف أو كتاب بعده. */
+fun Library.owns(key: String) = flag("own-$key") || prize(key).let { it.amount == 0 || it.met(feats) } || key in kept()
+
+/** أقرب ما لم يُفتح: الدرجة التالية من الساعات أو التالية من الرمال، أيهما أدنى. */
+fun nearestPrize(f: Feats, owned: (String) -> Boolean) = listOfNotNull(prizes.firstOrNull { !it.sand && !owned(it.key) }, prizes.firstOrNull { it.sand && !owned(it.key) })
+    .maxByOrNull { it.fraction(f) }
+data class ReadingReward(val name: String, val label: String, val fraction: Float, val isSky: Boolean)
+/** أقرب ما ينتظر القارئ: منظر أو ساعة أو رمل. */
+fun nextReward(f: Feats, owned: (String) -> Boolean = { prize(it).met(f) }): ReadingReward? {
+    val at = availableSky(f.minutes)
+    val sky = skyRewards.getOrNull(at + 1)?.let { ReadingReward(it.name, "بقي " + minutesWord(it.minutes - f.minutes) + " لفتح «" + it.name + "»",
+        (f.minutes - skyRewards[at].minutes).toFloat() / (it.minutes - skyRewards[at].minutes), true) }
+    val near = nearestPrize(f, owned)
+        ?.let { ReadingReward(it.name, "لفتح «" + it.name + "»: " + it.left(f), it.fraction(f), false) }
+    return sky ?: near
+}
+fun Library.nextReward() = nextReward(feats) { owns(it) }
+
+data class SandKind(val id: Int, val name: String, val color: Long, val light: Long,
     val red: Float, val green: Float, val blue: Float, val glow: Float)
 
 val sands = listOf(
-    SandKind(0, "رمل الكهرمان", 0, 0xffDF9B44, 0xffFFEDAE, 0f, 0f, 0f, 0f),
-    SandKind(1, "الرمل المضيء", 0, 0xff16C9BF, 0xff9FFFEA, -1.08f, .31f, .81f, .78f),
-    SandKind(2, "رمل الورد", 10, 0xffDF557D, 0xffFFCDD9, .11f, -.46f, .49f, .25f),
-    SandKind(3, "غبار النجوم", 25, 0xff8B68EC, 0xffE0D5FF, -.51f, -.43f, 1.05f, .72f),
-    SandKind(4, "جمر الغروب", 45, 0xffEF5923, 0xffFFD385, .37f, -.57f, -.34f, .62f),
-    SandKind(5, "ثلج القمر", 120, 0xff84C5EF, 0xffEAFAFF, -.63f, .18f, 1.12f, .62f)
+    SandKind(0, "رمل الكهرمان", 0xffDF9B44, 0xffFFEDAE, 0f, 0f, 0f, 0f),
+    SandKind(1, "الرمل المضيء", 0xff16C9BF, 0xff9FFFEA, -1.08f, .31f, .81f, .78f),
+    SandKind(2, "رمل الورد", 0xffDF557D, 0xffFFCDD9, .11f, -.46f, .49f, .25f),
+    SandKind(3, "غبار النجوم", 0xff8B68EC, 0xffE0D5FF, -.51f, -.43f, 1.05f, .72f),
+    SandKind(4, "جمر الغروب", 0xffEF5923, 0xffFFD385, .37f, -.57f, -.34f, .62f),
+    SandKind(5, "ثلج القمر", 0xff84C5EF, 0xffEAFAFF, -.63f, .18f, 1.12f, .62f)
 )
-fun selectedSand(id: Int, total: Int) = sands.getOrNull(id)?.takeIf { it.minutes <= total } ?: sands.first()
-val Library.chosenGlass get() = selectedCase(int("glass", 5), grains)
-    .copy(sand = selectedSand(int("readingSand"), allMinutes).id)
-fun newSands(total: Int, earned: Int) = sands.filter { it.minutes > 0 && total - earned < it.minutes && it.minutes <= total }
-fun newCases(grains: Int, earned: Int) = casesByTime.filter { it.need > 0 && grains - earned < it.need && it.need <= grains }
+val Library.chosenGlass get() = glasses[int("glass", 5).takeIf { it in glasses.indices && owns("g$it") } ?: 5]
+    .copy(sand = int("readingSand").takeIf { it in sands.indices && owns("s$it") } ?: 0)
 
 // A tilted stream intersects the slope of a 31.5° pile below the summit.
 fun impactDepth(peak: Float, lean: Float): Float {

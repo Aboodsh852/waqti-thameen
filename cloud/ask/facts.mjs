@@ -1,10 +1,11 @@
+import { discover, moreWitnesses, query as quoteQuery, voiceStore } from './echo.mjs';
 // What can be looked up, counted or reckoned is never given to a model. These answers cost nothing, take a moment, and are not taken from the reader's
 // questions of the day: the shares of an estate, the Quran, the hadiths, who said a saying, the meaning of a word.
 import { key, stem, words } from './shelf.mjs';
 import { clean, inside, library, placed, sentences, shared } from './study.mjs';
 import { Mushaf, answer as aboutVerse, asks as asksVerse, at as verseAt, flat, neat, upto } from './quran.mjs';
 import { Hadiths, cite as fromWeb, citeSunan, graded, points as webPoints, scholars } from './hadith.mjs';
-import { inside as within, places, saying, tokens, verify } from './sayings.mjs';
+import { inside as within, places, saying, tokens, verify, quoteLinks } from './sayings.mjs';
 import { DICT, Lexicon, senses, shown, fit, skin } from './lexicon.mjs';
 import { asked, divides, gather, money, share } from './heirs.mjs';
 import { reckon } from './kin.mjs';
@@ -48,7 +49,10 @@ export async function commentary(B, text, { most = 4, size = 640, keep = null, s
 
 // ---------------------------------------------------------------- the meaning of a hadith
 const HADITH = /(?:حديث|قول النبي|قول الرسول|قول رسول الله|قوله ﷺ|قوله صلى الله عليه وسلم|قوله عليه (?:الصلاة و)?السلام|قال النبي|قال رسول الله|قال الرسول|قال ﷺ)/, MEANING = /(?:^|\s)(?:ما\s)?(?:شرح|اشرح|معنى|معني|فوائد|فائدة|ما يستفاد|المستفاد|المقصود|المراد|تفسير|وضح|بيان)(?:\s|$)/;
-function hadithAsked(q) { const t = q.replace(/[\u064b-\u065f\u0670\u0640]/g, ''); if (!HADITH.test(t) || !MEANING.test(t)) return ''; const i = inner(q); if (i && tokens(i).length > 1) return i; const m = new RegExp(HADITH.source + '(?:\\s*(?:النبي|الرسول|رسول الله))?\\s*(?:ﷺ|صلى الله عليه وسلم|عليه (?:الصلاة و)?السلام)?\\s*(?:في الحديث)?\\s*:?\\s*(.{8,400}?)\\s*[؟?]*$').exec(t); return m && tokens(m[1]).length > 1 ? m[1].replace(/^(?:الذي قال فيه|الشريف|التالي|الآتي|هذا|أن|إن النبي قال)\s*:?\s*/, '').replace(/\s*(?:وما (?:صحته|درجته|فوائده|معناه)|وهل (?:هو )?(?:صحيح|يصح)).*$/, '') : ''; }
+function hadithAsked(q) { const t = q.replace(/[\u064b-\u065f\u0670\u0640]/g, ''); if (!HADITH.test(t) || !MEANING.test(t)) return '';
+  // The example sentence can mention a hadith without asking for its explanation.
+  if (/في (?:جملة|عبارة|سياق) /.test(t) && wordAsked(q)?.around) return '';
+  const i = inner(q); if (i && tokens(i).length > 1) return i; const m = new RegExp(HADITH.source + '(?:\\s*(?:النبي|الرسول|رسول الله))?\\s*(?:ﷺ|صلى الله عليه وسلم|عليه (?:الصلاة و)?السلام)?\\s*(?:في الحديث)?\\s*:?\\s*(.{8,400}?)\\s*[؟?]*$').exec(t); return m && tokens(m[1]).length > 1 ? m[1].replace(/^(?:الذي قال فيه|الشريف|التالي|الآتي|هذا|أن|إن النبي قال)\s*:?\s*/, '').replace(/\s*(?:وما (?:صحته|درجته|فوائده|معناه)|وهل (?:هو )?(?:صحيح|يصح)).*$/, '') : ''; }
 async function hadith(env, q, text) {
   const { H } = desk(env), { b: B } = library(env), e = await H.find(text, { least: .76 }), L = await commentary(B, e ? core(e.x, text) : text, { most: 4, self: e?.x || text }).catch(() => []); if (!e && (!L.length || tokens(text).length < 3)) return null; // two words are a hadith only where a hadith of these words is known
   const books = L.map(x => ({ text: '', kind: 'book', cites: [source(x, x.quote)] })), stats = { books: B.count, of: { books: B.count } }; if (e) return { kind: 'hadith', level: 'sure', free: true, lead: e.e, hadith: e.x, grade: graded(e), from: fromWeb(e, e.e), points: [...webPoints(e, { meaning: false }), ...books], stats };
@@ -71,18 +75,40 @@ export async function kinship(env, v) {
 const core = (x, asked_) => { const m = /«([^»]{12,})»/.exec(x); return m && tokens(m[1]).length <= 40 ? m[1] : asked_; };
 
 // ---------------------------------------------------------------- the meaning of a word
-const WORD = /^(?:(?:ما|ماذا|وش|شو|ايش|اش)\s+)?(?:(?:هو|هي|ذا)\s+)?(?:معني|معنا|تعني|يعني|تعريف|المقصود ب|المراد ب|جمع|مفرد|مرادف|مرادفات|ضد|عكس|شرح|تفسير)\s+(?:ال)?(?:كلمة|كلمه|لفظ|لفظة|لفظه|مفردة|مفرده|مصطلح)?\s*(.+)$/;
+const WORD = /^(?:(?:ما|ماذا|وش|شو|ايش|اش)\s+)?(?:(?:هو|هي|ذا)\s+)?(?:معني|معنا|تعني|يعني|تعريف|المقصود ب|المراد ب|جمع|مفرد|مرادف|مرادفات|ضد|عكس|شرح|تفسير)\s+(?:(?:ال)?(?:كلمة|كلمه|لفظة|لفظه|لفظ|مفردة|مفرده|مصطلح)\s+)?(.+)$/;
 export function wordAsked(q) {
-  const t = N(q).replace(/[؟?!.]+$/, ''), m = WORD.exec(t); if (!m) return null; let rest = m[1].replace(/^[«"“\s]+/, ''), told = /(?:كلمة|كلمه|لفظ|مفردة|مفرده|جمع|مفرد|مرادف)/.test(t.slice(0, m.index + m[0].length - m[1].length)), around = ''; const f = /^(.{2,40}?)[»"”]?\s+(?:في (?:اللغة|اللغه|المعجم|المعاجم|القاموس|لسان العرب)|لغة|لغويا|عند العرب|في العربية)\s*$/.exec(rest); if (f) { told = true; rest = f[1]; }
-  const g = /^[«"“]?(\S+)[»"”]?\s+(?:في (?:قوله|قول|الاية|الايه|الحديث|حديث|البيت|بيت|جملة|عبارة|هذه|هذا|سورة))\s*:?\s*(.*)$/.exec(rest); if (g && told) { rest = g[1]; around = g[2]; } rest = rest.replace(/[»"”،.:]+$/g, '').replace(/^[«"“]+/, '').trim(); const n = rest.split(' ').length; return n > 2 || !/[ء-ي]{2,}/.test(rest) ? null : { word: rest, told, around, n };
+  let t=N(q).replace(/[؟?!.]+$/, '').trim();
+  const casual=/^(?:وش|شو|ايش|اش) /.test(t);
+  t=t.replace(/^(?:شو|ايش|وش|اش|ما) (?:هو )?(?:المقصود|المراد) ب\s*/, 'معني ')
+     .replace(/^(?:يعني ايه|شو معني|ايش معني|ايه معني|شو يعني|ايش يعني) /,'معني ');
+  const m=WORD.exec(t);
+  if(!m)return null;
+  let rest=m[1].replace(/^[«"“\s]+/,''),around='';
+  const prefix=t.slice(0,t.length-m[1].length);
+  let told=/(?:كلم[ةه]|لفظ|مفرد[ةه]|جمع|مفرد|مرادف|مصطلح)/.test(prefix);
+  const f=/^(.{2,40}?)[»"”]?\s+(?:في (?:اللغ[ةه]|المعجم|المعاجم|القاموس|لسان العرب)|لغ[ةه]|لغويا|عند العرب|في العربي[ةه])$/.exec(rest);
+  if(f){told=true;rest=f[1]}
+  const g=/^([ء-ي]+)[»"”]?\s+في (?:جمل[ةه]|عبار[ةه]|سياق|قول[ه]?|الاي[ةه]|الحديث|حديث|البيت|بيت|هذه|هذا|سور[ةه])\s*[:،]?\s*(.+)$/.exec(rest);
+  if(g&&(told||/في (?:جمل[ةه]|عبار[ةه]|سياق)/.test(rest))){rest=g[1];around=g[2];told=true}
+  rest=rest.replace(/[»"”،.:]+$/g,'').trim();
+  const n=rest.split(' ').length;
+  if(n>2||!/[ء-ي]{2,}/.test(rest))return null;
+  if(n===1&&(casual||/^(?:ما )?معني /.test(t))&&!/^(ال)?(?:اي[ةه]|حديث|قران|رؤيا|حلم|حكم|سور[ةه])$/.test(rest))told=true;
+  return {word:rest,told,around,n};
 }
 export async function word(env, q, w, decide) {
   const { X } = desk(env), { f: F, b: B } = library(env); await Promise.all([X.open(), F.open()]); const one = w.n === 1 ? w.word : w.word.split(' ').at(-1), show = original(q, w.word); const df = i => { const j = F.find(key('q:' + (words(i)[0] || i)), true); return j < 0 ? 0 : F.df[j]; };
-  if (!w.told && (w.n > 1 || df(one) > 24)) return null; const kind = /قوله تعالى|الآية|سورة|القرآن/.test(q) ? 'quran' : /حديث/.test(q) ? 'hadith' : ''; let S = await senses(X, w.n > 1 ? w.word.replace(/ /g, '') : one, { around: w.around, kind, max: 7 }); if (!S.length || S[0].score < 1.9) return null;
+  if (!w.told && (w.n > 1 || df(one) > 24)) return null; const kind = /قوله تعالى|الآية|سورة|القرآن/.test(q) ? 'quran' : /حديث/.test(q) ? 'hadith' : ''; let S = await senses(X, w.n > 1 ? show.replace(/ /g, '') : show, { around: w.around, kind, max: 7, expand: !!w.around, contextual:env.CONTEXT_RANK==='1' }); if (!S.length || S[0].score < 1.9) return null;
   // beside other words the sense is chosen by what is around it
   if (w.around && decide) { const L = await fit([{ word: one, at: 0, around: w.around.includes(one) ? w.around : one + ' ' + w.around, S }], decide).catch(() => []); if (L[0]) S = [S.find(s => shown(s.text) === L[0].text) || S[0], ...S.filter(s => shown(s.text) !== L[0].text)]; }
-  const c = s => ({ b: s.b, p: s.p, title: DICT[s.b][0], author: DICT[s.b][1], at: placed({ vol: s.at?.split('/')[0], page: s.at?.split('/')[1] }), of: 'book', chapter: s.h ? s.h.slice(0, 60) : '', quote: shown(s.text, 420), here: false }), used = new Set([S[0].b]), more = []; for (const s of S.slice(1)) if (!used.has(s.b) || more.length < 2) { used.add(s.b); more.push(s); }
-  return { kind: 'words', level: 'sure', free: true, word: show, lead: shown(S[0].text, 420), from: c(S[0]), points: more.slice(0, 5).map(s => ({ text: '', kind: 'book', cites: [c(s)] })), stats: { books: B.count || 0 } };
+  const c = s => ({ b: s.b, p: s.p, title: DICT[s.b][0], author: DICT[s.b][1], at: placed({ vol: s.at?.split('/')[0], page: s.at?.split('/')[1] }), of: 'book', chapter: s.h ? s.h.slice(0, 60) : '', quote: shown(s.text, 420), here: false }), used = new Set([S[0].b]), more = []; for (const s of S.slice(1)) if (!used.has(s.b) || more.length < 2 || !w.around && s.score >= S[0].score-.75) { used.add(s.b); more.push(s); }
+  const units = /(?:^| )(?:سنوات|اعوام|سنين|عاما|عامين|سنتين|سن[هة]|ايام|اشهر|شهور)(?: |$)/;
+  const numberOnly = units.test(N(w.around||'')) && /من الاعداد/.test(N(S[0].text)) && !units.test(N(S[0].text));
+  const close = more.some(s=>s.score>=S[0].score-.4 && skin(s.h.split(' ')[0])===skin(S[0].h.split(' ')[0]));
+  const note = numberOnly ? 'هذا الشاهد يشرح العدد فقط، ولم أجد فيه تحديدًا للمدّة الزمنية.'
+    : close && !w.around ? 'لهذه الكلمة أكثر من معنى. اكتبها في جملة لتحديد المقصود.'
+    : close ? 'تقاربت معاني الكلمة في هذا السياق. راجع الشواهد الأخرى قبل اختيار المعنى.' : '';
+  return { kind: 'words', level: note?'near':'sure', ...(note?{note}:{}), free: true, word: show, lead: shown(S[0].text, 420), from: c(S[0]), points: more.slice(0, 5).map(s => ({ text: '', kind: 'book', cites: [c(s)] })), stats: { books: B.count || 0 } };
 }
 const original = (q, w) => { const o = q.split(/[\s«»"“”؟?،:]+/), a = w.split(' '), i = o.findIndex((_, k) => a.every((z, j) => N(o[k + j] || '') === z)); return i < 0 ? w : o.slice(i, i + a.length).join(' '); };
 
@@ -93,6 +119,13 @@ export async function facts(env, q, { ask = null, decide = null } = {}) {
   if (divides(q)) { const g = await gather(q, ask); if (g?.h.size && !g.hard.length) return estate(env, g, money(q), q); if (g?.hard.length) return null; }
   const kin = await reckon(q, ask && ((S, t) => Promise.all([ask('quick', S, t, 300), ask('judge', S, t, 300)]))).catch(() => null); if (kin) return kinship(env, kin);
   await M.open(); const v = asksVerse(q, M); if (v) { await B.open(); const a = await aboutVerse(M, B, v); if (a) { if (v.ask === 'is' && !v.yes) { const s = await verify(B, { ask: 'grade', text: v.said, who: '' }, { cite: source }).catch(() => null), e = await H.find(v.said).catch(() => null); if (e) { a.lead += ` وهو ${graded(e)}`; a.points = [{ text: 'نص الحديث', kind: 'rest', cites: [fromWeb(e, e.x)] }]; } else if (s?.from || s?.points.length) { a.lead += s.verdict === 'sound' ? ` ${s.lead}` : ' وقد ورد في كتب أخرى، وهذه مواضعه.'; a.points = [...(s.from ? [{ text: '', kind: 'place', cites: [s.from] }] : []), ...s.points].slice(0, 5); } } return { ...a, free: true }; } }
+  const theme=quoteQuery(q);
+  if(theme){
+    await B.open();
+    const found=await discover(B,theme,{store:voiceStore(env,B)}).catch(()=>null);
+    if(found)return found;
+    return {kind:'saying',ask:'where',level:'absent',lead:'لم أجد موضعًا يجمع الكلمات المطلوبة. جرّب كلمة أخرى من العبارة أو اسم صاحبها.',free:true,points:[]};
+  }
   const h = hadithAsked(q); if (h) { const a = await hadith(env, q, h); if (a) return a; }
   const s = saying(q); if (s) { const a = await said(env, s); if (a) return a; }
   const p = whoAsked(q); if (p) { await B.open(); const a = await who(desk(env).P, B, p); if (a) return a; }
@@ -101,8 +134,13 @@ export async function facts(env, q, { ask = null, decide = null } = {}) {
 /** did he say it, who said it, is it sound */
 export async function said(env, s) {
   const { b: B } = library(env), { M, H } = desk(env); await Promise.all([B.open(), M.open()]); const v = s.text.split(/\s+/).length > 2 && M.find(s.text); if (v?.exact) { const a = await aboutVerse(M, B, { ask: 'is', yes: true, hit: v, said: s.text }); return { ...a, free: true, lead: a.lead.replace('نعم، هو من القرآن', 'هذا من كلام الله تعالى') }; }
-  const { U } = desk(env), [a, e, u] = await Promise.all([verify(B, s, { cite: source }), s.ask === 'grade' || s.ask === 'who' ? H.find(s.text).catch(() => null) : null, s.ask === 'grade' ? U.find(s.text, { least: .9 }).catch(() => null) : null]); a.free = true;
+  const { U } = desk(env), [a, e, u] = await Promise.all([verify(B, s, { cite: source, links:env.QUOTE_LINKS==='1' ? text=>quoteLinks(B.store,B.edition,text) : null, witnesses:(who,text)=>moreWitnesses(B,voiceStore(env,B),who,text) }), s.ask === 'grade' || s.ask === 'who' ? H.find(s.text).then(e=>s.ask==='who'&&!e?.exact?null:e).catch(() => null) : null, s.ask === 'grade' ? U.find(s.text, { least: .9 }).catch(() => null) : null]); a.free = true;
   // Many books ascribing a saying to the Prophet ﷺ prove only that it is on men's tongues. Whatever the reader asked, the men of hadith speak first.
+  // A nearby mention is only a reason for caution. A grading of neighbouring
+  // text must never turn an unresolved speaker into a positive attribution.
+  if (s.ask==='who' && !e && a.checkGrade && a.verdict==='places') {
+    return {...a,level:'near',name:'',lead:'لم تكفِ الشواهد لتحديد القائل. لا يُنسب الكلام إلى النبي ﷺ من السياق وحده دون التحقق من نص الحديث ودرجته.'};
+  }
   const his = s.ask !== 'grade' && !e && (a.name === 'النبي ﷺ' || s.ask === 'said' && /النبي|رسول الله|الرسول|المصطفى/.test(s.who || '')), shared_ = s.ask === 'who' && !e && a.verdict === 'many' && /النبي ﷺ/.test(a.lead);
   if (his || shared_) {
     const g = await said(env, { ...s, ask: 'grade' }), firm = ['sound', 'good'].includes(g.verdict) && !g.split; if (shared_) return { ...a, note: `أما نسبته إلى النبي ﷺ: ${g.lead}`, points: [...(g.points || []).filter(p => p.kind === 'grade').slice(0, 2), ...a.points].slice(0, 6) };
@@ -110,6 +148,10 @@ export async function said(env, s) {
   }
   // the men of hadith on the narration of the Sunan: beside the verdict on the words, or in its place where there is none
   if (u && !e) { const m = scholars(u), p = { text: 'من أحكام المحدثين', kind: 'grade', cites: [{ ...citeSunan(u), quote: m.lead }] }; if (a.verdict === 'sound' || a.by || a.level === 'sure' && a.verdict !== 'none' && m.verdict !== 'split') a.points = [p, ...a.points].slice(0, 7); else return { ...a, level: 'sure', verdict: m.verdict, split: m.split, lead: m.lead, from: citeSunan(u), points: [...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 6) }; }
+  if(!e&&s.ask!=='grade'&&(a.level==='absent'||a.level==='near'&&!a.saying&&!a.note)){
+    const nearby=await discover(B,s,{store:voiceStore(env,B)}).catch(()=>null);
+    if(nearby)return nearby;
+  }
   if (!e) return a;
   const own = [{ text: 'نص الحديث', kind: 'rest', cites: [fromWeb(e, e.x)] }, { text: 'معنى الحديث', kind: 'rest', cites: [fromWeb(e, e.e)] }]; if (s.ask === 'grade') return { ...a, level: 'sure', verdict: 'sound', lead: graded(e), points: [...own, ...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 7), from: fromWeb(e, e.x) }; if (a.verdict !== 'who' || a.name === 'النبي ﷺ') return { ...a, level: 'sure', verdict: 'who', name: 'النبي ﷺ', lead: `هو من كلام النبي ﷺ: ${graded(e)}`, from: fromWeb(e, e.x), points: [own[1], ...(a.from ? [{ text: '', kind: 'place', cites: [a.from] }] : []), ...a.points].slice(0, 6) }; return a;
 }
