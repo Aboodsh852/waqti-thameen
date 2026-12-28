@@ -24,11 +24,13 @@ struct TodayView: View {
                         Retry(text: "تعذّر فتح فهرس المكتبة.") { Task { await store.loadCatalog() } }
                     }
                     if let book = store.current { ContinueReading(book: book).id(book.id) }
+                    ForYou(first: store.current == nil)
                     CouncilLine()
                     if store.current == nil { firstSteps }
                     ReadingWeek()
                     if let gem { dailyGem(gem) }
                     dailyTasks
+                    RakwaCard()
                     if !store.recent.isEmpty {
                         VStack(spacing: 10) {
                             Heading("على رفّك", more: "كل الكتب") { store.push(.shelf) }
@@ -97,12 +99,12 @@ struct TodayView: View {
 
     private var firstSteps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Heading("من أين تبدأ؟", more: "المكتبة") { store.select(.library) }
+            Heading(store.taste.told ? "أو اسلك مسارًا" : "من أين تبدأ؟", more: "المكتبة") { store.select(.library) }
             if store.ready {
-                if let group = store.catalog.directory.trails.first, let number = group.numbers.first, let book = store.catalog.book(number) {
+                if !store.taste.told, let group = store.catalog.directory.trails.first, let number = group.numbers.first, let book = store.catalog.book(number) {
                     FirstBook(book: book, line: group.subtitle)
                     Text("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.").font(.waqti(15)).foregroundColor(Ink.muted).padding(.top, 6)
-                    ChooseLine()
+                    TasteLine()
                     BookRail(books: store.catalog.directory.trails.prefix(2).flatMap(\.numbers).unique().dropFirst().compactMap { store.catalog.book($0) }, width: 96)
                 }
                 ForEach(Array(store.catalog.directory.trails.indices.prefix(3)), id: \.self) { index in
@@ -468,7 +470,7 @@ private struct StarLine: View {
 }
 
 /// One book offered to someone who has not read yet: one touch and the first page is open.
-private struct FirstBook: View {
+struct FirstBook: View {
     @EnvironmentObject private var store: Store
     let book: Book
     let line: String
