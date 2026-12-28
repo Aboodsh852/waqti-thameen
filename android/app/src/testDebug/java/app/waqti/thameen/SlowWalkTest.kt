@@ -46,7 +46,7 @@ class SlowWalkTest {
         val dir = File(c.activity.filesDir, "shamela/96882").apply { mkdirs() }
         File(dir, "card.json").writeText(obj("pages" to 12, "about" to "بطاقة تجريبية", "toc" to JSONArray(listOf(obj("p" to 1, "t" to "المقدمة", "b" to 0), obj("p" to 4, "t" to "باب للاختبار", "b" to 0))), "vols" to JSONArray()).toString())
         File(dir, "1.json").writeText(page(1))
-        advance(60); wait("كم من الوقت تريد أن تقرأ"); c.onAllNodes(hasText("ابدأ"), useUnmergedTree = true)[0].performTouchInput { click() }; advance(40)
+        advance(60); tap("تخطَّ"); advance(12); wait("ماذا تحب أن تقرأ؟"); tap("تخطَّ"); advance(12); wait("كم من الوقت تريد أن تقرأ"); c.onAllNodes(hasText("ابدأ"), useUnmergedTree = true)[0].performTouchInput { click() }; advance(40)
         wait("كتاب أول نقترحه"); shot("slow-today")
         tap("ابدأ القراءة"); wait("المس الوسط"); advance(14); shot("slow-first-look"); tap("ابدأ القراءة"); advance(10)
         Assert.assertFalse("التلميح مرة واحدة", seen("المس الوسط")); wait("رقمها 1"); shot("slow-page-one")

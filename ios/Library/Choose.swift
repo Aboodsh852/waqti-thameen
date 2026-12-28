@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// A chosen book: its hall and a line that describes it. The list is picks.tsv, the same on Android.
+/// A chosen book: its hall, its level from easy (1) to dense (3), and a line that describes it. The list is picks.tsv, the same on Android.
 struct Pick: Equatable {
     let number: Int
     let hall: Int
+    let level: Int
     let line: String
 
     static func parse(_ text: String) -> [Pick] {
         text.split(whereSeparator: \.isNewline).compactMap { row in
             let f = row.split(separator: "\t", omittingEmptySubsequences: false)
-            guard f.count == 3, let n = Int(f[0]), let hall = Int(f[1]) else { return nil }
-            return Pick(number: n, hall: hall, line: String(f[2]))
+            guard f.count == 4, let n = Int(f[0]), let hall = Int(f[1]), let level = Int(f[2]) else { return nil }
+            return Pick(number: n, hall: hall, level: level.bounded(1...3), line: String(f[3]))
         }
     }
     static let all = parse(Assets.text("picks", "tsv"))
@@ -49,9 +50,14 @@ struct ChooseView: View {
     private var found: [(pick: Pick, book: Book)] {
         let list = Pick.all.compactMap { p in store.catalog.book(p.number).map { (pick: p, book: $0) } }
             .filter { (hall < 0 || $0.pick.hall == hall) && (length == 0 || Pick.length(of: $0.book) == length) && !store.done($0.book) }
-        let mixed = Pick.shuffled(list, seed: seed)
-        // what the reader has not opened yet comes first
-        return mixed.filter { store.progress($0.book) == 0 } + mixed.filter { store.progress($0.book) > 0 }
+        let taste = store.taste, level = length == 0 ? taste : Taste(reader: taste.reader)
+        // what the reader has not opened yet comes first, then what suits the tastes that he told
+        func gap(_ item: (pick: Pick, book: Book)) -> Int {
+            (store.progress(item.book) > 0 ? 100 : 0) + (hall < 0 && !taste.likes.isEmpty && !taste.likes.contains(item.pick.hall) ? 20 : 0)
+                + level.away(level: item.pick.level, minutes: Pick.minutes(pages: item.book.length))
+        }
+        return Pick.shuffled(list, seed: seed).enumerated().map { (at: $0.offset, gap: gap($0.element), item: $0.element) }
+            .sorted { $0.gap != $1.gap ? $0.gap < $1.gap : $0.at < $1.at }.map { $0.item }
     }
 
     var body: some View {
@@ -115,14 +121,18 @@ private struct Proposal: View {
 /// The way in: three covers and a line.
 struct ChooseLine: View {
     @EnvironmentObject private var store: Store
+    var title = "اختر لي كتابًا"
+    var line = "سؤالان، ثم كتاب يناسب وقتك"
+    var name = "choose.open"
+    var action: (() -> Void)?
     var body: some View {
         let seed = max(0, Day.distance("1970-01-01", store.day))
         let covers = Array(Pick.shuffled(Pick.all, seed: seed).compactMap { store.catalog.book($0.number) }.prefix(3))
-        Button { store.push(.choose) } label: {
+        Button { if let action { action() } else { store.push(.choose) } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("اختر لي كتابًا").font(.titleInk(21)).foregroundColor(.white)
-                    Text("سؤالان، ثم كتاب يناسب وقتك").font(.waqti(14)).foregroundColor(.white.opacity(0.88)).multilineTextAlignment(.leading)
+                    Text(title).font(.titleInk(21)).foregroundColor(.white)
+                    Text(line).font(.waqti(14)).foregroundColor(.white.opacity(0.88)).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 ZStack {
@@ -136,6 +146,6 @@ struct ChooseLine: View {
             .padding(.horizontal, 17).padding(.vertical, 13).frame(minHeight: 88)
             .background(NightSky(horizon: 0.84, glowX: 0.3, style: store.sky, words: NightSky.allWords, moon: nil))
             .clipShape(RoundedRectangle(cornerRadius: 24))
-        }.buttonStyle(Pressed()).accessibilityIdentifier("choose.open")
+        }.buttonStyle(Pressed()).accessibilityIdentifier(name)
     }
 }

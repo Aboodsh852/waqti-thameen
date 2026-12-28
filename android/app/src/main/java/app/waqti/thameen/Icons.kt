@@ -10,6 +10,11 @@ object I {
         d.forEach { addPath(PathParser().parsePathString(it).toNodes(), fill = if (full) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.75f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) }
     }.build()
 
+    val Phone by lazy { line("Phone", false, "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384") }
+    val MapPin by lazy { line("MapPin", false, "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M9.0 10.0a3.0 3.0 0 1 0 6.0 0a3.0 3.0 0 1 0 -6.0 0") }
+    val Chat by lazy { line("Chat", false, "M7.9 20A9 9 0 1 0 4 16.1L2 22Z") }
+    val Facebook by lazy { line("Facebook", false, "M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z") }
+    val Instagram by lazy { line("Instagram", false, "M7.0 2.0h10.0a5.0 5.0 0 0 1 5.0 5.0v10.0a5.0 5.0 0 0 1 -5.0 5.0h-10.0a5.0 5.0 0 0 1 -5.0 -5.0v-10.0a5.0 5.0 0 0 1 5.0 -5.0z", "M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z", "M17.5 6.5h.01") }
     val Check by lazy { line("Check", false, "M20 6 9 17l-5-5") }
     val AutoStories by lazy { line("AutoStories", false, "M12 5v16", "M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z") }
     val Search by lazy { line("Search", false, "m21 21-4.34-4.34", "M3.0 11.0a8.0 8.0 0 1 0 16.0 0a8.0 8.0 0 1 0 -16.0 0") }
