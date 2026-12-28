@@ -16,7 +16,7 @@ use = dict(
     ContentCopy='copy', Close='x', Casino='dices', Bolt='zap', AvTimer='timer', AdminPanelSettings='shield-check', Home='house', Today='sun', Palette='palette', Language='languages', Feather='feather',
     Layers='layers', Undo='undo-2', Ruler='between-horizontal-start', Sound='volume-2', Mute='volume-x', Bell='bell', Moon='moon', Goal='target', Save='hard-drive-download', Upload='hard-drive-upload',
     Shelf='book-marked', Cards='gallery-vertical-end', Rain='cloud-rain', Wave='waves', Fire='flame', Coffee='coffee', Gear='settings', Plant='sprout', Scroll='scroll-text', Highlighter='highlighter', Users='users-round', Paper='book-copy', Hand='pointer', Headset='headphones',
-    ArrowUp='arrow-up', Mic='mic', Ask='message-circle-question', Explain='lightbulb', Compare='scale', Words='whole-word', Quiz='list-checks', Summary='list-collapse', Key='key-round', Spark='sparkles', Filter='sliders-horizontal',
+    ArrowUp='arrow-up', Mic='mic', Ask='message-circle-question', Explain='lightbulb', Compare='scale', Words='whole-word', Quiz='list-checks', Summary='list-collapse', Key='key-round', Spark='sparkles', Phone='phone', MapPin='map-pin', Chat='message-circle', Facebook='facebook', Instagram='instagram', Filter='sliders-horizontal',
 )
 solid = dict(Bookmark='bookmark', Star='star')
 

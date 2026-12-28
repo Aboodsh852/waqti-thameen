@@ -58,6 +58,13 @@ test('the public selection returns a build marker without authentication', async
   assert.equal(r.status, 200)
   assert.equal(r.headers.get('X-Waqti-Version'), '2.8.0')
 })
+test('the café: its facts need no account, and both apps carry the same ones for the first opening', async () => {
+  const r=await setup()('rakwa'), read=p=>JSON.parse(readFileSync(new URL('../'+p,import.meta.url),'utf8'))
+  for(const file of ['android/app/src/main/assets/rakwa.json','ios/Content/rakwa.json']) assert.ok(read(file).v<=r.v&&(read(file).v<r.v||Object.keys(read(file)).every(k=>k in r)),file)
+  for(const [day,[from,to]] of Object.entries(r.hours)) assert.ok(+day>=1&&+day<=7&&from>=0&&from<to&&to<=1440,day)
+  assert.ok(!(r.women in r.hours)&&Number.isInteger(r.books)&&/^\+962\d{9}$/.test(r.phone)&&r.photos.every(x=>x.length===3))
+  for(const k of ['map','facebook','instagram','film']) assert.ok(r[k].startsWith('https://'),k)
+})
 test('identifier normalization',()=>{
   assert.equal(identity(' +٩٦٢ ٧٩-١٢٣٤٥٦٧ '),'+962791234567')
   assert.equal(identity(' Test@Example.COM '),'test@example.com')
