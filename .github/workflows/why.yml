@@ -1,0 +1,37 @@
+name: why
+on: { push: { branches: ['why/**'] } }
+permissions: { contents: write }
+concurrency: { group: '${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, how: swiftshader_indirect, door: home }
+          - { api: 34, how: swangle_indirect, door: home }
+          - { api: 34, how: guest, door: home }
+          - { api: 34, how: swiftshader_indirect, door: focus }
+          - { api: 36, how: swiftshader_indirect, door: home }
+          - { api: 31, how: swiftshader_indirect, door: home }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          git fetch -q --depth 1 origin ci-results; git show FETCH_HEAD:build/app-release-unsigned.apk > u.apk; ls -la u.apk
+          keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -keyalg RSA -dname CN=ci -validity 30 2>/dev/null
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); $BT/zipalign -f -p 4 u.apk a.apk; $BT/apksigner sign --ks k.jks --ks-pass pass:android --out w.apk a.apk
+          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools; mkdir -p res
+          yes | sdkmanager --install emulator platform-tools "system-images;android-${{ matrix.api }};google_apis;x86_64" >/dev/null 2>&1 || true
+          echo no | avdmanager create avd -n test -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_6 --force >/dev/null
+          $ANDROID_HOME/emulator/emulator -version | head -1
+          timeout 800 python3 why.py w.apk ${{ matrix.how }} ${{ matrix.door }} 2>&1 | tee res/log.txt
+      - name: Send back
+        if: ${{ !cancelled() }}
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A -f; git commit -qm "${{ github.sha }} ${{ job.status }}"
+          for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/why-${{ matrix.api }}-${{ matrix.how }}-${{ matrix.door }} && exit 0; sleep $((t * 6)); done; exit 1
