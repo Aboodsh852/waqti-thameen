@@ -216,8 +216,16 @@ final class FocusClock: ObservableObject {
     }
 
     /// ten minutes past the measure, or two hours of an open one: perhaps the clock was forgotten, and the reader is asked
-    var forgotten: Bool { Int(readingTime()) > (record.target > 0 ? record.target * 60 + 600 : 7200) }
+    var forgotten: Bool { Int(readingTime()) > limit }
+    private var limit: Int { record.target > 0 ? record.target * 60 + 600 : 7200 }
     var allowed: Int { record.target > 0 ? record.target : 60 }
+
+    /// Till then the reader is at his book, or resting between two rounds, and is not reminded to read.
+    var until: Date? {
+        let state = face()
+        guard state.running || state.rest > 0 else { return nil }
+        return Date().addingTimeInterval(Double(state.rest > 0 ? state.rest : limit - state.seconds))
+    }
 
     func finish(in store: Store, show: Bool = true, takeBreak: Bool = false, most: Int = 600) {
         let state = face()
