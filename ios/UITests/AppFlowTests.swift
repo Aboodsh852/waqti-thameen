@@ -1,7 +1,7 @@
 import XCTest
 
 final class AppFlowTests: XCTestCase {
-    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false, full: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(largeText: Bool = false, reader: Bool = false, answer: String = "", firstLook: Bool = false, admin: Bool = false, full: Bool = false, newcomer: Bool = false, place: Bool = false, offers: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["WAQTI_OFFLINE_TESTS"] = "1"
@@ -9,11 +9,14 @@ final class AppFlowTests: XCTestCase {
         if !answer.isEmpty { app.launchEnvironment["WAQTI_ANSWER_SAMPLE"] = answer }
         if firstLook { app.launchEnvironment["WAQTI_FIRST_LOOK"] = "1" }
         if admin { app.launchEnvironment["WAQTI_ADMIN_SAMPLE"] = "1" }
+        if newcomer { app.launchEnvironment["WAQTI_INTRO_SAMPLE"] = "1" }
+        if place { app.launchEnvironment["WAQTI_RAKWA_SAMPLE"] = "1" }
+        if offers { app.launchEnvironment["WAQTI_OFFERS_SAMPLE"] = "1" }
         app.launchArguments = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_JO"]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
         if full { app.launchArguments += ["-focus.full", "YES"] } // the clock hides its buttons after a while, and a slow machine comes too late to touch one
         app.launch()
-        let first = admin ? app.staticTexts["قرؤوا اليوم"] : answer.isEmpty ? app.buttons[firstLook ? "reader.first" : reader ? "reader.next" : "dock.today"]
+        let first = admin ? app.staticTexts["قرؤوا اليوم"] : newcomer ? app.buttons["intro.next"] : place ? app.buttons["الطريق إليها"] : offers ? app.staticTexts["كتب تناسبك"] : answer.isEmpty ? app.buttons[firstLook ? "reader.first" : reader ? "reader.next" : "dock.today"]
             : app.staticTexts[Self.told[answer] ?? "للاستئناس: من الفتاوى المعاصرة"]
         XCTAssertTrue(first.waitForExistence(timeout: 30))
         return app
@@ -94,10 +97,59 @@ final class AppFlowTests: XCTestCase {
         keep("12-bound-page")
     }
 
+    /// The first start: the initiative, the café, the goal. Then the café's own page and its pictures.
+    @MainActor func testPlaceGallery() {
+        let new = launch(newcomer: true)
+        keep("20-intro-initiative")
+        press(new, "intro.next")
+        Thread.sleep(forTimeInterval: 1)
+        keep("21-intro-place")
+        press(new, "intro.next")
+        press(new, "taste.like.2")
+        press(new, "taste.like.4")
+        keep("21b-intro-likes")
+        press(new, "intro.next")
+        press(new, "taste.reader.1")
+        press(new, "taste.span.1")
+        keep("21c-intro-reader")
+        press(new, "intro.next")
+        XCTAssertTrue(new.sliders.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(new.buttons["intro.next"].waitForNonExistence(timeout: 10))
+        keep("22-intro-goal")
+        new.buttons["ابدأ"].firstMatch.tap()
+        XCTAssertTrue(new.buttons["dock.today"].waitForExistence(timeout: 20))
+        XCTAssertTrue(new.staticTexts["كتب تناسبك"].waitForExistence(timeout: 40))
+        keep("22b-new-home")
+        new.swipeUp()
+        keep("22c-new-home-more")
+        new.terminate()
+        let app = launch(place: true)
+        keep("23-rakwa")
+        for i in 1...3 { app.swipeUp(); keep("23-rakwa-\(i)") }
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
+        XCTAssertTrue(app.buttons["أغلق الصور"].waitForExistence(timeout: 20))
+        keep("24-rakwa-album")
+        app.windows.firstMatch.swipeRight()
+        XCTAssertTrue(app.staticTexts["٢ من ٨"].waitForExistence(timeout: 10))
+        keep("24-rakwa-album-2")
+        app.buttons["أغلق الصور"].tap()
+        press(app, "رجوع")
+        XCTAssertTrue(app.buttons["dock.today"].waitForExistence(timeout: 20))
+        // a reader who was never asked: the invitation on the first page, then his books in its place
+        app.swipeUp(velocity: .slow) // out from under the raised clock
+        press(app, "taste.open")
+        press(app, "taste.like.3")
+        press(app, "intro.next")
+        press(app, "intro.next")
+        XCTAssertTrue(app.staticTexts["كتب تناسبك"].waitForExistence(timeout: 20))
+        keep("25-offers")
+    }
+
     /// The pictures of the App Store. Run on a large iPhone and a large iPad by scripts/ios.sh store-phone store-pad.
     @MainActor func testStorePictures() {
         let app = launch()
-        keep("s1-today")
         press(app, "dock.library")
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 30))
         keep("s5-library")
@@ -137,6 +189,22 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(guide.buttons["choose.another"].waitForExistence(timeout: 30))
         keep("s10-choose")
         guide.terminate()
+    }
+
+    /// The store's pictures of the first page: a reader's own, a new reader's with the books offered to him, the question they come from, and the café's page.
+    @MainActor func testStoreNews() {
+        let mine = launch()
+        keep("s1-today")
+        mine.terminate()
+        let new = launch(offers: true)
+        keep("s11-offers")
+        new.buttons["غيّر ميولك"].firstMatch.tap()
+        XCTAssertTrue(new.buttons["taste.like.2"].waitForExistence(timeout: 20))
+        keep("s13-likes")
+        new.terminate()
+        let place = launch(place: true)
+        keep("s12-rakwa")
+        place.terminate()
     }
 
     /// Chooses words by a long press and a drag, as a finger does. The page itself must have come first.

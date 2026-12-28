@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import Waqti
 
@@ -327,5 +328,160 @@ final class ReadingStateTests: XCTestCase {
         XCTAssertEqual(plan.target(day: "2026-04-12", opened: 57), 99)
         XCTAssertEqual(plan.finish, "2026-04-10")
         XCTAssertNil(ReadingPlan(["s": "2026-02-29", "t": 5, "d": 1]))
+    }
+
+    /// What would be told if the app were never opened again. The days are found as iOS finds them.
+    private func told(_ plan: [Reminder], from now: Date, days: Int, _ calendar: Calendar) -> [(at: Date, words: Reminder.Words)] {
+        let end = calendar.date(byAdding: .day, value: days, to: now) ?? now
+        var all = [(at: Date, words: Reminder.Words)]()
+        for item in plan {
+            var last = now
+            while let next = calendar.nextDate(after: last, matching: item.when, matchingPolicy: .nextTime), next < end {
+                all.append((at: next, words: item.words))
+                if !item.repeats { break }
+                last = next
+            }
+        }
+        return all.sorted { $0.at < $1.at }
+    }
+
+    /// Three in the afternoon of 28 December 2026 in Berlin, where the clocks are moved twice a year.
+    private func afternoon() throws -> (now: Date, calendar: Calendar) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        return (try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 15))), calendar)
+    }
+
+    func testReminderComesOnceADayHoweverLongTheAppStaysClosed() throws {
+        let (now, calendar) = try afternoon()
+        let plan = Reminder.plan(now: now, calendar: calendar, at: 1200, goal: 20, done: 0, streaks: [], book: "صيد الخاطر")
+        let days = told(plan, from: now, days: 400, calendar)
+        XCTAssertEqual(days.count, 400)
+        XCTAssertEqual(Set(days.map { calendar.startOfDay(for: $0.at) }).count, 400)
+        XCTAssertTrue(days.allSatisfy { calendar.component(.hour, from: $0.at) == 20 && calendar.component(.minute, from: $0.at) == 0 })
+        XCTAssertTrue(Reminder.plan(now: now, calendar: calendar, at: -1, goal: 20, done: 0, streaks: [9, 9, 9], book: "").isEmpty)
+    }
+
+    func testNothingIsSaidOnADayWhoseGoalIsDone() throws {
+        let (now, calendar) = try afternoon()
+        let plan = Reminder.plan(now: now, calendar: calendar, at: 1200, goal: 20, done: 20, streaks: [6, 6, 6], book: "صيد الخاطر")
+        XCTAssertLessThan(plan.count, 60) // iOS keeps 64 at most, and the clock needs one of them
+        XCTAssertEqual(Set(plan.map(\.id)).count, plan.count)
+        let days = told(plan, from: now, days: 57, calendar)
+        XCTAssertEqual(days.count, 56) // every day of the eight weeks but today
+        XCTAssertEqual(Set(days.map { calendar.startOfDay(for: $0.at) }).count, 56)
+        XCTAssertFalse(days.contains { calendar.isDate($0.at, inSameDayAs: now) })
+        XCTAssertGreaterThan(told(plan, from: now, days: 365, calendar).count, 200) // later still it is not forgotten
+        // the goal was reached after the hour: the notice of today has come, and nothing of the days after it is lost
+        let late = now.addingTimeInterval(6 * 3600)
+        let next = told(Reminder.plan(now: late, calendar: calendar, at: 1200, goal: 20, done: 20, streaks: [3, 3, 3], book: ""), from: late, days: 30, calendar)
+        XCTAssertEqual(next.count, 30)
+    }
+
+    func testEveryReminderIsTrueOnItsOwnDay() throws {
+        let (now, calendar) = try afternoon()
+        let usual = Reminder.Words(left: 20, book: "صيد الخاطر"), run = Reminder.Words(left: 20, streak: 6, book: "صيد الخاطر")
+        func said(done: Int, streaks: [Int]) -> [Reminder.Words] {
+            told(Reminder.plan(now: now, calendar: calendar, at: 1200, goal: 20, done: done, streaks: streaks, book: "صيد الخاطر"),
+                 from: now, days: 5, calendar).map { $0.words }
+        }
+        // what is left of today is said today only
+        XCTAssertEqual(said(done: 12, streaks: [6, 6, 6]), [Reminder.Words(left: 8, begun: true, book: "صيد الخاطر"), run, run, usual, usual])
+        XCTAssertEqual(said(done: 0, streaks: [6, 6, 0]), [run, run, usual, usual, usual])
+        XCTAssertEqual(said(done: 20, streaks: [6, 6, 6]), [run, run, usual, usual])
+    }
+
+    /// The days in a row of a notice are those that the app itself would count on its day, the day of grace among them.
+    func testDaysInARowOfAReminderAreTheOnesTheAppCounts() throws {
+        let noon = Day.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: Date()), now = try XCTUnwrap(noon), today = Day.key(now)
+        for (first, times) in [2, 2, 1].enumerated() { // read today too, or until yesterday, or with a day missed since
+            var shelf: JSON = [:]
+            for back in first...(first + 5) { shelf["min-" + Day.shift(today, -back)] = 12 }
+            let plan = Reminder.plan(now: now, calendar: Day.calendar, at: 1200, goal: 20, done: shelf.int("min-" + today),
+                                     streaks: Reminder.streaks(shelf, from: today), book: "")
+            let claims = told(plan, from: now, days: 20, Day.calendar).filter { $0.words.title.hasPrefix("تتابعك") }
+            XCTAssertEqual(claims.count, times)
+            for claim in claims {
+                XCTAssertEqual(ReadingTotals(shelf, today: Day.key(claim.at)).streak, 6)
+                XCTAssertEqual(claim.words.title, "تتابعك ٦ أيام، أكمله اليوم")
+            }
+        }
+    }
+
+    /// The same words as on Android (Outside.kt).
+    func testWordsOfTheNotices() {
+        XCTAssertEqual([1, 5, 11, 20].map { Reminder.Words(left: $0, begun: true, book: "أ").body },
+                       ["بقي دقيقة مع «أ»", "بقي ٥ دقائق مع «أ»", "بقي ١١ دقيقة مع «أ»", "بقي ٢٠ دقيقة مع «أ»"])
+        XCTAssertEqual(Reminder.Words(left: 5, book: "").body, "٥ دقائق تكفي لتبدأ كتابًا")
+        XCTAssertEqual(Reminder.Words(left: 5, begun: true, book: "").body, "بقي من وِردك ٥ دقائق")
+        XCTAssertEqual([1, 2, 5, 12, 100].map { Reminder.Words(left: 20, streak: $0, book: "").title },
+                       ["حان وِردك", "تتابعك يومان، أكمله اليوم", "تتابعك ٥ أيام، أكمله اليوم", "تتابعك ١٢ يومًا، أكمله اليوم", "تتابعك ١٠٠ يوم، أكمله اليوم"])
+        XCTAssertEqual(Reminder.Words(left: 8, begun: true, streak: 6, book: "").title, "أكمل وِردك اليوم")
+        func end(rest: Int = 0, completed: Int, rounds: Int) -> String {
+            Reminder.Words(ending: ClockFace(seconds: 0, rest: rest, target: 25, running: rest == 0, begun: true, completed: completed, rounds: rounds)).title
+        }
+        XCTAssertEqual(end(completed: 0, rounds: 1), "أتممت جلستك")
+        XCTAssertEqual(end(completed: 0, rounds: 3), "أتممت الجولة ١ من ٣")
+        XCTAssertEqual(end(completed: 2, rounds: 3), "أتممت جلستك")
+        XCTAssertEqual(end(rest: 300, completed: 1, rounds: 3), "حان وقت العودة للكتاب")
+    }
+
+    @MainActor func testNobodyIsRemindedInTheMiddleOfASession() async throws {
+        let (now, calendar) = try afternoon()
+        func today(reading: Date?) -> Int {
+            told(Reminder.plan(now: now, calendar: calendar, at: 1200, goal: 20, done: 0, streaks: [], book: "", reading: reading), from: now, days: 1, calendar).count
+        }
+        XCTAssertEqual(today(reading: nil), 1)
+        XCTAssertEqual(today(reading: now.addingTimeInterval(3600)), 1) // over long before the hour
+        XCTAssertEqual(today(reading: now.addingTimeInterval(5.5 * 3600)), 0)
+        try withStore { _, defaults in
+            let clock = FocusClock(defaults: defaults, notify: false)
+            clock.configure(minutes: 25, rounds: 2)
+            XCTAssertNil(clock.until)
+            clock.start()
+            XCTAssertEqual(try XCTUnwrap(clock.until).timeIntervalSinceNow, 2100, accuracy: 3)
+            clock.pause()
+            XCTAssertNil(clock.until)
+        }
+    }
+
+    /// The system is asked for the hour by itself, so it goes with the reader to another country. Only a date names its calendar.
+    func testRequestsKeepTheirHourAndTheirPlace() throws {
+        let now = Date()
+        for item in Reminder.plan(now: now, calendar: Day.calendar, at: 1200, goal: 20, done: 20, streaks: [3, 3, 3], book: "صيد الخاطر") {
+            let request = item.request
+            XCTAssertEqual(request.identifier, item.id)
+            XCTAssertEqual(request.content.userInfo["open"] as? String, "read")
+            XCTAssertFalse(request.content.threadIdentifier.isEmpty)
+            XCTAssertNil(item.when.timeZone)
+            let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
+            XCTAssertEqual(trigger.repeats, item.repeats)
+            if item.when.year != nil { XCTAssertEqual(trigger.dateComponents.calendar?.identifier, .gregorian) }
+            let next = try XCTUnwrap(trigger.nextTriggerDate(), item.id)
+            XCTAssertGreaterThan(next, now)
+            XCTAssertEqual(Day.calendar.component(.hour, from: next), 20)
+        }
+    }
+
+    func testANoticeThatComesWhileTheAppIsOpen() {
+        XCTAssertEqual(Reminder.shown("focus", front: true, clock: true, reading: true), []) // the clock itself says so, and rings
+        XCTAssertEqual(Reminder.shown("focus", front: true, clock: false, reading: true), [.banner, .list])
+        XCTAssertEqual(Reminder.shown("read", front: true, clock: false, reading: true), [])
+        XCTAssertEqual(Reminder.shown("read", front: true, clock: false, reading: false), [.banner, .list, .sound])
+        XCTAssertEqual(Reminder.shown("focus", front: false, clock: true, reading: true), [.banner, .list, .sound])
+    }
+
+    @MainActor func testAReminderOpensTheBookAndPreviewsSaveNoHour() async throws {
+        try withStore { s, _ in
+            let book = Book(id: "txt-one", title: "كتاب")
+            s.setPosition(book, spot: Spot(page: 2), count: 9)
+            s.harvest = Harvest(book: book, seconds: 600, pages: 3, words: 0, earned: 10, goalHit: false)
+            s.visit("read")
+            XCTAssertNil(s.harvest)
+            XCTAssertEqual(s.path, [.read(ReadingRequest(book: book))])
+            let before = Reminders.dailyValue
+            Reminders.setDaily(before == 615 ? 616 : 615, store: s)
+            XCTAssertEqual(Reminders.dailyValue, before)
+        }
     }
 }

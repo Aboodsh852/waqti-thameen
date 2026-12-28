@@ -241,6 +241,21 @@ final class OpeningMark: @unchecked Sendable {
         }
     }
 
+    static let wide: CGFloat = 1103, tall: CGFloat = 1474
+    /// The whole logo at rest inside a frame, as the opening leaves it. Only the sand goes on.
+    func still(_ context: GraphicsContext, _ size: CGSize, at t: Double) {
+        let s: CGFloat = min(size.width / Self.wide, size.height / Self.tall)
+        guard s > 0 else { return }
+        var whole = context
+        whole.translateBy(x: size.width / 2 - 631.5 * s, y: size.height / 2 - 781 * s)
+        whole.scaleBy(x: s, y: s)
+        glass(whole, 5 + t, spin: 0, circle: 1, shine: 1, hot: 0)
+        book(whole, 1)
+        let top: Double = 1272 - nameTall / 2
+        let ink = Gradient(stops: [.init(color: Color(rgb: 0xFFF9E6), location: 0), .init(color: Color(rgb: 0xF7E2A9), location: 0.55), .init(color: Color(rgb: 0xE3B95A), location: 1)])
+        whole.fill(Path(name), with: .linearGradient(ink, startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + nameTall)))
+    }
+
     /// where the ink is, on a small grid; rows go down
     struct Grid { var w: Int, h: Int, a: [Float] }
     func grid(_ box: CGRect, step: Double, name onlyName: Bool) -> Grid {
@@ -276,6 +291,19 @@ extension OpeningMark.Grid {
             from = to
         }
         return from
+    }
+}
+
+/// The official logo as the opening leaves it: its own hourglass drawn with the reed pen, its book and its name. Only the sand goes on.
+struct OfficialMark: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var began = Date()
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { line in
+            Canvas { context, size in OpeningMark.shared.still(context, size, at: max(0, line.date.timeIntervalSince(began))) }
+        }
+        .aspectRatio(OpeningMark.wide / OpeningMark.tall, contentMode: .fit)
+        .environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
 }
 

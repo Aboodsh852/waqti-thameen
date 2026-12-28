@@ -89,8 +89,16 @@ enum AppSamples {
         return ["today": day, "metrics": metrics, "quiz": quiz, "asks": asks, "plans": [JSON](), "flags": [JSON]()]
     }
 
-    static func makeStore(reader: Bool, answer: String = "", firstLook: Bool = false, admin: Bool = false) -> Store {
+    static func makeStore(reader: Bool, answer: String = "", firstLook: Bool = false, admin: Bool = false, newcomer: Bool = false, place: Bool = false, offers: Bool = false) -> Store {
         let sample = Store(sample: pages)
+        if newcomer { return sample } // nothing read and nothing chosen: the introduction
+        if offers { // nothing read yet, but he told his tastes
+            sample.edit { values in
+                values["hello"] = true
+                Taste(likes: [2, 4], reader: 1, span: 1).write(&values)
+            }
+            return sample
+        }
         if let (prompt, reply) = told[answer] {
             sample.study.show(prompt, response: reply)
         } else if !answer.isEmpty {
@@ -103,6 +111,8 @@ enum AppSamples {
             values["showSampleReader"] = reader
             values["showSampleAnswer"] = answer
             if admin { values["showSampleAdmin"] = true }
+            if place { values["showSamplePlace"] = true } // and never asked about his tastes
+            else { Taste(likes: [2, 3], reader: 2).write(&values) }
             if answer == "near" { values["theme"] = 2 }
             values["mode"] = firstLook ? 0 : 1
             if firstLook { values["showFirstLook"] = true }
