@@ -1,0 +1,11 @@
+19:05:46 Android 11 level 30
+19:05:50 Performing Streamed Install
+Success
+19:07:27 clock 2026-12-28 22:07:27 +0300 load 3.58
+19:07:28 .thameen/.MainActivity TotalTime: 867 WaitTime: 910 Complete
+19:07:43 the system holds [('daily', '0')] | a day ahead
+19:07:51 Now forced in to deep idle mode | IDLE | the app: closed
+19:07:51 bucket 40
+19:07:58 the system holds [('daily', '0')] | a minute before
+19:07:58 clock 2026-12-29 19:59:07 +0300  | the app: closed
+19:09:05 ARRIVED {'part': 'asleep', 'android': 30, 'case': 'the app was not opened for days, exact alarms not allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}

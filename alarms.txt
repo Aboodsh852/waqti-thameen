@@ -1,0 +1,14 @@
+== a day ahead
+    RTC_WAKEUP #0: Alarm{34c0ece type 0 when 1798563600000 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=0 expectedWhenElapsed=+21h52m16s911ms expectedMaxWhenElapsed=+21h52m16s911ms whenElapsed=+21h52m16s911ms maxWhenElapsed=+21h52m16s911ms when=2026-12-29 20:00:00.000
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{53941ef: PendingIntentRecord{95214fc app.waqti.thameen broadcastIntent}}
+
+== a minute before
+    RTC_WAKEUP #0: Alarm{b470d68 type 0 when 1798563600000 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=0 expectedWhenElapsed=+52s959ms expectedMaxWhenElapsed=+52s959ms whenElapsed=+52s959ms maxWhenElapsed=+52s959ms when=2026-12-29 20:00:00.000
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{9c69581: PendingIntentRecord{95214fc app.waqti.thameen broadcastIntent}}
+

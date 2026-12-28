@@ -1,0 +1,14 @@
+[
+ {
+  "part": "asleep",
+  "android": 30,
+  "case": "the app was not opened for days, exact alarms not allowed",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 0,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ }
+]
