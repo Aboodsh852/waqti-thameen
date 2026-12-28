@@ -1,0 +1,13 @@
+19:06:12 Android 16 level 36
+19:06:18 Performing Streamed Install
+Success
+19:06:18 leave given 
+19:08:20 clock 2026-12-28 22:08:19 +0300 load 11.02
+19:08:22 hameen/.MainActivity TotalTime: 2323 WaitTime: 2325 Complete
+19:08:39 updated Performing Streamed Install
+Success
+19:08:47 the system holds [('daily', '+1h0m0s0ms'), ('daily', '+10m0s0ms')] | after the update
+19:08:54 Now forced in to deep idle mode | IDLE | the app: closed
+19:09:01 the system holds [('daily', '+44s817ms'), ('daily', '+10m0s0ms')] | a minute before
+19:09:01 clock 2026-12-29 19:59:07 +0300  | the app: closed
+19:10:54 ARRIVED {'part': 'update', 'android': 36, 'case': 'a reminder after an update, the app not opened since', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 44, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}

@@ -1,0 +1,26 @@
+== after the update
+    RTC_WAKEUP #27: Alarm{d96ba71 type 0 origWhen 1798563600000 whenElapsed 78878639 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-29 20:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+21h51m12s340ms app_standby=-7s898ms device_idle=-- battery_saver=-7s898ms
+      whenElapsed=+21h51m12s340ms maxWhenElapsed=+22h51m12s340ms
+
+    RTC_WAKEUP #28: Alarm{cadf5c4 type 0 origWhen 1798563600000 whenElapsed 78878639 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-29 20:00:00.000 window=+10m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+21h51m12s340ms app_standby=-7s890ms device_idle=-- battery_saver=-7s890ms
+      whenElapsed=+21h51m12s340ms maxWhenElapsed=+22h1m12s340ms
+
+== a minute before
+    RTC_WAKEUP #3: Alarm{ae99a57 type 0 origWhen 1798563600000 whenElapsed 273137 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-29 20:00:00.000 window=+44s817ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+52s947ms app_standby=-6s810ms device_idle=-6s810ms battery_saver=-6s810ms
+      whenElapsed=+52s947ms maxWhenElapsed=+1m37s764ms
+
+    RTC_WAKEUP #13: Alarm{ba8c4ba type 0 origWhen 1798563600000 whenElapsed 3813033 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-29 20:00:00.000 window=+10m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+52s947ms app_standby=-6s810ms device_idle=+59m52s843ms battery_saver=-6s810ms
+      whenElapsed=+59m52s843ms maxWhenElapsed=+59m52s843ms
+
