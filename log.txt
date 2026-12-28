@@ -1,0 +1,16 @@
+19:06:05 Android 16 level 36
+19:06:12 Performing Streamed Install
+Success
+19:08:14 clock 2026-12-28 22:08:13 +0300 load 8.31
+19:08:16 hameen/.MainActivity TotalTime: 2094 WaitTime: 2099 Complete
+19:08:40 the system asked: True
+19:08:42 while it runs {2: ('ساعة القراءة تعمل', '', 1798484921)}
+19:08:42 the system holds [('end', '+1m22s826ms'), ('end', '+10m0s0ms'), ('daily', '+10m0s0ms'), ('daily', '+1h0m0s0ms')] | a session
+19:08:55 Now forced in to deep idle mode | IDLE | the app: closed
+19:10:47 ARRIVED {'part': 'clock', 'android': 36, 'case': 'the end of a session, the app closed, exact alarms not allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'أتممت جلستك', 'line': 'افتح الساعة لتسجّل الوقت، أو أكمل القراءة.', 'once': True}
+19:10:56 hameen/.MainActivity TotalTime: 3039 WaitTime: 3044 Complete
+19:11:12 the system holds [('end', '0'), ('daily', '0')] | a session, exact
+19:11:19 Now forced in to deep idle mode | IDLE | the app: closed
+19:12:25 ARRIVED {'part': 'clock', 'android': 36, 'case': 'the end of a session, the app closed, exact alarms allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 1, 'title': 'أتممت جلستك', 'line': 'افتح الساعة لتسجّل الوقت، أو أكمل القراءة.', 'once': True}
+19:12:33 hameen/.MainActivity TotalTime: 2160 WaitTime: 2162 Complete
+19:14:03 ARRIVED {'part': 'clock', 'android': 36, 'case': 'the end of a session before the reader', 'sleep': 'ACTIVE', 'app': '6361', 'arrived': True, 'late': 0, 'title': 'أتممت جلستك', 'line': 'افتح الساعة لتسجّل الوقت، أو أكمل القراءة.', 'once': True}
