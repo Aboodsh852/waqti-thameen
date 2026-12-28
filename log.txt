@@ -1,0 +1,18 @@
+19:05:44 Android 14 level 34
+19:05:49 Performing Streamed Install
+Success
+19:05:49 leave given 
+19:07:51 clock 2026-12-28 22:07:51 +0300 load 5.72
+19:07:52 hameen/.MainActivity TotalTime: 1078 WaitTime: 1081 Complete
+19:08:07 the system holds [('daily', '+10m0s0ms'), ('daily', '+1h0m0s0ms')] | a day ahead
+19:08:15 Now forced in to deep idle mode | IDLE | the app: closed
+19:08:15 bucket 40
+19:08:23 the system holds [('daily', '+44s803ms'), ('daily', '+10m0s0ms')] | a minute before
+19:08:23 clock 2026-12-29 19:59:07 +0300  | the app: closed
+19:10:16 ARRIVED {'part': 'asleep', 'android': 34, 'case': 'the app was not opened for days, exact alarms not allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 44, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
+19:10:23 hameen/.MainActivity TotalTime: 1298 WaitTime: 1302 Complete
+19:10:35 the system holds [('daily', '0')] | exact, a day ahead
+19:10:43 Now forced in to deep idle mode | IDLE | the app: closed
+19:10:50 the system holds [('daily', '0')] | a minute before
+19:10:50 clock 2026-12-30 19:59:07 +0300  | the app: closed
+19:11:58 ARRIVED {'part': 'asleep', 'android': 34, 'case': 'exact alarms allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
