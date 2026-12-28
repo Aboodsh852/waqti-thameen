@@ -1,0 +1,82 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 "-only-testing:WaqtiUITests/AppFlowTests/testStoreNews" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 1500 -maximum-test-execution-time-allowance 1500 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+2026-12-28 17:36:32.607169+0000 WaqtiUITests-Runner[5534:22639] [Default] Running tests...
+objc[5534]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108770310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108818398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-28 17:36:38.300.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-28 17:36:38.300.
+Test Suite 'AppFlowTests' started at 2026-12-28 17:36:38.301.
+Test Case '-[WaqtiUITests.AppFlowTests testStoreNews]' started.
+    t =     0.00s Start Test at 2026-12-28 17:36:38.302
+    t =     1.00s Set Up
+    t =     1.01s Open app.waqti.thameen
+    t =     1.01s     Launch app.waqti.thameen
+2026-12-28 17:36:40.420 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 17:36:40.420 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    39.31s         Setting up automation session
+    t =    41.35s         Wait for app.waqti.thameen to idle
+    t =    46.26s Waiting 30.0s for "dock.today" Button to exist
+    t =    47.33s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    47.33s         Checking existence of `"dock.today" Button`
+    t =    51.27s Added attachment named 's1-today'
+    t =    51.29s Terminate app.waqti.thameen:6980
+    t =    55.37s Open app.waqti.thameen
+    t =    55.37s     Launch app.waqti.thameen
+2026-12-28 17:37:33.765 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 17:37:33.765 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    56.85s         Setting up automation session
+    t =    58.27s         Wait for app.waqti.thameen to idle
+    t =    60.90s Waiting 30.0s for "كتب تناسبك" StaticText to exist
+    t =    61.98s     Checking `Expect predicate `existsNoRetry == 1` for object "كتب تناسبك" StaticText`
+    t =    61.99s         Checking existence of `"كتب تناسبك" StaticText`
+    t =    65.93s Added attachment named 's11-offers'
+    t =    65.96s Tap "غيّر ميولك" Button
+    t =    65.96s     Wait for app.waqti.thameen to idle
+    t =    65.96s     Find the "غيّر ميولك" Button
+    t =    66.55s     Check for interrupting elements affecting "غيّر ميولك" Button
+    t =    68.29s     Synthesize event
+    t =    68.88s     Wait for app.waqti.thameen to idle
+    t =    69.66s Waiting 20.0s for "taste.like.2" Button to exist
+    t =    70.70s     Checking `Expect predicate `existsNoRetry == 1` for object "taste.like.2" Button`
+    t =    70.71s         Checking existence of `"taste.like.2" Button`
+    t =    73.46s Added attachment named 's13-likes'
+    t =    73.46s Terminate app.waqti.thameen:7570
+    t =    74.47s Open app.waqti.thameen
+    t =    74.47s     Launch app.waqti.thameen
+2026-12-28 17:37:52.778 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 17:37:52.778 xcodebuild[4256:17969] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    75.65s         Setting up automation session
+    t =    76.77s         Wait for app.waqti.thameen to idle
+    t =    79.31s Waiting 30.0s for "الطريق إليها" Button to exist
+    t =    80.33s     Checking `Expect predicate `existsNoRetry == 1` for object "الطريق إليها" Button`
+    t =    80.33s         Checking existence of `"الطريق إليها" Button`
+    t =    83.28s Added attachment named 's12-rakwa'
+    t =    83.28s Terminate app.waqti.thameen:8124
+    t =    84.30s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testStoreNews]' passed (86.639 seconds).
+Test Suite 'AppFlowTests' passed at 2026-12-28 17:38:04.942.
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.639 (86.642) seconds
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-28 17:38:04.944.
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.639 (86.644) seconds
+Test Suite 'Selected tests' passed at 2026-12-28 17:38:04.944.
+	 Executed 1 test, with 0 failures (0 unexpected) in 86.639 (86.645) seconds
+2026-12-28 17:38:05.617 xcodebuild[4256:17969] [MT] IDETestOperationsObserverDebug: 159.814 elapsed -- Testing started completed.
+2026-12-28 17:38:05.617 xcodebuild[4256:17969] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 17:38:05.617 xcodebuild[4256:17969] [MT] IDETestOperationsObserverDebug: 159.814 sec, +159.814 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
