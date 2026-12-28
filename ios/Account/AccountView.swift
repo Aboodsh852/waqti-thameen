@@ -13,6 +13,8 @@ struct AccountView: View {
     @State private var logout = false
     @State private var error = ""
     @State private var daily = -1
+    @State private var bell: Reminders.Access?
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         PageScreen(store.logged ? store.name : "قارئ بلا حساب",
@@ -65,6 +67,7 @@ struct AccountView: View {
             Initiative(compact: true).frame(maxWidth: .infinity)
         }
         .onAppear { daily = Reminders.dailyValue }
+        .task(id: phase) { bell = await Reminders.access() }
         .sheet(item: $pane) { active in
             switch active {
             case .goal: GoalForm { pane = nil }
@@ -103,6 +106,8 @@ struct AccountView: View {
             RowAction(icon: "person.3", title: "مجلس القراءة", detail: store.circle?.title ?? "") { store.push(.council) }
             RowAction(icon: "bubble.left.and.bubble.right", title: "آراء القرّاء") { store.push(.posts(nil)) }
             RowAction(icon: "checklist", title: "سؤال اليوم", detail: "وتحدّي الأسبوع", color: Ink.brass) { store.push(.dailyQuiz) }
+            Heading("زُرنا")
+            RowAction(icon: "cup.and.saucer", title: "ركوة ومحبرة", detail: "المقهى والمكتبة: صورها ومواعيدها وموقعها") { store.push(.rakwa) }.accessibilityIdentifier("account.rakwa")
         }
     }
 
@@ -110,6 +115,7 @@ struct AccountView: View {
         VStack(alignment: .leading, spacing: 13) {
             Heading("القراءة")
             RowAction(icon: "target", title: "وِردي اليومي", detail: minutesName(store.goal)) { pane = .goal }
+            RowAction(icon: "safari", title: "ميولي في القراءة", detail: likes) { store.push(.tastes) }.accessibilityIdentifier("account.tastes")
             RowAction(icon: "bell", title: "موعد القراءة", detail: reminder) { store.push(.reminders) }
             RowAction(icon: "clock.badge.checkmark", title: "سجّل وقتًا مضى", detail: "أضف دقائق قرأتها خارج التطبيق") { pane = .minutes }
             Toggle("صوت الورق عند التقليب", isOn: Binding(
@@ -123,8 +129,14 @@ struct AccountView: View {
         }
     }
 
+    private var likes: String {
+        let names = store.taste.likes.sorted().compactMap { Liking.all[safe: $0]?.title }
+        return names.isEmpty ? "سؤالان، ثم كتب تناسبك في «اليوم»" : names.count > 3 ? "\(ar(names.count)) مجالات" : names.joined(separator: "، ")
+    }
+
     private var reminder: String {
-        guard daily >= 0 else { return "متوقف" }
+        guard daily >= 0, bell != .unasked else { return "متوقف" }
+        if bell == .blocked { return "الإشعارات مغلقة في إعدادات الجهاز" }
         return ar(String(format: "%02d:%02d", daily / 60, daily % 60))
     }
 }
@@ -147,7 +159,7 @@ private struct AccountSignIn: View {
     var body: some View {
         DisclosureGroup(isExpanded: Binding(get: { expanded || store.needsLogin }, set: { expanded = $0 })) {
             VStack(alignment: .leading, spacing: 12) {
-                Hint("يتيح الحساب المزامنة ومشاركة المجلس. تظل مكتبة الضيف منفصلة ويمكن العودة إليها بتسجيل الخروج.")
+                Hint("يتيح الحساب المزامنة ومشاركة المجلس، وما قرأته على هذا الجهاز ينتقل إليه.")
                 Choices(["تسجيل الدخول", "حساب جديد"], register ? 1 : 0) { register = $0 == 1; error = "" }
                 if register {
                     TextField("الاسم الذي يراه القرّاء", text: $name).textContentType(.nickname).field()

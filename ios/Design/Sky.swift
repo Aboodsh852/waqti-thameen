@@ -91,60 +91,6 @@ struct OpeningSky: View {
     }
 }
 
-/// Curves follow the two pages and the small rays of the initiative emblem.
-struct OpeningBook: View {
-    let reveal: Double
-
-    var body: some View {
-        Canvas { ctx, size in
-            let d = min(size.width, size.height)
-            guard d > 0 else { return }
-            let line = d * 0.0048
-            let gold = Color(rgb: 0xFFDA8C)
-            let center = CGPoint(x: d * 0.5, y: d * 0.39)
-            let glow = Gradient(colors: [Color(rgb: 0xF4D38C).opacity(0.14), gold.opacity(0)])
-            let rect = Path(CGRect(origin: .zero, size: size))
-            ctx.fill(rect, with: .radialGradient(glow, center: center, startRadius: 0, endRadius: d * 0.52))
-            var leaf = Path()
-            var edge = Path()
-            var cover = Path()
-            var rays = Path()
-            var arc = Path()
-            for sign in [CGFloat(-1), CGFloat(1)] {
-                func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: d * (0.5 + sign * x), y: d * y) }
-                leaf.move(to: p(0, 0.941))
-                leaf.addCurve(to: p(0.359, 0.786), control1: p(0.074, 0.802), control2: p(0.228, 0.845))
-                leaf.addLine(to: p(0.46, 0.852))
-                leaf.addCurve(to: p(0, 0.941), control1: p(0.271, 0.846), control2: p(0.10, 0.896))
-                leaf.closeSubpath()
-                edge.move(to: p(0, 0.956))
-                edge.addCurve(to: p(0.473, 0.872), control1: p(0.162, 0.890), control2: p(0.335, 0.866))
-                cover.move(to: p(0, 0.985))
-                cover.addCurve(to: p(0.492, 0.902), control1: p(0.142, 0.930), control2: p(0.357, 0.888))
-                for i in -2...2 {
-                    let angle = CGFloat(i) * 0.32
-                    let r: CGFloat = i == 0 ? 0.437 : abs(i) == 2 ? 0.411 : 0.395
-                    rays.move(to: p(0.356 * cos(angle), 0.39 + 0.356 * sin(angle)))
-                    rays.addLine(to: p(r * cos(angle), 0.39 + r * sin(angle)))
-                }
-                for i in -24...24 {
-                    let angle = CGFloat(i) * .pi / 90
-                    let point = p(0.316 * cos(angle), 0.39 + 0.316 * sin(angle))
-                    if i == -24 { arc.move(to: point) } else { arc.addLine(to: point) }
-                }
-            }
-            ctx.stroke(arc, with: .color(gold.opacity(0.64 * reveal)), lineWidth: line)
-            ctx.stroke(rays, with: .color(gold.opacity(0.94 * reveal)), lineWidth: line * 1.46)
-            let paper = Gradient(colors: [Color(rgb: 0xFFE9B2), Color(rgb: 0xD9A752)])
-            ctx.fill(leaf, with: .linearGradient(paper, startPoint: CGPoint(x: 0, y: d * 0.79),
-                                                endPoint: CGPoint(x: 0, y: d * 0.965)))
-            ctx.stroke(edge, with: .color(gold.opacity(0.80)), lineWidth: line)
-            ctx.stroke(cover, with: .color(Color(rgb: 0x6ECBC1)), lineWidth: line * 2.45)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct NightSky: View {
     /// the whole sky carries writing
     static let allWords = CGRect(x: 0, y: 0, width: 1, height: 1)

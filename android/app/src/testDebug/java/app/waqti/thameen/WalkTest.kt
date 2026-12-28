@@ -120,6 +120,8 @@ class WalkTest {
     @Test(timeout = 1500000) fun reader() {
         c.mainClock.autoAdvance = false
         for (k in 1..96) { tick(48); Thread.sleep(20); if (k % 12 == 0) shot("opening-$k") }; rest(60)
+        wait("نقرأ الكتاب معًا"); shot("intro-initiative"); tap("التالي"); rest(30); wait("مقهى ومكتبة في إربد"); shot("intro-place"); tap("التالي"); rest(30)
+        wait("ماذا تحب أن تقرأ؟"); shot("intro-likes"); tap("التالي"); rest(30); wait("أي قارئ أنت؟"); shot("intro-reader"); tap("التالي"); rest(30)
         wait("كم من الوقت تريد أن تقرأ"); shot("welcome"); tap("ابدأ"); rest(30); shot("today-new"); drag(.5f, .8f, .5f, .2f); shot("today-new-2"); drag(.5f, .2f, .5f, .9f)
         tap("المكتبة"); wait("كتابًا"); rest(); shot("library"); drag(.5f, .8f, .5f, .2f); shot("library-2"); drag(.5f, .8f, .5f, .2f); shot("library-3")
         look("الرقائق والآداب"); tap("الرقائق والآداب", true); rest(40); shot("hall"); tap("عرض القائمة"); rest(); shot("hall-list"); tap("قصير"); rest(40); tap("رتّب الكتب", true); rest(40); tap("الأقصر أولًا"); rest(40); shot("hall-short"); back()
@@ -169,9 +171,9 @@ class WalkTest {
         runCatching { c.onAllNodes(hasSetTextAction())[0].performTextInput("شرف الزمان") }.onFailure { failures += "no ask field" }; rest(30); shot("ask-typing")
         tap("اسأل الكتب: شرف الزمان"); rest(10); shot("ask-waiting")
         val end = System.currentTimeMillis() + 100000; var pictured = false
-        while (!seen("والاقتباسات مطابقة لنصها") && !seen("هذه مواضع تتصل بسؤالك") && System.currentTimeMillis() < end) { tick(); Thread.sleep(16); if (!pictured && seen("وجدنا هذا")) { rest(14); shot("ask-arriving"); pictured = true } }
+        while (!seen("والاقتباسات مطابقة لنصها") && !seen("هذه مواضع تتصل بسؤالك") && !seen("افتح الكتاب") && System.currentTimeMillis() < end) { tick(); Thread.sleep(16); if (!pictured && seen("وجدنا هذا")) { rest(14); shot("ask-arriving"); pictured = true } }
         rest(30); shot("ask-live"); log("live " + if (seen("والاقتباسات مطابقة لنصها")) "answer" else if (seen("هذه مواضع تتصل بسؤالك")) "passages" else "nothing"); if (!seen("افتح")) failures += "no live answer"
-        look("افتح"); tap("افتح"); rest(70); waitPage(); shot("arrived"); if (!seen("أغلق الكتاب")) touch(.5f, .5f); tap("أغلق الكتاب"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); back()
+        val door = if (seen("افتح الكتاب")) "افتح الكتاب" else "افتح"; look(door); tap(door); rest(70); waitPage(); shot("arrived"); if (!seen("أغلق الكتاب")) touch(.5f, .5f); tap("أغلق الكتاب"); rest(60); if (seen("شارك الحصاد")) tap("تمّ"); back()
         ui { s -> val q = question("ما حكم صيام الست من شوال؟ وهل خالف فيه أحد؟"); s.keepAsk(q.toString(), q, saved("answer.json")) }
         rest(); if (seen("مسح", false)) tap("مسح"); look("ما حكم صيام الست"); tap("ما حكم صيام الست", true); rest(50); shot("answer"); drag(.5f, .8f, .5f, .2f); shot("answer-2"); drag(.5f, .8f, .5f, .2f); shot("answer-3"); back()
         // جواب من نصوص الكتب: المؤكد، ثم القريب في الليل
@@ -278,7 +280,7 @@ class WalkTest {
             @Suppress("UNCHECKED_CAST") (f.get(s) as androidx.compose.runtime.MutableState<org.json.JSONObject?>).value = obj("id" to "test", "name" to "أحمد", "token" to "test")
             s.set("hello", true); s.admin = true; s.showCircle(circle())
         }
-        rest(90); if (seen("كم من الوقت تريد أن تقرأ")) { tap("ابدأ"); rest(40) }
+        rest(90); repeat(2) { if (seen("تخطَّ")) { tap("تخطَّ"); rest(40) } }; if (seen("كم من الوقت تريد أن تقرأ")) { tap("ابدأ"); rest(40) }
         wait("اليوم"); settle(); drag(.5f, .8f, .5f, .45f); shot("m-today"); look("مجلس القراءة"); tap("مجلس القراءة"); rest(40); settle(); drag(.5f, .3f, .5f, .9f); shot("m-council"); drag(.5f, .8f, .5f, .25f); shot("m-council-2"); drag(.5f, .8f, .5f, .2f); shot("m-council-3")
         drag(.5f, .2f, .5f, .9f); drag(.5f, .2f, .5f, .9f); tap("كيف تُحسب النقاط؟"); rest(30); shot("m-points"); back()
         look("اقرأ الورد"); tap("اقرأ الورد"); rest(70); waitPage()

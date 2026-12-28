@@ -44,8 +44,9 @@ class OrbitTest {
     }
 
     @Test fun oneBookIsProposedByLengthAndGoal() {
-        val list=choices("1969\t0\tسطر\nسطر ناقص\n12718\t3\tسطر آخر")
+        val list=choices("1969\t0\t1\tسطر\nسطر ناقص\n12718\t3\t2\tسطر آخر")
         assertEquals(listOf(1969,12718),list.map { it.id })
+        assertEquals(listOf(1,2),list.map { it.level })
         assertEquals(listOf(1,1,2,3),listOf(28,150,300,301).map { lengthClass(it) })
         assertEquals(287,bookMinutes(230))
         assertEquals(15,daysAt(287,20))
