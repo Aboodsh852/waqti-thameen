@@ -1,0 +1,10 @@
+19:05:50 Android 11 level 30
+19:05:58 Performing Streamed Install
+Success
+19:07:41 clock 2026-12-28 22:07:40 +0300 load 3.95
+19:07:42 hameen/.MainActivity TotalTime: 1415 WaitTime: 1426 Complete
+19:08:42 the system holds [('daily', '0')] | the reader chose eight
+19:08:50 Now forced in to deep idle mode | IDLE | the app: closed
+19:08:57 the system holds [('daily', '0')] | a minute before
+19:08:57 clock 2026-12-29 19:59:07 +0300  | the app: closed
+19:10:04 ARRIVED {'part': 'first', 'android': 30, 'case': 'a new reader allows the notices and chooses eight', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
