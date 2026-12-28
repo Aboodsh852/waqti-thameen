@@ -34,6 +34,8 @@ final class Store: ObservableObject {
     @Published private(set) var circleError = ""
     @Published private(set) var authBusy = false
     @Published private(set) var needsLogin = false
+    /// What was read on this phone without an account, when the account has reading too: its owner is asked before they are joined.
+    @Published private(set) var arrival: JSON?
 
     let clock: FocusClock
     let study: StudyDesk
@@ -46,6 +48,7 @@ final class Store: ObservableObject {
     private let defaults: UserDefaults
     private var version = 0
     private var fresh = false
+    private var newcomer = false
     /// The copy on the server comes first: writing before it would make a conflict for no reason.
     var settled: Bool { !logged || fresh || dirty }
     private var generation = 0
@@ -128,6 +131,7 @@ final class Store: ObservableObject {
         case "focus": focusVisible = true
         case "read":
             focusVisible = false
+            harvest = nil // a page of harvest left open would lie over the book
             if case .read? = path.last {
                 if clock.isRunning { clock.pause() }
                 return
@@ -167,6 +171,7 @@ final class Store: ObservableObject {
         status = ""
         fresh = false
         won = []
+        arrival = nil
         needsLogin = false
         admin = false
         generation &+= 1
@@ -299,7 +304,7 @@ final class Store: ObservableObject {
             needsLogin = false
             status = dirty ? "بانتظار المزامنة" : "مكتبتك متزامنة"
             flush()
-            if !fresh { fresh = true; settle() }
+            if !fresh { fresh = true; settle(); arrive() }
             if dirty { scheduleSync() }
         } catch {
             guard turn == syncTurn, token == who else { return }
@@ -326,7 +331,7 @@ final class Store: ObservableObject {
         path.removeAll()
         tab = .account
         WidgetSnapshot.publish(self)
-        Reminders.updateDaily(self)
+        Reminders.opened(self) // and nothing that names the book of the reader before stays on the lock screen
     }
 
     func auth(register: Bool, name: String, identifier: String, password: String) async throws {
@@ -337,9 +342,47 @@ final class Store: ObservableObject {
         var body: JSON = ["identifier": identifier.trimmed.latinDigits, "password": password]
         if register { body["name"] = name.trimmed }
         let session = try await Web.call(register ? "register" : "login", body)
+        let guest = !logged
         try changeAccount(session)
+        if guest { defaults.set(true, forKey: "adopt-" + owner) }
         await sync()
         await refresh(force: true)
+    }
+
+    private var guestShelf: JSON { defaults.data(forKey: "library-guest").flatMap { try? JSON.decode($0) }?.obj("data") ?? [:] }
+
+    /// The first synchronisation that ends brings the shelf of the account, so it is known whether it is new or has reading of its own.
+    /// Who signed in before this version and left his reading on the phone is asked about it too.
+    func arrive() {
+        newcomer = defaults.bool(forKey: "adopt-" + owner)
+        defaults.removeObject(forKey: "adopt-" + owner)
+        let guest = guestShelf
+        if !Arrival.hasReading(guest) {
+            if newcomer { welcome(Taste(guest)) }
+        } else if !Arrival.hasReading(data) {
+            adopt()
+            show("انتقلت قراءتك السابقة إلى حسابك")
+        } else if defaults.string(forKey: "apart-" + owner) != Arrival.trace(guest) {
+            arrival = guest
+        } else if newcomer { welcome(Taste()) }
+    }
+
+    /// The reading moves: the account has it on this phone before the guest's shelf is emptied of it, so nothing is lost and nothing is counted twice.
+    func adopt() {
+        guard owner != "guest" else { return }
+        let guest = guestShelf
+        arrival = nil
+        edit(totalsChanged: true) { $0 = Arrival.joined($0, guest) }
+        flush()
+        Arrival.moveFiles(to: owner)
+        if let left = try? (["data": Arrival.emptied(guest), "version": 0, "dirty": false] as JSON).encoded() { defaults.set(left, forKey: "library-guest") }
+        if newcomer { welcome(Taste()) }
+    }
+
+    func keepApart() {
+        defaults.set(Arrival.trace(guestShelf), forKey: "apart-" + owner)
+        arrival = nil
+        if newcomer { welcome(Taste()) }
     }
 
     func leave(password: String? = nil) async throws {

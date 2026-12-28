@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AboutView: View {
+    @EnvironmentObject private var store: Store
     @Environment(\.openURL) private var openURL
     private let fonts = ["KFGQPC-fonts", "OFL-NotoNaskhArabic", "OFL-Plex", "OFL-ScheherazadeNew"]
 
@@ -9,6 +10,7 @@ struct AboutView: View {
             Initiative().frame(maxWidth: .infinity)
             Text("انطلقت مبادرة القراءة عام ٢٠٢٠ مع ركوة ومحبرة، برعاية جمعية الارتقاء الخيرية في إربد. يجتمع القرّاء على كتاب واحد ويقسّمونه أورادًا ويتبادلون ما استوقفهم حتى يختموه.")
                 .font(.manuscript(21)).foregroundColor(Ink.text).lineSpacing(8)
+            RakwaCard()
             VStack(alignment: .leading, spacing: 12) {
                 Heading("مصدر الكتب")
                 paragraph("نصوص الكتب من المكتبة الشاملة. يجلب التطبيق الصفحات من موقعها ويحفظها على جهازك لتقرأها لاحقًا. الحقوق لأصحابها، وترقيم الصفحات كما في الشاملة.")
@@ -31,6 +33,7 @@ struct AboutView: View {
                     }.font(.waqti(14, bold: true)).foregroundColor(Ink.teal)
                 }
             }.tile()
+            ActionButton("شاهد التعريف", "play.circle", tint: .secondary) { store.push(.intro) }
             link("قناة المبادرة", "https://t.me/Waqti_th")
             link("أرشيف المبادرة في الجمعية", "https://alerteqaa.org/archive/p-waqti-thameen")
             link("سياسة الخصوصية", Web.pages + "privacy")

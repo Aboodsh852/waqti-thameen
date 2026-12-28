@@ -1,39 +1,70 @@
-# Signs the iPhone app and sends it to TestFlight. Started by hand only: Actions > appstore > Run workflow.
-# Needs four secrets that the owner sets in the repository: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole text of the .p8 file), APPLE_TEAM_ID.
+# Signs the iPhone app and sends it to App Store Connect, where TestFlight shows it. It never submits the app for review.
+# Started by hand (Actions > appstore > Run workflow) or by a tag named store-*. Only the owner can do either.
+# Needs an App Store Connect key with the Admin role; one key serves all the apps of the account. ASC_KEY_P8 is a secret (the whole text of the .p8 file);
+# ASC_KEY_ID, ASC_ISSUER_ID and APPLE_TEAM_ID may be secrets or variables. The steps at Apple before the first time are in docs/2.10.md.
+# A push to ios/archive (scripts/ios.sh archive) is a rehearsal: the archive is built and checked without any key, and nothing is signed or sent.
 name: appstore
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+    inputs:
+      build: { description: 'Build number, higher than the last one sent (empty: the one in the project)', default: '' }
+      upload: { description: 'Send it (off: only build, sign and check)', type: boolean, default: true }
+  push:
+    branches: ['ios/archive']
+    tags: ['store-*']
+permissions: {}
+concurrency:
+  group: appstore-${{ github.ref_type }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }} # a rehearsal gives way to the next one, a real one never does
 jobs:
-  send:
-    runs-on: macos-26 # Apple takes only what Xcode 26 or later has built, since 2026-04-28
-    timeout-minutes: 60
-    env:
-      TEAM: ${{ secrets.APPLE_TEAM_ID }}
-      KEY: ${{ secrets.ASC_KEY_ID }}
-      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+  rehearse:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: macos-26-intel # the machine of the real one
+    timeout-minutes: 45
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - name: The secrets are there
+      - name: Archive
+        timeout-minutes: 25 # ends as a failure, so the results still come back
+        run: mkdir res; xcodebuild -version > res/result.txt; bash scripts/archive.sh >> res/result.txt 2>&1
+      - name: Send back through git
+        if: ${{ !cancelled() }}
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cat res/result.txt; tail -n 60 archive.txt > res/end.txt || true; grep -E "error:|warning:" archive.txt | sort -u > res/said.txt || true
+          cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A -f; git commit -qm "${{ github.sha }} ${{ job.status }}"
+          for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-archive && exit 0; sleep $((t * 8)); done; exit 1
+  send:
+    if: (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.actor == github.repository_owner
+    runs-on: macos-26-intel # Apple takes only what Xcode 26 or later has built, since 2026-04-28. The Intel machines come at once; on 2026-12-28 none of the others came for hours
+    timeout-minutes: 60
+    permissions: { contents: read }
+    env:
+      BUILD: ${{ inputs.build }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+      KEY: ${{ secrets.ASC_KEY_ID || vars.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID || vars.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: The settings are there
         env: { P8: '${{ secrets.ASC_KEY_P8 }}' }
         run: |
-          for v in TEAM KEY ISSUER P8; do [ -n "${!v}" ] || { echo "::error::a secret is missing: $v"; exit 1; }; done
-          mkdir -p ~/private_keys; printf '%s' "$P8" > ~/private_keys/AuthKey_$KEY.p8; chmod 600 ~/private_keys/AuthKey_$KEY.p8
+          for v in TEAM KEY ISSUER P8; do [ -n "${!v}" ] || { echo "::error::a setting is missing: $v"; exit 1; }; done
       - name: Archive
+        run: xcodebuild -version; bash scripts/archive.sh
+      - name: Sign for the store, check and send
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
         run: |
           set -o pipefail
-          xcodebuild archive -project ios/Waqti.xcodeproj -scheme Waqti -configuration Release -destination 'generic/platform=iOS' -archivePath Waqti.xcarchive \
-            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$KEY.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER > archive.txt 2>&1 || { grep -E "error:" archive.txt | sort -u | head -30; exit 1; }
-      - name: Send to TestFlight
-        run: |
-          cat > options.plist <<P
-          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string><key>signingStyle</key><string>automatic</string><key>uploadSymbols</key><true/></dict></plist>
-          P
-          xcodebuild -exportArchive -archivePath Waqti.xcarchive -exportOptionsPlist options.plist -exportPath out -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$KEY.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER
-      - name: Leave nothing behind
-        if: always()
-        run: rm -rf ~/private_keys
+          keys=$HOME/.appstoreconnect/private_keys; mkdir -p "$keys"; trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$P8" > "$keys/AuthKey_$KEY.p8")
+          python3 -c "import os,plistlib; plistlib.dump({'method':'app-store-connect','destination':'export','signingStyle':'automatic','teamID':os.environ['TEAM'],'uploadSymbols':True,'manageAppVersionAndBuildNumber':False},open('export.plist','wb'))"
+          xcodebuild -exportArchive -archivePath Waqti.xcarchive -exportPath store -exportOptionsPlist export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$keys/AuthKey_$KEY.p8" -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER"
+          ipa=$(ls store/*.ipa); unzip -q "$ipa" -d open; python3 scripts/archive.py open/Payload/Waqti.app signed
+          [ "$UPLOAD" = true ] || { echo "signed and checked, not sent"; exit 0; }
+          xcrun altool --upload-app -t ios -f "$ipa" --apiKey "$KEY" --apiIssuer "$ISSUER"
