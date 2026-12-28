@@ -1,0 +1,20 @@
+== after the restart
+    RTC_WAKEUP #0: Alarm{b0aff33 type 0 when 1798563600000 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=0 expectedWhenElapsed=+21h51m14s247ms expectedMaxWhenElapsed=+21h51m14s247ms whenElapsed=+23h59m53s14ms maxWhenElapsed=+23h59m53s14ms when=2026-12-29 20:00:00.000
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{1e262f0: PendingIntentRecord{d297069 app.waqti.thameen broadcastIntent}}
+
+    ELAPSED_WAKEUP #0: Alarm{bec5b8f type 2 when 345229 app.waqti.thameen}
+      tag=*walarm*:end
+      type=2 expectedWhenElapsed=+4m37s42ms expectedMaxWhenElapsed=+4m37s42ms whenElapsed=+23h59m53s14ms maxWhenElapsed=+23h59m53s14ms when=+4m37s42ms
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{722be1c: PendingIntentRecord{e7bd9c9 app.waqti.thameen broadcastIntent (whitelist: 8dd53ef:+30s0ms)}}
+
+== a minute before
+    RTC_WAKEUP #0: Alarm{e6d8fea type 0 when 1798563600000 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=0 expectedWhenElapsed=+52s963ms expectedMaxWhenElapsed=+52s963ms whenElapsed=+52s963ms maxWhenElapsed=+52s963ms when=2026-12-29 20:00:00.000
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{f7bc2db: PendingIntentRecord{d297069 app.waqti.thameen broadcastIntent}}
+
