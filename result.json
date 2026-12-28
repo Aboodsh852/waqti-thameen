@@ -1,0 +1,14 @@
+[
+ {
+  "part": "update",
+  "android": 30,
+  "case": "a reminder after an update, the app not opened since",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 0,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ }
+]
