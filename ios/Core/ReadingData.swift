@@ -235,6 +235,7 @@ enum Route: Hashable {
     case browse(String, [Int], Int?)
     case shelf
     case choose
+    case tastes
     case ask(StudyPrompt, localApproved: Bool = false)
     case askBook(Book?)
     case history
@@ -250,6 +251,8 @@ enum Route: Hashable {
     case ward(String, Int)
     case admin
     case about
+    case rakwa
+    case intro
     case blocked
     case account
     case reminders

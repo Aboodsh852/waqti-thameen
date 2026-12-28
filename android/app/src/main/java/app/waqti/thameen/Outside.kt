@@ -1,11 +1,18 @@
 package app.waqti.thameen
 
+import android.Manifest
 import android.app.*
 import android.appwidget.*
 import android.content.*
+import android.content.pm.PackageManager
 import android.graphics.*
 import android.graphics.drawable.Icon
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.*
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -21,6 +28,12 @@ import java.time.*
 object Bell {
     private const val DAILY = "daily"
     private const val CLOCK = "clock"
+    const val END = "end"
+    const val PERMIT = Manifest.permission.POST_NOTIFICATIONS
+    /** شاشة الساعة أمام القارئ: يرى النهاية ويسمع جرسها. */
+    var facing = false
+    /** آخر ثانية حُسبت له في كتاب من كتب التطبيق، بساعة الجهاز الداخلية. */
+    var reading = -10_000L
     private fun prefs(c: Context) = c.getSharedPreferences("bell", 0)
     fun time(c: Context) = prefs(c).getInt("at", -1)
     private fun pending(c: Context, action: String, code: Int) =
@@ -30,54 +43,115 @@ object Bell {
     private fun channels(c: Context) = c.getSystemService(NotificationManager::class.java).also {
         it.createNotificationChannel(NotificationChannel(DAILY, "تذكير الوِرد", NotificationManager.IMPORTANCE_DEFAULT))
         it.createNotificationChannel(NotificationChannel(CLOCK, "ساعة القراءة", NotificationManager.IMPORTANCE_LOW))
-        it.createNotificationChannel(NotificationChannel("end", "انتهاء الجلسة", NotificationManager.IMPORTANCE_HIGH))
+        it.createNotificationChannel(NotificationChannel(END, "انتهاء الجلسة والاستراحة", NotificationManager.IMPORTANCE_HIGH))
     }
     private fun open(c: Context, to: String) = PendingIntent.getActivity(c, to.hashCode(), Intent(c, MainActivity::class.java).putExtra("open", to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    /** الشاشة التي طلبها الإشعار. والعودة من التطبيقات الأخيرة تحمل الطلب القديم نفسه، فلا يُعاد. */
+    fun door(i: Intent) = if ((i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) "" else i.getStringExtra("open").orEmpty()
     private fun note(c: Context, channel: String) = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_glass).setColor(0xff207E86.toInt()).setAutoCancel(true)
 
+    // ---- ما يسمح به الهاتف، لا ما اختير في التطبيق
+    private fun granted(c: Context) = Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(PERMIT) == PackageManager.PERMISSION_GRANTED
+    /** أيصل هذا النوع إلى القارئ؟ قد تُغلق إشعارات التطبيق كلها من إعدادات الهاتف، أو نوع منها وحده. */
+    fun allowed(c: Context, channel: String = DAILY) = channels(c).let { it.areNotificationsEnabled() && granted(c) && it.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE }
+    /** يبادر التطبيق بسؤال الإذن مرة واحدة. ومن طلب التذكير بنفسه [wanted] يُسأل ثانية إن كان رفض مرة. بعدهما لا يُظهر النظام السؤال، فلا يبقى إلا الإعدادات. */
+    fun mayAsk(c: Context, wanted: Boolean = false) = !granted(c) && (!prefs(c).getBoolean("asked", false) || wanted && c.activity()?.shouldShowRequestPermissionRationale(PERMIT) == true)
+    fun asked(c: Context) = prefs(c).edit().putBoolean("asked", true).apply()
+    fun settings(c: Context) = visit(c, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
+    /** المنبّه الدقيق حرّ قبل أندرويد ١٢، ثم صار بإذن لا يُمنح وحده منذ أندرويد ١٤. بلا الإذن يختار النظام لحظة بعد الموعد، وقد تبعد. */
+    fun exact(c: Context) = Build.VERSION.SDK_INT < 31 || alarms(c).canScheduleExactAlarms()
+    fun punctual(c: Context) = visit(c, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.packageName)))
+    /** هواتف توقف التطبيقات النائمة لتوفّر البطارية، فلا يرنّ فيها منبّه ما لم يُسمح للتطبيق بالعمل في الخلفية. */
+    private val strict = setOf("xiaomi", "redmi", "poco", "huawei", "honor", "oppo", "realme", "oneplus", "vivo", "infinix", "tecno", "itel")
+    fun stopped(c: Context) = Build.MANUFACTURER.lowercase() in strict && !c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
+    fun page(c: Context) = visit(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName)))
+    private fun visit(c: Context, page: Intent) {
+        try { c.startActivity(page) } catch (_: Exception) { runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))) } }
+    }
+    /**
+     * بلا إذن المنبّه الدقيق يقول أندرويد إن المنبّه قد يتأخر ساعة. فللموعد حينها منبّهان: هذا يرنّ ولو كان الهاتف في سباته العميق،
+     * وأخوه لا يتأخر فوق عشر دقائق في غير ذلك. ومن سبق منهما أسكت أخاه، ولا يُقال الشيء مرتين.
+     */
+    private fun ring(c: Context, type: Int, at: Long, action: String, code: Int) {
+        try { if (exact(c)) { alarms(c).setExactAndAllowWhileIdle(type, at, pending(c, action, code)); return } } catch (_: SecurityException) { }
+        alarms(c).setAndAllowWhileIdle(type, at, pending(c, action, code))
+        alarms(c).setWindow(type, at, 600_000, pending(c, action, code + 10))
+    }
+    private fun hush(c: Context, action: String, code: Int) { for (k in listOf(code, code + 10)) alarms(c).cancel(pending(c, action, k)) }
+
+    // ---- تذكير كل يوم
     fun remind(c: Context, at: Int) {
         prefs(c).edit().putInt("at", at).apply()
         arm(c)
     }
-    fun arm(c: Context) {
+    fun arm(c: Context, from: ZonedDateTime = ZonedDateTime.now()) {
         val at = time(c)
-        val p = pending(c, "daily", 1)
-        alarms(c).cancel(p)
+        hush(c, "daily", 1)
         if (at < 0) return
-        val now = ZonedDateTime.now()
-        var next = now.toLocalDate().atTime(at / 60, at % 60).atZone(now.zone)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), p)
+        val due = nextBell(from, at).toInstant().toEpochMilli()
+        prefs(c).edit().putLong("due", due).apply()
+        ring(c, AlarmManager.RTC_WAKEUP, due, "daily", 1)
     }
     fun daily(c: Context) {
-        arm(c)
-        val w = c.getSharedPreferences("widget", 0)
-        val today = LocalDate.now().toString() == w.getString("day", "")
-        val done = if (today) w.getInt("min", 0) else 0
-        val goal = w.getInt("goal", 20)
-        if (done >= goal) return
-        val book = w.getString("book", "").orEmpty()
-        val streak = w.getInt("streak", 0)
-        channels(c).notify(1, note(c, DAILY).setContentTitle(if (streak > 1) "تتابعك ${daysWord(streak)}، أكمله اليوم" else "حان وِردك")
-            .setContentText(if (book.isNotBlank()) "بقي ${minutesWord(goal - done)} مع «$book»" else "${minutesWord(goal - done)} تكفي لتبدأ كتابًا").setContentIntent(open(c, "read")).build())
+        // سبقه أخوه وضبط الغد
+        if (System.currentTimeMillis() < prefs(c).getLong("due", 0) - 60_000) return
+        // من بعد دقيقة: لو رنّ المنبّه قبل موعده بلحظة لم يُضبط على الموعد نفسه مرة ثانية
+        arm(c, ZonedDateTime.now().plusMinutes(1))
+        // من يقرأ الآن، في كتاب أو بالساعة، لا يُذكَّر بالقراءة. وجلسة أُطفئ الهاتف في وسطها يقف عدّها عند مدتها ولا تبدو منسيّة أبدًا، فلا تُسكت التذكير بعدها
+        if (SystemClock.elapsedRealtime() - reading < 2500 || session(c)?.let { it.counting() && !it.forgotten() || it.breakMillis() > 0 } == true) return
+        tell(c)
     }
+    /** يُرفع عند منتصف الليل: «اليوم» الذي فيه يكون قد مضى. */
+    private fun tell(c: Context, again: Boolean = false) {
+        val now = ZonedDateTime.now()
+        val w = c.getSharedPreferences("widget", 0)
+        val (title, line) = reminder(now.toLocalDate(), w.getString("day", "").orEmpty(), w.getInt("min", 0), w.getInt("goal", 20), w.getString("run", "").orEmpty(), w.getString("book", "").orEmpty()) ?: return channels(c).cancel(1)
+        val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+        channels(c).notify(1, note(c, DAILY).setContentTitle(title).setContentText(line).setContentIntent(open(c, "read")).setOnlyAlertOnce(again).setTimeoutAfter(Duration.between(now, midnight).toMillis()).build())
+    }
+    /** تذكير باقٍ في شريط الإشعارات يتبع ما قُرئ بعده: يُصحَّح بلا صوت، ويُرفع إن تم الوِرد. */
+    fun renew(c: Context) { if (channels(c).activeNotifications.any { it.id == 1 }) tell(c, true) }
 
+    // ---- الساعة: العدّ، ثم النهاية
+    /** يُكتب صاحب الساعة العاملة: المنبّه يأتي والتطبيق مغلق، ولكل حساب ساعته. */
+    private fun session(c: Context) = prefs(c).getString("clock", null)?.let { Focus(c, it) }
+    /** المنبّهات تضيع بإطفاء الهاتف وبالإيقاف القسري، وموعدها يتغير بتغيّر الساعة والمكان: تُضبط كلها من جديد. ونهاية مرّت في الغياب تُقال الآن. */
+    fun wake(c: Context) {
+        arm(c)
+        val f = session(c) ?: return
+        val left = f.due()
+        if (left == null) { if (f.counting()) focus(c, f) } else if (left > 0) focus(c, f) else end(c)
+    }
+    /** إشعار العدّ وموعد النهاية، للجلسة وللاستراحة. عمر الإشعار ينتهي مع المدة ويبلّغ التطبيق حينها، فلا تتأخر النهاية ولو لم يُسمح بالمنبّه الدقيق. */
     fun focus(c: Context, f: Focus) {
-        val started = System.currentTimeMillis() - f.elapsed() * 1000L
-        val b = note(c, CLOCK).setContentTitle("ساعة القراءة تعمل").setOngoing(true).setAutoCancel(false).setUsesChronometer(true).setContentIntent(open(c, "focus"))
-        if (f.target > 0) b.setWhen(started + f.target * 60000L).setChronometerCountDown(true) else b.setWhen(started)
-        channels(c).notify(2, b.build())
-        val p = pending(c, "end", 2)
-        alarms(c).cancel(p)
-        val left = f.target * 60 - f.elapsed()
-        if (f.target > 0 && left > 0) alarms(c).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + left * 1000L, p)
+        val left = f.due()
+        prefs(c).edit().putString("clock", f.owner).putBoolean("told", left != null && left <= 0).apply()
+        hush(c, END, 2)
+        val b = note(c, CLOCK).setContentTitle(if (f.running) "ساعة القراءة تعمل" else "استراحة").setOngoing(true).setAutoCancel(false).setUsesChronometer(true).setContentIntent(open(c, "focus"))
+        if (!f.running) b.setContentText("أرِح عينيك قليلًا")
+        if (left != null && left > 0) {
+            b.setWhen(System.currentTimeMillis() + left).setChronometerCountDown(true).setTimeoutAfter(left).setDeleteIntent(pending(c, END, 2))
+            ring(c, AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + left, END, 2)
+        } else b.setWhen(System.currentTimeMillis() - f.elapsedMillis())
+        channels(c).apply { cancel(3); notify(2, b.build()) }
     }
     fun quiet(c: Context) {
-        alarms(c).cancel(pending(c, "end", 2))
+        prefs(c).edit().remove("clock").remove("told").apply()
+        hush(c, END, 2)
         channels(c).apply { cancel(2); cancel(3) }
     }
+    /** يبلّغها المنبّه أو انقضاء إشعار العدّ، أيهما سبق، وتُقال مرة واحدة. ومن أزاح إشعار العدّ بيده لا يُقال له إنه أتمّ. */
     fun end(c: Context) {
-        channels(c).apply { cancel(2); notify(3, note(c, "end").setContentTitle("أتممت جلستك").setContentText("افتح الساعة لتسجّل الوقت، أو أكمل القراءة.").setContentIntent(open(c, "focus")).build()) }
+        val f = session(c) ?: return
+        val left = f.due() ?: return
+        if (prefs(c).getBoolean("told", false)) return
+        if (left > 1500) return ring(c, AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + left, END, 2)
+        prefs(c).edit().putBoolean("told", true).apply()
+        hush(c, END, 2)
+        val (title, line) = ending(f.running, f.done, f.rounds)
+        // من كان أمام الساعة سمع جرسها: يبقى له السطر بلا صوت ثانٍ. والهاتف الصامت لا جرس له، فيهتزّ بالإشعار
+        val rung = facing && c.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL
+        channels(c).apply { cancel(2); notify(3, note(c, if (rung) CLOCK else END).setContentTitle(title).setContentText(line).setContentIntent(open(c, "focus")).build()) }
     }
 }
 
@@ -85,10 +159,38 @@ class BellReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
             "daily" -> Bell.daily(c)
-            "end" -> Bell.end(c)
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Bell.arm(c)
+            Bell.END -> Bell.end(c)
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Bell.wake(c)
         }
     }
+}
+
+/** أقرب موعد بعد [now] للدقيقة [at] من اليوم بساعة المكان. ما أسقطه تقديم الساعة يأتي بعدها في يومه وحده، وما كرّره تأخيرها يأتي مرة. */
+fun nextBell(now: ZonedDateTime, at: Int): ZonedDateTime {
+    fun on(d: LocalDate) = d.atTime(at / 60, at % 60).atZone(now.zone)
+    return on(now.toLocalDate()).takeIf { it.isAfter(now) } ?: on(now.toLocalDate().plusDays(1))
+}
+
+/**
+ * ما يقوله التذكير في [today] من آخر ما حُفظ في [day]، ولا شيء لمن أتمّ وِرده. دقائق يوم مضى لا تُحسب لليوم،
+ * والتتابع كما سيراه القارئ لو فتح التطبيق الآن: [run] قيمته يوم الحفظ وفي اليومين بعده، ثم يكون قد انقطع.
+ */
+fun reminder(today: LocalDate, day: String, min: Int, goal: Int, run: String, book: String): Pair<String, String>? {
+    val gone = runCatching { (today.toEpochDay() - LocalDate.parse(day).toEpochDay()).toInt() }.getOrDefault(-1)
+    val done = if (gone == 0) min else 0
+    val streak = run.split(",").getOrNull(gone)?.toIntOrNull() ?: 0
+    if (done >= goal) return null
+    val left = minutesWord(goal - done)
+    return (if (done > 0) "أكمل وِردك اليوم" else if (streak > 1) "تتابعك ${daysWord(streak)}، أكمله اليوم" else "حان وِردك") to
+        (if (book.isNotBlank()) "بقي $left مع «$book»" else if (done > 0) "بقي من وِردك $left" else "$left تكفي لتبدأ كتابًا")
+}
+
+/** ما يُقال حين ينتهي العدّ: جلسة تمّت، أو جولة منها تتبعها استراحة، أو الاستراحة نفسها. */
+fun ending(reading: Boolean, done: Int, rounds: Int) = when {
+    !reading -> "حان وقت العودة للكتاب" to "اقلب الساعة لتبدأ الجولة التالية."
+    done + 1 < rounds -> "أتممت الجولة ${ar(done + 1)} من ${ar(rounds)}" to "افتح الساعة لتبدأ استراحتك، أو أكمل القراءة."
+    else -> "أتممت جلستك" to "افتح الساعة لتسجّل الوقت، أو أكمل القراءة."
 }
 
 // ================================================================ أداة الشاشة الرئيسية
@@ -96,9 +198,12 @@ class Widget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { draw(c, m, ids) }
 
     companion object {
+        /** ما تقرؤه الأداة والتذكير والتطبيق مغلق. والتتابع لليوم ولليومين بعده كما سيُرى فيهما بلا قراءة: يوم السماح قد يُبقيه وقد لا يكفي. */
+        fun keep(c: Context, s: Library) = c.getSharedPreferences("widget", 0).edit().putString("day", s.day.toString()).putInt("min", s.minutes).putInt("goal", s.goal).putString("run", s.streaks.joinToString(","))
+            .apply { if (s.ready) putString("book", s.current?.title.orEmpty()) }.putInt("glass", s.chosenGlass.kind).putInt("sand",s.chosenGlass.sand).apply()
         fun refresh(c: Context, s: Library) {
-            c.getSharedPreferences("widget", 0).edit().putString("day", s.day.toString()).putInt("min", s.minutes).putInt("goal", s.goal).putInt("streak", s.streak)
-                .putString("book", s.current?.title.orEmpty()).putInt("glass", s.chosenGlass.kind).putInt("sand",s.chosenGlass.sand).apply()
+            keep(c, s)
+            Bell.renew(c)
             val m = AppWidgetManager.getInstance(c) ?: return
             val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java))
             if (ids.isNotEmpty()) draw(c, m, ids)

@@ -199,6 +199,7 @@ class ReaderWalkTest {
             if (i == 15) shot("opening")
         }
         advance(44)
+        repeat(2) { if (nodes("تخطَّ").fetchSemanticsNodes(false).isNotEmpty()) { tap("تخطَّ"); advance(24) } } // the introduction, then the two questions
         if (nodes("ابدأ").fetchSemanticsNodes(false).isNotEmpty()) { shot("welcome"); tap("ابدأ") }
         advance(28)
         waitFor("دفتر الكتاب")
