@@ -1,0 +1,14 @@
+[
+ {
+  "part": "table",
+  "android": 30,
+  "case": "set a day ahead, on a table, exact alarms not allowed",
+  "sleep": "INACTIVE",
+  "app": "closed",
+  "arrived": true,
+  "late": 0,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ }
+]

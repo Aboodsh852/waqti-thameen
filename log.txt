@@ -1,0 +1,10 @@
+19:05:45 Android 11 level 30
+19:05:50 Performing Streamed Install
+Success
+19:07:08 clock 2026-12-28 22:07:08 +0300 load 3.82
+19:07:09 .thameen/.MainActivity TotalTime: 969 WaitTime: 972 Complete
+19:07:21 the system holds [('daily', '0')] | a day ahead
+19:07:28 Component {app.waqti.thameen/app.waqti.thameen.BellReceiver} new state: disabled
+19:07:43 Component {app.waqti.thameen/app.waqti.thameen.BellReceiver} new state: enabled 2026-12-29 19:59:42 +0300 closed
+19:07:43 the system holds [('daily', '0')] | half a minute before
+19:08:15 ARRIVED {'part': 'table', 'android': 30, 'case': 'set a day ahead, on a table, exact alarms not allowed', 'sleep': 'INACTIVE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
