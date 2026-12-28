@@ -1,0 +1,6 @@
+Xcode 26.3
+Build version 17C529
+16:21:33 building
+16:24:57 built
+16:24:57 signed
+version 2.10.0 build 32 26.1 MB whole
