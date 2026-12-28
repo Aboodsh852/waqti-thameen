@@ -128,6 +128,7 @@ final class Store: ObservableObject {
         case "focus": focusVisible = true
         case "read":
             focusVisible = false
+            harvest = nil // a page of harvest left open would lie over the book
             if case .read? = path.last {
                 if clock.isRunning { clock.pause() }
                 return
@@ -326,7 +327,7 @@ final class Store: ObservableObject {
         path.removeAll()
         tab = .account
         WidgetSnapshot.publish(self)
-        Reminders.updateDaily(self)
+        Reminders.opened(self) // and nothing that names the book of the reader before stays on the lock screen
     }
 
     func auth(register: Bool, name: String, identifier: String, password: String) async throws {
@@ -337,8 +338,10 @@ final class Store: ObservableObject {
         var body: JSON = ["identifier": identifier.trimmed.latinDigits, "password": password]
         if register { body["name"] = name.trimmed }
         let session = try await Web.call(register ? "register" : "login", body)
+        let said = taste
         try changeAccount(session)
         await sync()
+        if fresh { welcome(said) }
         await refresh(force: true)
     }
 

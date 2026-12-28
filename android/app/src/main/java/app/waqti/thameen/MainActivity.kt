@@ -36,7 +36,8 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff092C3D.toInt()))
         Art.open(this)
         Art.warm(glasses[5], 226 * resources.displayMetrics.density)
-        if (saved == null) want = intent.getStringExtra("open").orEmpty()
+        if (saved == null) want = Bell.door(intent)
+        Bell.wake(this)
         setContent {
             val dark = when (store.int("theme", 1)) { 0 -> isSystemInDarkTheme(); 2 -> true; else -> false }
             SideEffect { P.dark = dark }
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); want = intent.getStringExtra("open").orEmpty() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); want = Bell.door(intent) }
     override fun onResume() { super.onResume(); store.refresh() }
     override fun onPause() { super.onPause(); store.flush() }
 
@@ -88,6 +89,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
         when (want) { "focus" -> if (n.top?.name != "focus") n.open("focus"); "read" -> if (n.top?.name != "reader") s.current?.let { n.read(it) } ?: n.go(1); "ask" -> n.go(2); "choose" -> if (n.top?.name != "choose") n.open("choose") }
         taken()
     }
+    LaunchedEffect(s.curious) { if (s.curious) { s.curious = false; s.set("taste-asked", true); n.open("tastes") } }
     BackHandler(n.sheet != null || n.stack.isNotEmpty() || n.tab != 0) { if (n.sheet == null && n.stack.isEmpty()) n.tab = 0 else n.back() }
 
     val top = n.top
@@ -105,7 +107,7 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
     }
     // الترويسات كلها فيروزية داكنة، فأيقونات شريط الحالة بيضاء إلا في صفحة الكتاب
     LaunchedEffect(P.dark, top?.key, opening, hello) {
-        if (top?.name != "reader") (ctx as? ComponentActivity)?.window?.let { w -> WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = !P.dark && !hello && !opening && top?.name !in listOf("focus", "finished") } }
+        if (top?.name != "reader") (ctx as? ComponentActivity)?.window?.let { w -> WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = !P.dark && !hello && !opening && top?.name !in listOf("focus", "finished", "intro", "tastes") } }
     }
     CompositionLocalProvider(LocalStore provides s, LocalNav provides n) {
         Box(Modifier.fillMaxSize().background(P.bg)) {
@@ -149,6 +151,9 @@ private fun Waqti(s: Library, want: String, taken: () -> Unit) {
                         "author" -> AuthorPage(screen.text)
                         "review" -> Review()
                         "about" -> About()
+                        "rakwa" -> RakwaPage()
+                        "intro" -> Intro(true) { n.back() }
+                        "tastes" -> TastePages()
                         "blocks" -> Blocks()
                         "admin" -> Dashboard(screen.book, screen.arg)
                         "desk" -> MajlisDesk(screen.text)

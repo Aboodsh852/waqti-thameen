@@ -15,7 +15,9 @@ struct WaqtiApp: App {
             return AppSamples.makeStore(reader: environment["WAQTI_READER_SAMPLE"] == "1",
                                         answer: environment["WAQTI_ANSWER_SAMPLE"] ?? "",
                                         firstLook: environment["WAQTI_FIRST_LOOK"] == "1",
-                                        admin: environment["WAQTI_ADMIN_SAMPLE"] == "1")
+                                        admin: environment["WAQTI_ADMIN_SAMPLE"] == "1",
+                                        newcomer: environment["WAQTI_INTRO_SAMPLE"] == "1",
+                                        place: environment["WAQTI_RAKWA_SAMPLE"] == "1")
         }
         #endif
         return Store()
@@ -65,8 +67,8 @@ final class WaqtiDelegate: NSObject, UIApplicationDelegate, ObservableObject, UN
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        let timer = notification.request.content.userInfo["open"] as? String == "focus"
-        completionHandler(timer ? [.banner] : [.banner, .sound])
+        let open = notification.request.content.userInfo["open"] as? String ?? ""
+        DispatchQueue.main.async { completionHandler(Reminders.shown(open)) }
     }
 }
 
@@ -177,7 +179,7 @@ struct Root: View {
             if state == .active {
                 if initialized && !store.isPreview {
                     store.refreshDay()
-                    Reminders.updateDaily(store)
+                    Reminders.opened(store)
                     if store.clock.hasSession { store.clock.persist() }
                     Task { await store.refresh() }
                 }
@@ -210,6 +212,7 @@ struct Root: View {
                 store.previewAdministration()
                 store.push(.admin)
             }
+            if store.isPreview && store.data.flag("showSamplePlace") && store.path.isEmpty { store.push(.rakwa) }
             let shown = store.data.str("showSampleAnswer")
             if store.isPreview && !shown.isEmpty && store.path.isEmpty {
                 store.push(.ask(AppSamples.told[shown]?.0 ?? AppSamples.question(near: shown == "near")))
@@ -217,7 +220,7 @@ struct Root: View {
             #endif
             deliver()
             guard !store.isPreview else { return }
-            Reminders.updateDaily(store)
+            Reminders.opened(store)
             await store.refresh(force: true)
         }
     }
@@ -264,6 +267,7 @@ private struct MainTabs: View {
 
 struct Destination: View {
     let route: Route
+    @EnvironmentObject private var store: Store
     @State private var question = QuestionDraft()
 
     @ViewBuilder var body: some View {
@@ -279,6 +283,11 @@ struct Destination: View {
         case .browse(let label, let cats, let century): BrowseView(title: label, categories: cats, century: century)
         case .shelf: ShelfView()
         case .choose: ChooseView()
+        case .tastes:
+            Intro(tastes: { told in
+                store.pop()
+                if told, store.tab != .today || !store.path.isEmpty { store.show("كتبك المقترحة في صفحة «اليوم»") }
+            })
         case .ask(let q, let approved): AnswerView(prompt: q, localApproved: approved).id(route)
         case .askBook(let b): AskView(draft: $question, only: b, inner: true)
         case .history: HistoryView()
@@ -294,6 +303,8 @@ struct Destination: View {
         case .finished(let book): FinishedView(book: book)
         case .manageCouncil(let id): ManageCouncilView(id: id)
         case .about: AboutView()
+        case .rakwa: RakwaView()
+        case .intro: Intro(again: true) { store.pop() }
         case .blocked: BlockedReaders()
         case .account: AccountView(back: true)
         case .reminders: ReminderView()

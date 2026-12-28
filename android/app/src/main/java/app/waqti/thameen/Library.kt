@@ -146,6 +146,18 @@ private class Vault(private val app:Application) {
     fun begin(b:Book){book=b;seconds=0;pages=0;words=0;asleep=false;seen.clear()}
 }
 class Harvest(val book:Book?,val seconds:Int,val pages:Int,val words:Int,val grains:Int,val goalHit:Boolean)
+/** التتابع كما يُرى في [at]، وهل دخله يوم السماح: واحد لكل سبعة أيام قراءة، فانقطاع يوم لا يهدم ما بُني. */
+fun chain(days:Set<LocalDate>,at:LocalDate):Pair<Int,Boolean>{
+    var d=if(at in days)at else at.minusDays(1)
+    var run=0;var since=7;var grace=false
+    while(run<5000){
+        if(d in days){run++;since++}
+        else if(since>=7&&d.minusDays(1) in days){since=0;grace=true}
+        else break
+        d=d.minusDays(1)
+    }
+    return run to grace
+}
 
 class Library(val app:Application):AndroidViewModel(app) {
     private val vault=Vault(app)
@@ -246,7 +258,7 @@ class Library(val app:Application):AndroidViewModel(app) {
     fun minutesOn(d:LocalDate)=int("min-$d")
     fun pagesOn(d:LocalDate)=int("pg-$d")
     val week get()=(0L..6L).sumOf{minutesOn(day.minusDays(it))}
-    private class Totals(val minutes:Int,val pages:Int,val days:Int,val best:Int,val streak:Int,val grace:Boolean,val longest:Int)
+    private class Totals(val minutes:Int,val pages:Int,val days:Set<LocalDate>,val best:Int,val streak:Int,val grace:Boolean,val longest:Int)
     private val totals by derivedStateOf {
         var m=0;var p=0;var best=0
         val days=java.util.TreeSet<LocalDate>()
@@ -256,24 +268,18 @@ class Library(val app:Application):AndroidViewModel(app) {
                 if(v>0)runCatching{days.add(LocalDate.parse(k.drop(4)))}
             } else if(k.startsWith("pg-"))p+=data.optInt(k)
         }
-        // يوم سماح واحد لكل سبعة أيام قراءة: انقطاع يوم لا يهدم ما بُني.
-        var d=if(day in days)day else day.minusDays(1)
-        var run=0;var since=7;var grace=false
-        while(run<5000){
-            if(d in days){run++;since++}
-            else if(since>=7&&d.minusDays(1) in days){since=0;grace=true}
-            else break
-            d=d.minusDays(1)
-        }
+        val (run,grace)=chain(days,day)
         var longest=0;var cur=0;var prev:LocalDate?=null
         days.forEach{x->cur=if(prev?.plusDays(1)==x)cur+1 else 1;if(cur>longest)longest=cur;prev=x}
-        Totals(m,p,days.size,best,run,grace,maxOf(longest,run))
+        Totals(m,p,days,best,run,grace,maxOf(longest,run))
     }
     val allMinutes get()=totals.minutes
     val allPages get()=totals.pages
-    val readingDays get()=totals.days
+    val readingDays get()=totals.days.size
     val bestDay get()=totals.best
     val streak get()=totals.streak
+    /** التتابع اليوم، ثم في اليومين بعده إن لم يُقرأ فيهما. وبعدهما لا يبقى منه شيء. */
+    val streaks get()=(0L..2L).map{chain(totals.days,day.plusDays(it)).first}
     val graceUsed get()=totals.grace
     val longestStreak get()=totals.longest
     /** الحبّة دقيقة قراءة، وتزيد بمهام اليوم. */
@@ -594,7 +600,7 @@ class Library(val app:Application):AndroidViewModel(app) {
 
     private fun persist(now:Boolean=false) {
         val p=prefs;val snap=data;val v=version;val c=changed
-        fun write(){p.edit().putString("data",snap.toString()).putInt("version",v).putBoolean("dirty",c).apply()}
+        fun write(){p.edit().putString("data",snap.toString()).putInt("version",v).putBoolean("dirty",c).apply();Widget.keep(app,this)}
         writer?.cancel()
         if(now)write()
         else writer=viewModelScope.launch{delay(500);withContext(NonCancellable+Dispatchers.Default){write()}}
@@ -609,6 +615,11 @@ class Library(val app:Application):AndroidViewModel(app) {
         if(logged) schedule()
     }
     fun set(key:String,value:Any)=edit { put(key,value) }
+    // ---- ميول القارئ
+    val taste get()=Taste.of(data)
+    /** بعد الدخول: لم يُسأل صاحب هذا الحساب من قبل، فتُفتح له الأسئلة مرة واحدة. */
+    var curious by mutableStateOf(false)
+    fun tell(t:Taste)=edit { put("taste-likes",t.likes.sorted().joinToString(","));put("taste-reader",t.reader);put("taste-span",t.span);put("taste-asked",true) }
     fun dressClock(kind: Int, sand: Int): Boolean {
         if (kind !in glasses.indices || sand !in sands.indices || !owns("g$kind") || !owns("s$sand")) return false
         edit { put("glass", kind); put("readingSand", sand) }
@@ -660,7 +671,7 @@ class Library(val app:Application):AndroidViewModel(app) {
     /** نبضة القارئ: يُحسب الزمن الذي مضى فعلًا، لا عدد النبضات. وما انقطع أكثر من ثانيتين كان فيه الهاتف نائمًا أو القارئ بعيدًا. */
     fun beat(now:Long=android.os.SystemClock.elapsedRealtime()){
         val gone=if(pulse<0)1000L else now-pulse
-        pulse=now
+        pulse=now;Bell.reading=now
         spare+=if(gone in 900L..2000L)gone else 1000L
         while(spare>=1000L){spare-=1000L;tick()}
     }
@@ -807,15 +818,20 @@ class Library(val app:Application):AndroidViewModel(app) {
         status="";conflict=false;fresh=false;won=emptyList();undo=null
         wards.clear();ward=null;circleKnown=false
         circle=runCatching{Circle(JSONObject(club.getString("j",null)!!))}.getOrNull()
+        Widget.refresh(app,this) // كتاب الحساب السابق لا يبقى في الأداة ولا في التذكير
     }
     suspend fun auth(path:String,input:JSONObject) {
         val session=request(path,input)
+        val said=taste
         persist(true)
         switch(session)
         role()
         runCatching{loadCircle()}
         sync()
+        // بعد أن تصل نسخة الحساب: ما أجاب به قبل الدخول يُحفظ فيه، ومن لم يُجب يُسأل مرة
+        if(fresh)welcome(said)
     }
+    fun welcome(said:Taste){ if(taste.told||flag("taste-asked"))return; if(said.told)tell(said) else curious=true }
     suspend fun leave(password:String?=null) {
         if(password!=null) {
             request("delete",obj("password" to password),token)

@@ -34,6 +34,9 @@ private const val WX = (652 - 631) * K
 private const val WY = (782 - 1272) * K
 private const val WORD = 888f
 private const val WORD_TALL = WORD * 64.69f / 116.62f
+/** the logo from the edge of its book to the other, and from the cap of its hourglass to the foot of its name */
+internal const val MARK_WIDE = 1103f
+internal const val MARK_TALL = 1474f
 
 private fun lerp(a: Float, b: Float, u: Float) = a + (b - a) * u
 private fun span(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
@@ -261,6 +264,17 @@ internal class OpeningMark(word: String, private val night: Bitmap?) {
         return out
     }
     fun resting(k: Canvas) = glass(k, 0f, 0f, 0f, 0f, 0f, 1f)
+    private val letters by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, 64.69f, intArrayOf(0xFFFFF9E6.toInt(), 0xFFF7E2A9.toInt(), 0xFFE3B95A.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP) } }
+    /** The whole logo at rest inside a frame of [w] by [h], as the opening leaves it. Only the sand goes on with [t]. */
+    fun still(k: Canvas, w: Float, h: Float, t: Float) {
+        val s = min(w / MARK_WIDE, h / MARK_TALL)
+        k.save()
+        k.translate(w / 2 - 631.5f * s, h / 2 - 781f * s); k.scale(s, s)
+        glass(k, 5f + t, 0f, 1f, 1f, 0f, 1f)
+        book(k, 1f)
+        word(k, letters)
+        k.restore()
+    }
     fun named(k: Canvas) = word(k, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
 }
 

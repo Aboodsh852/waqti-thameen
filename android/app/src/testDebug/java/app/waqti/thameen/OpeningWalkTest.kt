@@ -83,6 +83,29 @@ class OpeningWalkTest {
             }
         }
         title.assertDoesNotExist()
+        // the initiative, then the place it began in, then the goal
+        c.onNodeWithText("نقرأ الكتاب معًا").assertExists()
+        shot(name + "-initiative")
+        c.onNodeWithText("التالي").assertIsDisplayed().performClick()
+        repeat(16) { tick() }
+        c.onNodeWithContentDescription("ركوة ومحبرة").assertExists()
+        shot(name + "-place")
+        c.onNodeWithText("التالي").assertIsDisplayed().performClick()
+        repeat(16) { tick() }
+        // two questions: what he likes, and what kind of reader he is
+        c.onNodeWithText("ماذا تحب أن تقرأ؟").assertExists()
+        for (t in listOf("السيرة والتاريخ", "الأدب واللغة", "الفقه", "الفقه")) { c.onNode(hasText(t) and isToggleable()).performScrollTo().performClick(); repeat(6) { tick() } }
+        c.onNode(hasText("الأدب واللغة") and isToggleable()).assertIsOn()
+        c.onNode(hasText("الفقه") and isToggleable()).assertIsOff()
+        shot(name + "-likes")
+        c.onNodeWithText("التالي").assertIsDisplayed().performClick()
+        repeat(16) { tick() }
+        for (t in listOf("أبدأ الآن", "يُختم في أيام")) { c.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick(); repeat(6) { tick() } }
+        c.onNode(hasText("أبدأ الآن") and hasClickAction()).assertIsSelected()
+        shot(name + "-reader")
+        c.onNodeWithText("التالي").assertIsDisplayed().performClick()
+        repeat(16) { tick() }
+        c.onNodeWithText("التالي").assertDoesNotExist()
         shot(name + "-goal")
         goal.assertIsDisplayed()
         goal.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(35f) }
@@ -92,6 +115,7 @@ class OpeningWalkTest {
         scene!!.onActivity {
             val store = ViewModelProvider(activity)[Library::class.java]
             Assert.assertEquals(35, store.goal)
+            Assert.assertEquals(listOf(setOf(2, 4), 1, 1), store.taste.let { listOf(it.likes, it.reader, it.span) })
             Assert.assertTrue(store.flag("hello"))
         }
     }

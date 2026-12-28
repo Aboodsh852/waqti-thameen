@@ -122,7 +122,8 @@ final class OrbitAndRecallTests: XCTestCase {
     }
 
     func testChosenBooks() {
-        XCTAssertEqual(Pick.parse("1969\t0\tسطر\nسطر ناقص\n12718\t3\tسطر آخر").map(\.number), [1969, 12718])
+        XCTAssertEqual(Pick.parse("1969\t0\t1\tسطر\nسطر ناقص\n12718\t3\t2\tسطر آخر").map(\.number), [1969, 12718])
+        XCTAssertEqual(Set(Pick.all.map(\.level)), [1, 2, 3])
         XCTAssertEqual([28, 150, 300, 301].map { Pick.length($0) }, [1, 1, 2, 3])
         XCTAssertEqual(Pick.minutes(pages: 230), 287)
         XCTAssertEqual(Pick.days(287, goal: 20), 15)
@@ -220,5 +221,104 @@ final class OrbitAndRecallTests: XCTestCase {
         XCTAssertEqual(hits.first?.excerpt, mark.text)
         XCTAssertNil(hits.first?.entry)
         XCTAssertEqual(hits.first?.exact, false)
+    }
+}
+
+/// «ركوة ومحبرة»: the hours go by the clock of Irbid. The same cases as on Android (RakwaTest.kt).
+final class PlaceTests: XCTestCase {
+    private var facts: JSON { (try? JSON.decode(Data(Assets.text("rakwa", "json").utf8))) ?? [:] }
+    /// The day after Sunday 27 December 2026, at an hour of the given zone.
+    private func at(_ day: Int, _ hour: Int, _ minute: Int, zone: String = "Asia/Amman") -> Date {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: zone)!
+        return c.date(from: DateComponents(year: 2026, month: 12, day: 27 + day, hour: hour, minute: minute))!
+    }
+
+    func testFactsAndPicturesAreInTheBundle() throws {
+        let place = try XCTUnwrap(Place(facts))
+        XCTAssertEqual(place.corners.count, 8)
+        for corner in place.corners { XCTAssertNotNil(RakwaArt.photo(corner.photo, 300), corner.photo) }
+        XCTAssertNotNil(RakwaArt.mark)
+        XCTAssertNotNil(RakwaArt.word)
+        XCTAssertNotNil(URL(string: place.map))
+        XCTAssertNil(Place(["none": true]))
+    }
+
+    func testHoursAndDaysAreSaidAsPeopleSayThem() throws {
+        XCTAssertEqual([810, 1050, 1440, 540, 720, 960, 1265].map(Place.hour), ["١:٣٠ ظهرًا", "٥:٣٠ مساءً", "١٢ ليلًا", "٩ صباحًا", "١٢ ظهرًا", "٤ عصرًا", "٩:٠٥ ليلًا"])
+        XCTAssertEqual(Place.days([6, 7, 1, 2, 4]), "السبت إلى الثلاثاء، والخميس")
+        XCTAssertEqual(Place.days([7, 6]), "السبت والأحد")
+        let rows = try XCTUnwrap(Place(facts)).timetable
+        XCTAssertEqual(rows.map(\.time), ["من ١:٣٠ ظهرًا إلى ١٢ ليلًا", "من ٥:٣٠ مساءً إلى ١٢ ليلًا", "للنساء، من الصباح حتى المساء"])
+        XCTAssertEqual(rows.map { Place.days($0.days) }, ["السبت إلى الثلاثاء، والخميس", "الجمعة", "الأربعاء"])
+    }
+
+    func testTheDoorFollowsTheClockOfIrbid() throws {
+        let place = try XCTUnwrap(Place(facts)), open = DoorState(door: .open, text: "مفتوح الآن، حتى ١٢ ليلًا")
+        XCTAssertEqual(place.door(at: at(0, 13, 30)), open)
+        XCTAssertEqual(place.door(at: at(0, 23, 59)), open)
+        XCTAssertEqual(place.door(at: at(0, 13, 29)), DoorState(door: .shut, text: "مغلق الآن، يفتح ١:٣٠ ظهرًا"))
+        XCTAssertEqual(place.door(at: at(1, 0, 0)), DoorState(door: .shut, text: "مغلق الآن، يفتح ١:٣٠ ظهرًا"))
+        XCTAssertEqual(place.door(at: at(5, 17, 0)), DoorState(door: .shut, text: "مغلق الآن، يفتح ٥:٣٠ مساءً"))
+        XCTAssertEqual(place.door(at: at(3, 10, 0)), DoorState(door: .women, text: "اليوم للنساء"))
+        XCTAssertEqual(place.door(at: at(1, 2, 0, zone: "Asia/Tokyo")), open)
+    }
+
+    func testAnEarlyOrUnexpectedCloseIsExplained() throws {
+        let short: JSON = ["1": [600, 720], "2": [600, 720], "4": [600, 720]]
+        let early = try XCTUnwrap(Place(facts.merging(["hours": short]) { _, new in new }))
+        XCTAssertEqual(early.door(at: at(1, 12, 0)).text, "مغلق الآن، يفتح غدًا ١٠ صباحًا")
+        XCTAssertEqual(early.door(at: at(2, 15, 0)).text, "مغلق الآن، وغدًا للنساء")
+        XCTAssertEqual(early.door(at: at(4, 15, 0)).text, "مغلق الآن، يفتح الاثنين ١٠ صباحًا")
+        let closed = try XCTUnwrap(Place(facts.merging(["closed": "مغلق اليوم للصيانة"]) { _, new in new }))
+        XCTAssertEqual(closed.door(at: at(0, 15, 0)), DoorState(door: .closed, text: "مغلق اليوم للصيانة"))
+    }
+}
+
+/// The books offered to a reader follow what he told, and they are the same on Android (TasteTest.kt).
+@MainActor final class TasteTests: XCTestCase {
+    private var catalog: Catalog!
+    override func setUp() async throws { catalog = try Catalog.load() }
+    private func minutes(_ pick: Pick) -> Int { Pick.minutes(pages: catalog.book(pick.number)?.length ?? 0) }
+    private func offered(_ taste: Taste, _ turn: Int) -> [Int] { taste.offers(from: Pick.all, turn: turn, count: 8, minutes: minutes).map(\.number) }
+
+    func testBothAppsOfferTheSame() {
+        XCTAssertEqual(Pick.all.count, 145)
+        XCTAssertTrue(Pick.all.allSatisfy { (catalog.book($0.number)?.length ?? 0) > 0 })
+        XCTAssertEqual(offered(Taste(likes: [2, 4], reader: 1, span: 1), 6900), [11068, 20364, 26382, 21564, 5418, 9821, 6583, 7528])
+        XCTAssertEqual(offered(Taste(likes: [5, 6], reader: 3, span: 2), 6900), [12096, 12997, 8180, 7564, 21719, 6465, 124336, 8642])
+        XCTAssertEqual(offered(Taste(likes: [], reader: 1, span: 0), 6901), [17665, 22726, 12718, 12991, 1407, 9820, 13296, 38185])
+    }
+
+    func testABeginnerIsNotGivenDenseBooks() {
+        for turn in 6900..<6920 {
+            for hall in Liking.all.indices {
+                let new = Taste(likes: [hall], reader: 1).offers(from: Pick.all, turn: turn, count: 8, minutes: minutes)
+                XCTAssertEqual(new.count, 8)
+                XCTAssertEqual(new.first?.hall, hall)
+                XCTAssertFalse(new.contains { $0.level == 3 })
+            }
+        }
+    }
+
+    func testWhatIsKeptIsReadWithCare() {
+        let taste = Taste(["taste-likes": "2,4,9,x", "taste-reader": 7, "taste-span": "1"])
+        XCTAssertEqual(taste, Taste(likes: [2, 4], reader: 3, span: 1))
+        XCTAssertEqual(taste.said, "اخترناها من السيرة والتاريخ، والأدب واللغة")
+        XCTAssertFalse(Taste([:]).told)
+    }
+
+    /// Asked once after signing in; what was said before goes with the reader.
+    func testTheQuestionsAfterSigningIn() {
+        let store = Store(sample: ["صفحة"])
+        store.welcome(Taste())
+        XCTAssertEqual(store.path, [.tastes])
+        store.pop()
+        store.welcome(Taste())
+        XCTAssertTrue(store.path.isEmpty)
+        let other = Store(sample: ["صفحة"])
+        other.welcome(Taste(likes: [5], reader: 3))
+        XCTAssertTrue(other.path.isEmpty)
+        XCTAssertEqual(other.taste, Taste(likes: [5], reader: 3))
     }
 }

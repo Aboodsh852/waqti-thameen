@@ -49,11 +49,13 @@ fun Today(focus: Focus) {
         val now = s.current
         Column(fill.padding(horizontal = 22.dp).padding(top = 18.dp), Arrangement.spacedBy(26.dp)) {
             if (now != null) WhereYouLeft(now)
+            ForYou(now == null)
             ClubLine()
             if (now == null) FirstSteps()
             Week()
             Gem()
             Quests()
+            RakwaCard()
         }
         if (now != null) Column(fill.padding(top = 30.dp), Arrangement.spacedBy(14.dp)) {
             Box(Modifier.padding(horizontal = 22.dp)) { Section("على رفّك", "كلها") { n.open("shelf") } }
@@ -193,11 +195,11 @@ private fun FirstSteps() {
     val n = nav
     val s = lib
     Column(fill, Arrangement.spacedBy(14.dp)) {
-        Head("من أين تبدأ؟", 21)
-        if (s.ready) {
+        Head(if (s.taste.told) "أو اسلك مسارًا" else "من أين تبدأ؟", 21)
+        if (s.ready && !s.taste.told) {
             Shamela.book(paths[0].books[0])?.let { FirstBook(it, paths[0].line) }
             Txt("أو اختر غيره. افتح أيها شئت، ويبدأ الوقت وحده.", 15, P.muted, mod = Modifier.padding(top = 8.dp))
-            ChooseLine()
+            TasteLine()
             Box(Modifier.layoutWide()) { ShelfRow(paths.take(2).flatMap { it.books }.distinct().drop(1).mapNotNull { Shamela.book(it) }, 96.dp, 22.dp) { n.open("book", it) } }
         }
         paths.take(3).forEach { PathLine(it) }

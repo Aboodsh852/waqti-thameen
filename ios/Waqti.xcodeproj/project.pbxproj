@@ -118,6 +118,18 @@
 			isa = PBXBuildFile;
 			fileRef = C0A15E0000000000000000A1;
 		};
+		C0A15E0000000000000000B3 = {
+			isa = PBXBuildFile;
+			fileRef = C0A15E0000000000000000A3;
+		};
+		C0A15E0000000000000000B4 = {
+			isa = PBXBuildFile;
+			fileRef = C0A15E0000000000000000A4;
+		};
+		C0A15E0000000000000000B5 = {
+			isa = PBXBuildFile;
+			fileRef = C0A15E0000000000000000A5;
+		};
 		CC832DBAFC6D50D3874A915C = {
 			isa = PBXBuildFile;
 			fileRef = 634BE082570F5485AABB36CE;
@@ -624,6 +636,24 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = SkyCollection.swift;
+			sourceTree = "<group>";
+		};
+		C0A15E0000000000000000A3 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Rakwa.swift;
+			sourceTree = "<group>";
+		};
+		C0A15E0000000000000000A4 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Intro.swift;
+			sourceTree = "<group>";
+		};
+		C0A15E0000000000000000A5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Taste.swift;
 			sourceTree = "<group>";
 		};
 		D42D90C807E959B3AA4E58EB = {
@@ -1179,6 +1209,8 @@
 				54A713437E66597BBF8DE51A,
 				DEECBC5D5A40521C91A96160,
 				D42D90C807E959B3AA4E58EB,
+				C0A15E0000000000000000A3,
+				C0A15E0000000000000000A4,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -1188,6 +1220,7 @@
 			children = (
 				E076C83CE4F7537BBBAE4C4A,
 				C0A15E0000000000000000A1,
+				C0A15E0000000000000000A5,
 				634BE082570F5485AABB36CE,
 				4FEC161630A75CF28DF7DADB,
 				B2BBF154597E556CB7DB7407,
@@ -1550,6 +1583,9 @@
 				BA9537F1E1555DC29330B74A,
 				FCEF3E5B809E55809C1A1D88,
 				C0A15E0000000000000000B1,
+				C0A15E0000000000000000B3,
+				C0A15E0000000000000000B4,
+				C0A15E0000000000000000B5,
 				CC832DBAFC6D50D3874A915C,
 				0F8C880F56F9546688BABC22,
 				53C66BE992E65CCABC841A7B,
@@ -1665,8 +1701,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1687,8 +1723,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1709,8 +1745,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1733,8 +1769,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1757,8 +1793,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1781,8 +1817,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1805,8 +1841,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1828,8 +1864,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
-				MARKETING_VERSION = 2.9.0;
+				CURRENT_PROJECT_VERSION = 32;
+				MARKETING_VERSION = 2.10.0;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";

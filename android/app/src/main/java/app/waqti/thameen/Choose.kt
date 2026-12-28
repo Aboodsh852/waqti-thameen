@@ -15,11 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 
-/** كتاب مختار: مجاله وسطر يصفه. القائمة في picks.tsv، وهي نفسها في الآيفون. */
-class Choice(val id: Int, val hall: Int, val line: String)
+/** كتاب مختار: مجاله، ودرجته من السهل (١) إلى المتين (٣)، وسطر يصفه. القائمة في picks.tsv، وهي نفسها في الآيفون. */
+class Choice(val id: Int, val hall: Int, val level: Int, val line: String)
 
-fun choices(text: String) = text.lineSequence().map { it.split('\t') }.filter { it.size == 3 }
-    .mapNotNull { f -> f[0].toIntOrNull()?.let { Choice(it, f[1].toIntOrNull() ?: 0, f[2]) } }.toList()
+fun choices(text: String) = text.lineSequence().map { it.split('\t') }.filter { it.size == 4 }
+    .mapNotNull { f -> f[0].toIntOrNull()?.let { Choice(it, f[1].toIntOrNull() ?: 0, (f[2].toIntOrNull() ?: 2).coerceIn(1, 3), f[3]) } }.toList()
 
 /** دقائق قراءة الكتاب بالسرعة المعتادة، أو بسرعة القارئ فيه إن عُرفت. */
 fun bookMinutes(pages: Int, pace: Int = 0) = (pages.toLong() * (if (pace > 0) pace else 75) / 60).toInt().coerceAtLeast(1)
@@ -47,8 +47,8 @@ fun ChoosePage() {
         if (!s.ready) emptyList() else all.mapNotNull { c -> Shamela.book(c.id)?.let { c to it } }
             .filter { (c, b) -> (hall < 0 || c.hall == hall) && (length == 0 || lengthClass(bookMinutes(b.length)) == length) && !s.done(b) }
             .shuffled(kotlin.random.Random(s.day.toEpochDay()))
-            // ما لم يفتحه القارئ أولى بالاقتراح
-            .sortedBy { (_, b) -> if (s.progress(b) > 0f) 1 else 0 }
+            // ما لم يفتحه القارئ أولى بالاقتراح، ثم ما وافق ميوله إن قالها
+            .sortedBy { (c, b) -> (if (s.progress(b) > 0f) 100 else 0) + (if (hall < 0 && s.taste.likes.isNotEmpty() && c.hall !in s.taste.likes) 20 else 0) + away(c.level, bookMinutes(b.length), if (length == 0) s.taste else Taste(reader = s.taste.reader)) }
     }
     Page("اختر لي كتابًا", line = "قل لنا ما تحب وكم يطول، ونقترح كتابًا واحدًا", gap = 14) {
         Txt("ماذا تحب أن تقرأ؟", 14, P.muted)
@@ -98,12 +98,12 @@ private fun Proposal(c: Choice, b: Book, other: (() -> Unit)?) {
 
 /** المدخل إلى الاقتراح: ثلاثة أغلفة وسطر. */
 @Composable
-fun ChooseLine(title: String = "اختر لي كتابًا", line: String = "سؤالان، ثم كتاب يناسب وقتك") {
+fun ChooseLine(title: String = "اختر لي كتابًا", line: String = "سؤالان، ثم كتاب يناسب وقتك", act: (() -> Unit)? = null) {
     val s = lib
     val n = nav
     val all = rememberChoices()
     val three = remember(all, s.ready, s.day) { if (!s.ready || all.isEmpty()) emptyList() else all.shuffled(kotlin.random.Random(s.day.toEpochDay())).mapNotNull { Shamela.book(it.id) }.distinctBy { clothOf(it).a }.take(3) }
-    Row(fill.heightIn(min = 84.dp).press { n.open("choose") }.clip(RoundedCornerShape(24.dp)).clockHorizon(s.sky, .84f, .3f, true, allWords, null).padding(start = 18.dp, end = 14.dp).semantics(true) {},
+    Row(fill.heightIn(min = 84.dp).press { act?.invoke() ?: n.open("choose") }.clip(RoundedCornerShape(24.dp)).clockHorizon(s.sky, .84f, .3f, true, allWords, null).padding(start = 18.dp, end = 14.dp).semantics(true) {},
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 14.dp), Arrangement.spacedBy(2.dp)) {
             Head(title, 19, Color.White)
