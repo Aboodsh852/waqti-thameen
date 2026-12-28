@@ -1,0 +1,26 @@
+[
+ {
+  "part": "restart",
+  "android": 36,
+  "case": "a session that a restart fell into",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 1,
+  "title": "أتممت جلستك",
+  "line": "افتح الساعة لتسجّل الوقت، أو أكمل القراءة.",
+  "once": true
+ },
+ {
+  "part": "restart",
+  "android": 36,
+  "case": "a reminder after a restart, the app not opened since",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 44,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ }
+]

@@ -1,0 +1,38 @@
+== after the restart
+    ELAPSED_WAKEUP #8: Alarm{c79d37 type 2 origWhen 351485 whenElapsed 351485 app.waqti.thameen}
+      tag=*walarm*:end
+      type=ELAPSED_WAKEUP origWhen=+4m47s773ms window=+3m52s507ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+4m47s773ms app_standby=-22s237ms device_idle=-- battery_saver=-22s237ms
+      whenElapsed=+4m47s773ms maxWhenElapsed=+8m40s280ms
+
+    ELAPSED_WAKEUP #9: Alarm{51ca80d type 2 origWhen 351485 whenElapsed 351485 app.waqti.thameen}
+      tag=*walarm*:end
+      type=ELAPSED_WAKEUP origWhen=+4m47s773ms window=+10m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+4m47s773ms app_standby=-22s236ms device_idle=-- battery_saver=-22s236ms
+      whenElapsed=+4m47s773ms maxWhenElapsed=+14m47s773ms
+
+    RTC_WAKEUP #16: Alarm{8c852be type 0 origWhen 1798488000000 whenElapsed 3098515 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-28 20:00:00.000 window=+10m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+50m34s803ms app_standby=-22s297ms device_idle=-- battery_saver=-22s297ms
+      whenElapsed=+50m34s803ms maxWhenElapsed=+1h0m34s803ms
+
+    RTC_WAKEUP #17: Alarm{303035 type 0 origWhen 1798488000000 whenElapsed 3098515 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-28 20:00:00.000 window=+38m12s836ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+50m34s803ms app_standby=-22s303ms device_idle=-- battery_saver=-22s303ms
+      whenElapsed=+50m34s803ms maxWhenElapsed=+1h28m47s639ms
+
+== a minute before
+    RTC_WAKEUP #2: Alarm{19d1f08 type 0 origWhen 1798488000000 whenElapsed 435714 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-28 20:00:00.000 window=+44s867ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+52s960ms app_standby=-6s863ms device_idle=-6s863ms battery_saver=-6s863ms
+      whenElapsed=+52s960ms maxWhenElapsed=+1m37s827ms
+
+    RTC_WAKEUP #14: Alarm{d92717f type 0 origWhen 1798488000000 whenElapsed 3670372 app.waqti.thameen}
+      tag=*walarm*:daily
+      type=RTC_WAKEUP origWhen=2026-12-28 20:00:00.000 window=+10m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+52s960ms app_standby=-6s863ms device_idle=+54m47s618ms battery_saver=-6s863ms
+      whenElapsed=+54m47s618ms maxWhenElapsed=+54m47s618ms
+
