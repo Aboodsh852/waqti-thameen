@@ -1,0 +1,26 @@
+[
+ {
+  "part": "table",
+  "android": 36,
+  "case": "set a day ahead, on a table, exact alarms not allowed",
+  "sleep": "INACTIVE",
+  "app": "closed",
+  "arrived": true,
+  "late": 132,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ },
+ {
+  "part": "table",
+  "android": 36,
+  "case": "the battery saver",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 44,
+  "title": "حان وِردك",
+  "line": "بقي ٢٠ دقيقة مع «صيد الخاطر»",
+  "once": true
+ }
+]

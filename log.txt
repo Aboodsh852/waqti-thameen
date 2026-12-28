@@ -1,0 +1,17 @@
+19:05:56 Android 16 level 36
+19:06:02 Performing Streamed Install
+Success
+19:06:03 leave given 
+19:08:04 clock 2026-12-28 22:08:03 +0300 load 5.32
+19:08:06 hameen/.MainActivity TotalTime: 1585 WaitTime: 1588 Complete
+19:08:18 the system holds [('daily', '+1h0m0s0ms'), ('daily', '+10m0s0ms')] | a day ahead
+19:08:24 Component {app.waqti.thameen/app.waqti.thameen.BellReceiver} new state: disabled
+19:08:40 Component {app.waqti.thameen/app.waqti.thameen.BellReceiver} new state: enabled 2026-12-29 19:59:42 +0300 closed
+19:08:40 the system holds [('daily', '+1h0m0s0ms'), ('daily', '+10m0s0ms')] | half a minute before
+19:11:25 ARRIVED {'part': 'table', 'android': 36, 'case': 'set a day ahead, on a table, exact alarms not allowed', 'sleep': 'INACTIVE', 'app': 'closed', 'arrived': True, 'late': 132, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
+19:11:32 hameen/.MainActivity TotalTime: 1426 WaitTime: 1427 Complete
+19:11:44 battery saver 1
+19:11:52 Now forced in to deep idle mode | IDLE | the app: closed
+19:11:59 the system holds [('daily', '+44s869ms'), ('daily', '+10m0s0ms')] | a minute before
+19:11:59 clock 2026-12-30 19:59:07 +0300  | the app: closed
+19:13:53 ARRIVED {'part': 'table', 'android': 36, 'case': 'the battery saver', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 44, 'title': 'حان وِردك', 'line': 'بقي ٢٠ دقيقة مع «صيد الخاطر»', 'once': True}
