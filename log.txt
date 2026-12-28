@@ -1,0 +1,11 @@
+19:05:44 Android 11 level 30
+19:05:50 Performing Streamed Install
+Success
+19:07:20 clock 2026-12-28 22:07:19 +0300 load 3.89
+19:07:22 .thameen/.MainActivity TotalTime: 964 WaitTime: 965 Complete
+19:07:38 while it runs {2: ('ساعة القراءة تعمل', '', 1798484855)}
+19:07:39 the system holds [('end', '0'), ('daily', '0')] | a session
+19:07:52 Now forced in to deep idle mode | IDLE | the app: closed
+19:09:51 ARRIVED {'part': 'clock', 'android': 30, 'case': 'the end of a session, the app closed, exact alarms not allowed', 'sleep': 'IDLE', 'app': 'closed', 'arrived': True, 'late': 0, 'title': 'أتممت جلستك', 'line': 'افتح الساعة لتسجّل الوقت، أو أكمل القراءة.', 'once': True}
+19:09:59 .thameen/.MainActivity TotalTime: 886 WaitTime: 902 Complete
+19:11:28 ARRIVED {'part': 'clock', 'android': 30, 'case': 'the end of a session before the reader', 'sleep': 'ACTIVE', 'app': '6473', 'arrived': True, 'late': 0, 'title': 'أتممت جلستك', 'line': 'افتح الساعة لتسجّل الوقت، أو أكمل القراءة.', 'once': True}

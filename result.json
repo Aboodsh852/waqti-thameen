@@ -1,0 +1,26 @@
+[
+ {
+  "part": "clock",
+  "android": 30,
+  "case": "the end of a session, the app closed, exact alarms not allowed",
+  "sleep": "IDLE",
+  "app": "closed",
+  "arrived": true,
+  "late": 0,
+  "title": "أتممت جلستك",
+  "line": "افتح الساعة لتسجّل الوقت، أو أكمل القراءة.",
+  "once": true
+ },
+ {
+  "part": "clock",
+  "android": 30,
+  "case": "the end of a session before the reader",
+  "sleep": "ACTIVE",
+  "app": "6473",
+  "arrived": true,
+  "late": 0,
+  "title": "أتممت جلستك",
+  "line": "افتح الساعة لتسجّل الوقت، أو أكمل القراءة.",
+  "once": true
+ }
+]
