@@ -1,0 +1,80 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=12ADF36D-B41E-411A-BDD3-93D78C3A2E08 "-only-testing:WaqtiUITests/AppFlowTests/testStoreNews" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 1500 -maximum-test-execution-time-allowance 1500 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-28 18:07:29.078626+0000 WaqtiUITests-Runner[14377:48670] [Default] Running tests...
+2026-12-28 18:07:29.261254+0000 WaqtiUITests-Runner[14377:48670] [UIKit App Config] Update the Info.plist: Launch screens will soon be required.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-28 18:07:53.270.
+Test Suite 'WaqtiUITests.xctest' started at 2026-12-28 18:07:53.272.
+Test Suite 'AppFlowTests' started at 2026-12-28 18:07:53.272.
+Test Case '-[WaqtiUITests.AppFlowTests testStoreNews]' started.
+    t =     0.00s Start Test at 2026-12-28 18:07:53.277
+    t =     1.55s Set Up
+    t =     1.57s Open app.waqti.thameen
+    t =     1.57s     Launch app.waqti.thameen
+2026-12-28 18:08:04.227 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 18:08:04.228 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    39.91s         Setting up automation session
+    t =    50.91s         Wait for app.waqti.thameen to idle
+    t =    67.25s Waiting 30.0s for "dock.today" Button to exist
+    t =    68.27s     Checking `Expect predicate `existsNoRetry == 1` for object "dock.today" Button`
+    t =    68.27s         Checking existence of `"dock.today" Button`
+    t =    78.75s Added attachment named 's1-today'
+    t =    78.75s Terminate app.waqti.thameen:15410
+    t =    86.80s Open app.waqti.thameen
+    t =    86.80s     Launch app.waqti.thameen
+2026-12-28 18:09:22.800 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 18:09:22.800 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    93.95s         Setting up automation session
+    t =   101.00s         Wait for app.waqti.thameen to idle
+    t =   110.19s Waiting 30.0s for "كتب تناسبك" StaticText to exist
+    t =   111.25s     Checking `Expect predicate `existsNoRetry == 1` for object "كتب تناسبك" StaticText`
+    t =   111.25s         Checking existence of `"كتب تناسبك" StaticText`
+    t =   118.96s Added attachment named 's11-offers'
+    t =   119.07s Tap "غيّر ميولك" Button
+    t =   119.07s     Wait for app.waqti.thameen to idle
+    t =   119.09s     Find the "غيّر ميولك" Button
+    t =   120.48s     Check for interrupting elements affecting "غيّر ميولك" Button
+    t =   129.27s         Wait for com.apple.springboard to idle
+    t =   129.67s     Synthesize event
+    t =   131.15s     Wait for app.waqti.thameen to idle
+    t =   135.31s Waiting 20.0s for "taste.like.2" Button to exist
+    t =   136.39s     Checking `Expect predicate `existsNoRetry == 1` for object "taste.like.2" Button`
+    t =   136.39s         Checking existence of `"taste.like.2" Button`
+    t =   140.89s Added attachment named 's13-likes'
+    t =   140.90s Terminate app.waqti.thameen:15739
+    t =   141.93s Open app.waqti.thameen
+    t =   141.93s     Launch app.waqti.thameen
+2026-12-28 18:10:15.688 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-28 18:10:15.688 xcodebuild[10735:37900] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =   144.28s         Setting up automation session
+    t =   153.20s         Wait for app.waqti.thameen to idle
+    t =   161.81s Waiting 30.0s for "الطريق إليها" Button to exist
+    t =   162.85s     Checking `Expect predicate `existsNoRetry == 1` for object "الطريق إليها" Button`
+    t =   162.85s         Checking existence of `"الطريق إليها" Button`
+    t =   167.52s Added attachment named 's12-rakwa'
+    t =   167.52s Terminate app.waqti.thameen:16260
+    t =   168.58s Tear Down
+Test Case '-[WaqtiUITests.AppFlowTests testStoreNews]' passed (181.835 seconds).
+Test Suite 'AppFlowTests' passed at 2026-12-28 18:10:55.113.
+	 Executed 1 test, with 0 failures (0 unexpected) in 181.835 (181.840) seconds
+Test Suite 'WaqtiUITests.xctest' passed at 2026-12-28 18:10:55.114.
+	 Executed 1 test, with 0 failures (0 unexpected) in 181.835 (181.843) seconds
+Test Suite 'Selected tests' passed at 2026-12-28 18:10:55.116.
+	 Executed 1 test, with 0 failures (0 unexpected) in 181.835 (181.847) seconds
+2026-12-28 18:10:56.011 xcodebuild[10735:37900] [MT] IDETestOperationsObserverDebug: 390.067 elapsed -- Testing started completed.
+2026-12-28 18:10:56.011 xcodebuild[10735:37900] [MT] IDETestOperationsObserverDebug: 0.001 sec, +0.001 sec -- start
+2026-12-28 18:10:56.011 xcodebuild[10735:37900] [MT] IDETestOperationsObserverDebug: 390.067 sec, +390.066 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
