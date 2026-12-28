@@ -18,17 +18,19 @@ jobs:
       matrix:
         # a simulator on these machines is slow: the pictures, the taps and the quiet tests each get their own
         include:
-          - { part: unit, on: macos-15-intel, only: '-skip-testing:WaqtiUITests' } # another kind of machine: fewer wait for the same one
-          # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures come from it; the quiet tests stay on the one before
-          - { part: gallery, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
+          - { part: unit, on: macos-26-intel, only: '-skip-testing:WaqtiUITests' } # the Intel machines of macOS 26 come at once; they are too slow only for the pictures and the taps
+          # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures and the taps come from it; the quiet tests stay on the one before
+          # These two are on macos-15 with its Xcode 26: on 2026-12-28 no macos-26 machine came in 25 minutes, and GitHub cancelled them
+          - { part: gallery, on: macos-15, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testPlaceGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
           - { part: hands, on: macos-26, allow: 1500, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
-          - { part: flows, on: macos-26, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
-          - { part: store-phone, on: macos-26, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
-          - { part: store-pad, on: macos-26, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures' }
+          - { part: flows, on: macos-15, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/AppFlowTests/testPlaceGallery -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures -skip-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
+          - { part: store-phone, on: macos-15, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures -only-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
+          - { part: store-pad, on: macos-15, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures -only-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
+          [ "${{ matrix.part }}" = unit ] || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer"
           set -o pipefail; mkdir -p res; xcodebuild -version | tee res/xcode.txt; xcrun simctl list devices available > res/devices.txt; head -40 res/devices.txt
           xcodebuild build-for-testing -project ios/Waqti.xcodeproj -scheme Waqti -destination 'generic/platform=iOS Simulator' -derivedDataPath dd -IDEBuildingContinueBuildingAfterErrors=YES ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO > res/build.txt 2>&1 || { grep -E "error:" res/build.txt | sort -u | head -60; exit 1; }
       - name: The bundle is whole

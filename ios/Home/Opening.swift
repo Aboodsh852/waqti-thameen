@@ -30,7 +30,7 @@ struct OpeningLayout {
 }
 
 /// The mark gathers itself from sand: the whole drawing (OpeningFilm.swift) at every cold start, and it is never cut short.
-/// On the first start the daily goal follows it.
+/// On the first start the introduction and the daily goal follow it (Intro.swift).
 struct Opening: View {
     var opening: Bool
     var done: () -> Void
@@ -40,7 +40,7 @@ struct Opening: View {
 
     var body: some View {
         ZStack {
-            if asked { Welcome(begin: begin).transition(.opacity) }
+            if asked { Intro(begin: begin).transition(.opacity) }
             else {
                 OpeningFilm {
                     guard opening, !over else { return }
@@ -57,10 +57,9 @@ struct Opening: View {
     }
 }
 
-/// First start only: how long would you like to read every day?
-private struct Welcome: View {
+/// First start only, the last page of the introduction: how long would you like to read every day? The sky behind it is the introduction's.
+struct Welcome: View {
     @EnvironmentObject private var store: Store
-    @Environment(\.displayScale) private var scale
     @ScaledMetric(relativeTo: .body) private var fontScale: CGFloat = 1
     @State private var goal: Double = 20
     var begin: () -> Void
@@ -68,36 +67,19 @@ private struct Welcome: View {
     var body: some View {
         GeometryReader { geo in
             let frame = OpeningLayout(size: geo.size, fontScale: fontScale, setup: true)
-            ZStack {
-                OpeningSky(style: store.sky).ignoresSafeArea()
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        mark(frame).padding(.top, frame.top).offset(x: frame.shift)
-                        controls
-                            .frame(width: frame.controlsWidth)
-                            .padding(.top, frame.controlsTop).padding(.bottom, 12)
-                            .offset(x: -frame.shift)
-                            .environment(\.layoutDirection, .rightToLeft)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+            ScrollView(showsIndicators: false) {
+                ZStack(alignment: .top) {
+                    OfficialMark().frame(height: frame.side + frame.gap + frame.word * 582 / 1050).padding(.top, frame.top).offset(x: frame.shift)
+                    controls
+                        .frame(width: frame.controlsWidth)
+                        .padding(.top, frame.controlsTop).padding(.bottom, 12)
+                        .offset(x: -frame.shift)
+                        .environment(\.layoutDirection, .rightToLeft)
                 }
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
-            .onAppear { GlassImages.shared.warm(kind: store.glass, pixels: frame.side * 0.78 * scale, turn: false) }
         }
         .environment(\.layoutDirection, .leftToRight)
-    }
-
-    private func mark(_ frame: OpeningLayout) -> some View {
-        VStack(spacing: frame.gap) {
-            ZStack(alignment: .top) {
-                OpeningBook(reveal: 1)
-                Hourglass(kind: store.glass, material: store.readingSand, fraction: goal / 120, running: true, angle: nil, start: nil)
-                    .frame(width: frame.side, height: frame.side * 0.78)
-            }
-            .frame(width: frame.side, height: frame.side)
-            Wordmark().frame(width: frame.word, height: frame.word * 582 / 1050)
-        }
-        .accessibilityHidden(true)
     }
 
     private var controls: some View {
