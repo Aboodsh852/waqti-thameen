@@ -85,7 +85,7 @@ struct SkyCollection: View {
                     .clipShape(RoundedRectangle(cornerRadius: 21)).accessibilityHidden(true)
             }
             let count = typeSize.isAccessibilitySize ? 1 : 2
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: count), spacing: 10) {
+            Tiles(count: count) {
                 ForEach(ReadingSky.all) { sky in tile(sky) }
             }
             if inspected > top {

@@ -1,0 +1,46 @@
+# Fills the page of the iPhone app at Apple (scripts/store.py), and sends it to review when the owner says so. Nobody has to sign in.
+# By hand: Actions > listing > Run workflow. Or by a tag: page-look-1, page-fill-1, page-send-1; page-fill-rights-1 carries the owner's word on third-party content.
+# The pictures are on the branch store/pictures, so the code stays light. What was said comes back on the branch page-result; nothing private is in it.
+name: listing
+on:
+  workflow_dispatch:
+    inputs:
+      what: { type: choice, options: [look, fill, send], default: look }
+      rights: { description: 'The owner says that he may show the third-party content', type: boolean, default: false }
+  push:
+    tags: ['page-*']
+permissions: {}
+concurrency: { group: listing, cancel-in-progress: false }
+jobs:
+  page:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: store/pictures, path: pictures, persist-credentials: false }
+      - name: Fill
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KEY: ${{ secrets.ASC_KEY_ID || vars.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID || vars.ASC_ISSUER_ID }}
+          REVIEW_ACCOUNT: ${{ secrets.REVIEW_ACCOUNT || vars.REVIEW_ACCOUNT }}
+          REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          WHAT: ${{ inputs.what }}
+          SAID: ${{ inputs.rights }}
+          WAIT: 50
+        run: |
+          set -o pipefail; mkdir res; RIGHTS=no; [ "$SAID" != true ] || RIGHTS=yes
+          if [ -n "$TAG" ]; then WHAT=$(echo "$TAG" | cut -d- -f2); case "$TAG" in *-rights-*) RIGHTS=yes;; esac; fi
+          case "$WHAT" in look|fill|send) ;; *) echo "::error::page-look-1, page-fill-1 or page-send-1"; exit 1;; esac
+          for v in P8 KEY ISSUER; do [ -n "${!v}" ] || { echo "::error::a setting is missing: $v" | tee res/result.txt; exit 1; }; done
+          export RIGHTS PICTURES=$PWD/pictures; python3 scripts/store.py "$WHAT" 2>&1 | tee res/result.txt
+      - name: Send back through git
+        if: ${{ !cancelled() }}
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A -f; git commit -qm "${{ github.sha }} ${{ github.ref_name }} ${{ job.status }}"
+          for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/page-result && exit 0; sleep $((t * 6)); done; exit 1
