@@ -32,7 +32,7 @@ struct ClockStudio: View {
                 tab("الرمل", sand: true)
             }.padding(4).background(Ink.mist, in: Capsule())
             let count = typeSize.isAccessibilitySize ? 2 : 3
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: count), spacing: 9) {
+            Tiles(count: count, gap: 9) {
                 if isSand {
                     ForEach(SandMaterial.all) { item in
                         tile(item.name, selected: item.id == grain.id, locked: !store.owns("s\(item.id)"),
@@ -50,7 +50,7 @@ struct ClockStudio: View {
                     }
                 }
             }
-            // The cases and the sands share the same numbers, so a lazy grid would keep the old tiles: make it anew.
+            // the cases and the sands share the same numbers: made anew, no tile of the one is taken for the other
             .id(isSand)
             controls
         }

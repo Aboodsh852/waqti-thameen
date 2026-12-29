@@ -1,0 +1,11 @@
+Waqti Thameen is an Arabic reading companion made by the Waqti Thameen initiative of Al-Irtiqaa, a registered charity in Irbid, Jordan. It is free, with no ads, no purchases and no tracking.
+
+Everything works without an account except the reading circle and reader reviews. The demo account given above opens both: tap the last tab "حسابي" (Account), then "تسجيل الدخول أو إنشاء حساب", enter the email and password, then open "مجلس القراءة". No verification code is sent.
+
+- First start: a short introduction to the initiative and to its café-library in Irbid (Rakwa and Mahbara), two optional questions about reading tastes, then a daily reading goal. "تخطَّ" skips them. The suggested books are chosen on the device from a fixed list.
+- User-generated content (reading circle, reviews): the rules are accepted at registration; foul words and links are refused; every post has Report and Block (flag icon); posts reported by three readers are hidden until reviewed; administrators remove content and stop the writer within 24 hours.
+- Account deletion: Account tab, then "احذف الحساب وبياناته", or https://waqti.alerteqaa.org/delete-account
+- "Ask the books" (four questions a day) uses AI models hosted on Cloudflare to find passages in the library's books. It shows them word for word with book and page, says that it is not a ruling for the reader's own case, and every answer has a report button.
+- Book texts are read from Al-Maktaba Al-Shamela, a free non-profit library, which is credited in the app.
+- Microphone and speech recognition: only for dictating a question. Motion: only to turn the hourglass by turning the phone. Notifications: a daily reading reminder and the end of a reading session, both local. All are optional.
+- The widget and the Live Activity show today's reading and the running session.

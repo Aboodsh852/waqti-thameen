@@ -96,6 +96,9 @@ struct Root: View {
         !welcomed && !store.data.flag("hello") && store.totals.minutes == 0 && !store.logged
     }
 
+    /// the opening, the introduction or the harvest lies over the pages: a screen reader does not go under it
+    private var covered: Bool { (opening && !store.isPreview) || welcome || store.harvest != nil }
+
     private var theme: ColorScheme? {
         switch store.data.int("theme", 1) {
         case 2: return .dark
@@ -119,8 +122,9 @@ struct Root: View {
                             .navigationBarBackButtonHidden()
                             .toolbar(.hidden, for: .navigationBar)
                     }
+                    .accessibilityHidden(covered) // said of the stack alone it does not reach the page inside it
             }
-            .accessibilityHidden(opening || welcome || store.harvest != nil)
+            .accessibilityHidden(covered)
             if (opening && !store.isPreview) || welcome {
                 Opening(opening: opening && !store.isPreview, done: {
                     opening = false

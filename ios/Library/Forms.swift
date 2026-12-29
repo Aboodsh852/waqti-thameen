@@ -31,7 +31,7 @@ struct GoalForm: View {
             HStack {
                 Text("أريد أن أقرأ").font(.waqti(16))
                 Spacer()
-                Text("\(ar(Int(minutes))) دقيقة").font(.titleInk(26)).foregroundColor(Ink.brass)
+                Text(minutesName(Int(minutes))).font(.titleInk(26)).foregroundColor(Ink.brass)
             }
             Slider(value: $minutes, in: 5...180, step: 5).accessibilityLabel("هدف القراءة بالدقائق")
             HStack {
