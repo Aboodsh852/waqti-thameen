@@ -17,9 +17,9 @@ struct TodayView: View {
         // The sky runs under the clock and the camera, and what is written on it starts below them.
         GeometryReader { screen in
         ScrollView(showsIndicators: false) {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 hero(top: screen.safeAreaInsets.top)
-                LazyVStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 24) {
                     if store.catalogFailed {
                         Retry(text: "تعذّر فتح فهرس المكتبة.") { Task { await store.loadCatalog() } }
                     }
@@ -48,8 +48,9 @@ struct TodayView: View {
                             }
                         }
                     }
-                    Initiative(compact: true).onTapGesture { store.push(.about) }
+                    Initiative(compact: true).frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { store.push(.about) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 36).readingWidth()
             }
         }
@@ -282,6 +283,9 @@ func minutesName(_ n: Int) -> String {
     default: return ar(n) + " " + unit(n, "دقائق", "دقيقة")
     }
 }
+
+/// after a word that asks for it: «بعد دقيقتين», «من ٤ دقائق»
+func ofMinutes(_ n: Int) -> String { n == 2 ? "دقيقتين" : minutesName(n) }
 
 func streakLabel(_ n: Int) -> String {
     switch n {

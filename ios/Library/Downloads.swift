@@ -163,7 +163,7 @@ struct ShelfView: View {
                     Hint(["افتح كتابًا من المكتبة ليظهر هنا.", "استخدم علامة الحفظ على صفحة الكتاب.",
                           "أول كتاب تختمه سيظهر هنا.", "افتح ملف PDF أو TXT من جهازك."][tab])
                 }
-                ForEach(books) { b in BookRow(book: b); Divider() }
+                Rows(items: books) { b in BookRow(book: b); Divider() }
             }
             ActionButton(store.quotes.isEmpty ? "مقتطفاتي" : "مقتطفاتي \(ar(store.quotes.count))", "quote.opening", tint: .secondary) { store.push(.notebook(nil)) }
             RowAction(icon: "arrow.down.circle", title: "الصفحات المحفوظة") { store.push(.downloads) }

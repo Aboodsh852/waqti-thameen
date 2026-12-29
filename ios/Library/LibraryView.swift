@@ -42,7 +42,7 @@ struct LibraryView: View {
         }
         if store.ready {
             Heading("المجالات")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 11)], spacing: 11) {
+            Tiles(least: 144, gap: 11) {
                 ForEach(store.catalog.directory.halls.indices, id: \.self) { index in
                     HallTile(index: index, group: store.catalog.directory.halls[index])
                 }

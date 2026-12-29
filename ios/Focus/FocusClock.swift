@@ -80,8 +80,8 @@ struct ClockFace: Equatable {
 
     var description: String {
         if rest > 0 { return "استراحة، أرِح عينيك وانظر إلى البعيد" }
-        if finished { return seconds == target * 60 ? "اكتمل وقت القراءة" : "وقت إضافي بعد \(ar(target)) دقيقة" }
-        if running { return target == 0 ? "وقت مفتوح" : "المتبقّي من \(ar(target)) دقيقة" }
+        if finished { return seconds == target * 60 ? "اكتمل وقت القراءة" : "وقت إضافي بعد " + ofMinutes(target) }
+        if running { return target == 0 ? "وقت مفتوح" : "المتبقّي من " + ofMinutes(target) }
         if begun { return completed > 0 && seconds == 0 ? "جولة جديدة حين تشاء" : "توقّف مؤقّت" }
         return "اقلب الساعة بإصبعك أو المسها لتبدأ"
     }

@@ -309,6 +309,16 @@ final class ReadingStateTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(enlarged.diameter, 100)
     }
 
+    func testTheClockSaysItsMinutesInRightArabic() {
+        func line(_ target: Int, _ seconds: Int) -> String {
+            ClockFace(seconds: seconds, rest: 0, target: target, running: true, begun: true, completed: 0, rounds: 1).description
+        }
+        XCTAssertEqual(line(2, 5), "المتبقّي من دقيقتين")
+        XCTAssertEqual(line(4, 5), "المتبقّي من ٤ دقائق")
+        XCTAssertEqual(line(25, 5), "المتبقّي من ٢٥ دقيقة")
+        XCTAssertEqual(line(4, 260), "وقت إضافي بعد ٤ دقائق")
+    }
+
     func testClockBoundsAndReverseTime() {
         let start = Date(timeIntervalSince1970: 10_000)
         var record = FocusRecord(target: 500, rounds: 0, held: 15, started: start, restUntil: start.addingTimeInterval(90))
