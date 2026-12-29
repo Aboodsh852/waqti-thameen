@@ -184,7 +184,9 @@ def pictures(spot):
 
 def shop(app, p):
     """free, everywhere but in the countries that are left out"""
-    if not (ask('GET', f'apps/{app}/appPriceSchedule', missing=True) or {}).get('data'):
+    # Apple can return an empty price schedule for a new app. Check its actual prices.
+    schedule = (ask('GET', f'apps/{app}/appPriceSchedule', missing=True) or {}).get('data')
+    if not schedule or not ask('GET', f"appPriceSchedules/{schedule['id']}/manualPrices?limit=1")['data']:
         free = [x for x in all_of(f'apps/{app}/appPricePoints?filter[territory]=USA&limit=200') if float(x['attributes']['customerPrice']) == 0][0]['id']
         ask('POST', 'appPriceSchedules', {'data': {'type': 'appPriceSchedules', 'relationships': {'app': one('apps', app), 'baseTerritory': one('territories', 'USA'),
             'manualPrices': {'data': [{'type': 'appPrices', 'id': '${free}'}]}}},
@@ -200,7 +202,7 @@ def shop(app, p):
             'app': one('apps', app), 'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t} for t in lands]}}},
             'included': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t, 'attributes': {'available': t not in p['without']},
                           'relationships': {'territory': one('territories', t)}} for t in lands]})
-    say('free, everywhere but', p['without'])
+    say('price schedule configured, everywhere but', p['without'])
 
 
 def reviewer(app, version, p):

@@ -25,6 +25,7 @@ put('appInfos', 'I', dict(state='PREPARE_FOR_SUBMISSION'), app='A'); put('ageRat
 put('appStoreVersions', 'V', dict(versionString='1.0', appVersionState='PREPARE_FOR_SUBMISSION'), app='A'); put('appStoreVersions', 'W', dict(versionString='2.2.1', appVersionState='WAITING_FOR_REVIEW'), app='B')
 put('appStoreReviewDetails', 'D', dict(contactFirstName='Sami', contactLastName='S', contactPhone='+962', contactEmail='s@example.org'), appStoreVersion='W')
 for n in ('JOR', 'USA', 'CHN'): put('territories', n)
+put('appPriceSchedules', 'empty', app='A')  # New apps can have a schedule without prices.
 put('appPricePoints', 'P9', dict(customerPrice='0.99')); put('appPricePoints', 'P0', dict(customerPrice='0.0'))
 put('builds', 'X', dict(version='32', processingState='VALID', expired=False), app='A')
 
@@ -51,6 +52,7 @@ class Apple(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, dict(data=[out(x) for x in r]))
             owner, id, what = w[0], w[1], w[2]; r = None
             if what == 'appPricePoints': r = list(DB['appPricePoints'].values())
+            elif what == 'manualPrices': r = [DB['appPricePoints'][k] for k in PRICE]
             elif what in ('ageRatingDeclaration', 'appStoreReviewDetail', 'appPriceSchedule', 'appAvailabilityV2', 'build'):
                 kind = dict(ageRatingDeclaration='ageRatingDeclarations', appStoreReviewDetail='appStoreReviewDetails', appPriceSchedule='appPriceSchedules', appAvailabilityV2='appAvailabilities', build='builds')[what]
                 r = mine(kind, **{dict(appInfos='appInfo', appStoreVersions='appStoreVersion', apps='app')[owner]: id})
