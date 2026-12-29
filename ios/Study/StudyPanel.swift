@@ -68,7 +68,7 @@ struct StudyPanel: View {
     }
 
     private var tools: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 133), spacing: 10)], spacing: 10) {
+        Tiles(least: 133) {
             ForEach(modes) { mode in
                 Button { show(make(mode)) } label: {
                     HStack(spacing: 10) {

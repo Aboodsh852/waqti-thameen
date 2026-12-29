@@ -46,7 +46,7 @@ struct NavigationPanel: View {
                     reader.seek(Spot(page: page), store: store)
                 }
             } else if !quotes.isEmpty {
-                ForEach(quotes) { quote in
+                Rows(items: quotes) { quote in
                     Button { reader.seek(quote.spot, store: store, mark: quote.text) } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(quote.text.upTo(120)).font(.manuscript(20)).lineLimit(7).foregroundColor(Ink.text)
