@@ -14,5 +14,9 @@ say built
 
 # The widget shows today's reading through a group shared with the app. Export reads that wish from the signature, so an unsigned archive would lose it.
 sed "s/\$(WAQTI_APP_GROUP)/$group/" ios/Configuration/Sharing.entitlements > sharing.entitlements; plutil -convert xml1 sharing.entitlements
-for part in "$app"/PlugIns/*.appex "$app"; do codesign --force --sign - --entitlements sharing.entitlements "$part"; done
+for part in "$app"/PlugIns/*.appex; do codesign --force --sign - --entitlements sharing.entitlements "$part"; done
+cp sharing.entitlements app.entitlements
+/usr/libexec/PlistBuddy -c 'Add :aps-environment string production' app.entitlements
+plutil -convert xml1 app.entitlements
+codesign --force --sign - --entitlements app.entitlements "$app"
 say signed; python3 scripts/archive.py "$app"

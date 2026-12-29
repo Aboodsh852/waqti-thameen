@@ -103,6 +103,9 @@ struct AccountView: View {
             }
             RowAction(icon: "clock.arrow.circlepath", title: "أسئلتي", detail: desk.entries.isEmpty ? "لا أسئلة بعد" : counted(desk.entries.count, one: "إجابة محفوظة", two: "إجابتان محفوظتان", few: "إجابات محفوظة", many: "إجابة محفوظة")) { store.push(.history) }
             Heading("نقرأ معًا")
+            if store.logged {
+                RowAction(icon: "bell.badge", title: "الإشعارات", detail: "المجالس والردود ورسائل الإدارة") { store.push(.inbox) }
+            }
             RowAction(icon: "person.3", title: "مجلس القراءة", detail: store.circle?.title ?? "") { store.push(.council) }
             RowAction(icon: "bubble.left.and.bubble.right", title: "آراء القرّاء") { store.push(.posts(nil)) }
             RowAction(icon: "checklist", title: "سؤال اليوم", detail: "وتحدّي الأسبوع", color: Ink.brass) { store.push(.dailyQuiz) }

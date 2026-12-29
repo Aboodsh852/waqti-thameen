@@ -255,6 +255,7 @@ enum Route: Hashable {
     case intro
     case blocked
     case account
+    case inbox
     case reminders
     case downloads
 }

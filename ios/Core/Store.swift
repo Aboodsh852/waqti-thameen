@@ -140,6 +140,9 @@ final class Store: ObservableObject {
             else { select(.library) }
         case "library": focusVisible = false; select(.library)
         case "ask": focusVisible = false; select(.ask)
+        case "inbox":
+            focusVisible = false
+            if logged { push(.inbox) } else { select(.account) }
         case "council": focusVisible = false; push(.council)
         case "choose": focusVisible = false; push(.choose)
         default: break

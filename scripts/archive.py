@@ -13,6 +13,8 @@ def rights(path):
 def problems(app, widget, signed=False):
     """app and widget: (what the signature allows, Info.plist)"""
     found = []
+    if app[0].get("aps-environment") != "production" or "aps-environment" in widget[0]:
+        found.append("Only the iPhone app must have production push permission")
     for name, (allowed, info) in (("app", app), ("widget", widget)):
         if allowed.get("com.apple.security.application-groups") != [GROUP]:
             found.append(f"{name}: the shared group is missing from the signature")

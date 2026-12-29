@@ -23,6 +23,9 @@ struct AdminView: View {
                 Task { await load() }
             }.disabled(busy)
         } content: {
+            if store.admin {
+                RowAction(icon: "megaphone", title: "رسالة للقرّاء", detail: "اكتب رسالة من إدارة المبادرة") { store.push(.inbox) }
+            }
             if !store.admin {
                 InlineProblem(Fault("admin").localizedDescription)
             } else {
