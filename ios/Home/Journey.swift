@@ -130,7 +130,7 @@ struct JourneyView: View {
         if !ages.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Heading("القرون التي زرتها", more: "استكشف") { store.push(.centuries) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 42), spacing: 5)], spacing: 5) {
+                Tiles(least: 42, gap: 5) {
                     ForEach(1...15, id: \.self) { century in
                         let on = ages.contains(century)
                         Button { store.push(.browse("القرن " + ar(century), [], century)) } label: {
@@ -149,7 +149,6 @@ struct JourneyView: View {
 private struct MedalBoard: View {
     @EnvironmentObject private var store: Store
     let medals: [Medal]
-    private let columns = [GridItem(.adaptive(minimum: 102, maximum: 164), spacing: 10)]
 
     var body: some View {
         let got = medals.filter(\.obtained)
@@ -172,11 +171,11 @@ private struct MedalBoard: View {
         }
         if !got.isEmpty {
             Heading("نلتها  ·  \(ar(got.count)) من \(ar(medals.count))")
-            LazyVGrid(columns: columns, spacing: 10) { ForEach(got) { medal in MedalTile(medal: medal) } }
+            Tiles(least: 102, most: 164) { ForEach(got) { medal in MedalTile(medal: medal) } }
         }
         if waiting.count > 1 {
             Heading("تنتظرك")
-            LazyVGrid(columns: columns, spacing: 10) { ForEach(waiting.dropFirst()) { medal in MedalTile(medal: medal) } }
+            Tiles(least: 102, most: 164) { ForEach(waiting.dropFirst()) { medal in MedalTile(medal: medal) } }
         }
     }
 }
