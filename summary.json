@@ -1,0 +1,46 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "x86_64",
+        "deviceId" : "C64CD6DE-06DF-4E9D-9CE0-084F51672E89",
+        "deviceName" : "iPhone 17",
+        "modelName" : "iPhone 17",
+        "osBuildNumber" : "23F77",
+        "osVersion" : "26.5",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 0,
+      "passedTests" : 102,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "Waqti · Built with macOS 26.7.3",
+  "expectedFailures" : 0,
+  "failedTests" : 0,
+  "finishTime" : 1798528720.895,
+  "passedTests" : 102,
+  "result" : "Passed",
+  "skippedTests" : 0,
+  "startTime" : 1798528473.385,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+
+  ],
+  "title" : "Test - Waqti",
+  "topInsights" : [
+    {
+      "category" : "Longest Test Runs",
+      "impact" : "55% of duration",
+      "text" : "1 longest test run with outlier durations exceeding 21.39s (three standard deviations)"
+    }
+  ],
+  "totalTestCount" : 102
+}

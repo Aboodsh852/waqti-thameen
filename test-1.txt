@@ -1,0 +1,261 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/Waqti.xcodeproj -scheme Waqti -destination id=C64CD6DE-06DF-4E9D-9CE0-084F51672E89 "-skip-testing:WaqtiUITests" -derivedDataPath dd -resultBundlePath out.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+2026-12-29 07:16:19.126125+0000 Waqti[21279:67226] [Invalid Configuration] Bound preference SkyEnd tried to update multiple times per frame.
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-29 07:16:20.923737+0000 Waqti[21279:67226] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-29 07:16:21.826043+0000 Waqti[21279:67226] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-29 07:16:21.906481+0000 Waqti[21279:67226] [error] building pipeline stroke_lines-oia6pa8feba4 took 0.983160 seconds
+Test Suite 'All tests' started at 2026-12-29 07:16:35.299.
+Test Suite 'WaqtiTests.xctest' started at 2026-12-29 07:16:35.303.
+Test Suite 'ArrivalTests' started at 2026-12-29 07:16:35.304.
+Test Case '-[WaqtiTests.ArrivalTests testANewAccountReceivesEverything]' started.
+Test Case '-[WaqtiTests.ArrivalTests testANewAccountReceivesEverything]' passed (0.013 seconds).
+Test Case '-[WaqtiTests.ArrivalTests testNothingIsLeftToBeCountedAgain]' started.
+Test Case '-[WaqtiTests.ArrivalTests testNothingIsLeftToBeCountedAgain]' passed (0.005 seconds).
+Test Case '-[WaqtiTests.ArrivalTests testTwoShelvesBecomeOne]' started.
+Test Case '-[WaqtiTests.ArrivalTests testTwoShelvesBecomeOne]' passed (0.006 seconds).
+Test Suite 'ArrivalTests' passed at 2026-12-29 07:16:35.336.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.025 (0.032) seconds
+Test Suite 'CouncilAndStudyTests' started at 2026-12-29 07:16:35.338.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testAnExcerptEndsAtAWholeWord]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testAnExcerptEndsAtAWholeWord]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testAnswerFromTheBooksKeepsItsPartsAndItsSource]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testAnswerFromTheBooksKeepsItsPartsAndItsSource]' passed (0.024 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testANumberStaysWithItsWord]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testANumberStaysWithItsWord]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testASlipOfTheFingerIsMeasured]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testASlipOfTheFingerIsMeasured]' passed (0.005 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCitationDestinationsAndStreamEvents]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCitationDestinationsAndStreamEvents]' passed (0.008 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCouncilMembershipAndFirstUnfinishedWard]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCouncilMembershipAndFirstUnfinishedWard]' passed (0.009 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCountedNounsAgree]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCountedNounsAgree]' passed (2.692 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCountsAreWrittenAsPeopleReadThem]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testCountsAreWrittenAsPeopleReadThem]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEquivalentQuestionOnlyIgnoresPresentation]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEquivalentQuestionOnlyIgnoresPresentation]' passed (0.007 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEstatePrompt]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEstatePrompt]' passed (0.008 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEvenAndUnevenWardDistribution]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testEvenAndUnevenWardDistribution]' passed (3.731 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testFiveHundredScenesAreDrawnAndNoneReturnsBeforeAllHavePassed]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testFiveHundredScenesAreDrawnAndNoneReturnsBeforeAllHavePassed]' passed (2.218 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testInvalidScheduleAndServerDay]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testInvalidScheduleAndServerDay]' passed (0.024 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLegacyFatwaCanOnlyBeSupplementary]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLegacyFatwaCanOnlyBeSupplementary]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLocalTextRequiresConsentEvenIfACachedResponseWasEvicted]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLocalTextRequiresConsentEvenIfACachedResponseWasEvicted]' passed (0.008 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLongPersonalPageKeepsTheSelectionAndDropsUnsentTextFromHistory]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testLongPersonalPageKeepsTheSelectionAndDropsUnsentTextFromHistory]' passed (0.028 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testPageRequestMinimizesTheTextSent]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testPageRequestMinimizesTheTextSent]' passed (0.012 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testQuizDistractorsAreUnique]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testQuizDistractorsAreUnique]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testReorderedScopeAndClippedPageKeepTheSameCacheKey]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testReorderedScopeAndClippedPageKeepTheSameCacheKey]' passed (0.012 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testSharedAnswerIncludesSourcesAndOnlyQuotedText]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testSharedAnswerIncludesSourcesAndOnlyQuotedText]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testToldAnswers]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testToldAnswers]' passed (0.024 seconds).
+Test Case '-[WaqtiTests.CouncilAndStudyTests testWardDoesNotGuessAnUnrevealedAnswer]' started.
+Test Case '-[WaqtiTests.CouncilAndStudyTests testWardDoesNotGuessAnUnrevealedAnswer]' passed (0.002 seconds).
+Test Suite 'CouncilAndStudyTests' passed at 2026-12-29 07:16:45.194.
+	 Executed 22 tests, with 0 failures (0 unexpected) in 8.837 (9.856) seconds
+Test Suite 'NoticeTests' started at 2026-12-29 07:16:45.194.
+Test Case '-[WaqtiTests.NoticeTests testTheEndOfASessionIsBroughtInItsTime]' started.
+Test Case '-[WaqtiTests.NoticeTests testTheEndOfASessionIsBroughtInItsTime]' passed (9.265 seconds).
+Test Case '-[WaqtiTests.NoticeTests testTheSystemKeepsTheWholePlanAndBringsTheFirst]' started.
+Test Case '-[WaqtiTests.NoticeTests testTheSystemKeepsTheWholePlanAndBringsTheFirst]' passed (66.619 seconds).
+Test Suite 'NoticeTests' passed at 2026-12-29 07:18:01.083.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 75.884 (75.888) seconds
+Test Suite 'OrbitAndRecallTests' started at 2026-12-29 07:18:01.084.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testAnExactCachedAnswerOutranksAnExcerptAndKeepsScope]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testAnExactCachedAnswerOutranksAnExcerptAndKeepsScope]' passed (0.014 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testChosenBooks]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testChosenBooks]' passed (0.005 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testDayUsesSecondsButRewardsUseSavedMinutes]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testDayUsesSecondsButRewardsUseSavedMinutes]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testEveryChosenBookIsInTheLibrary]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testEveryChosenBookIsInTheLibrary]' passed (1.717 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testEveryStepOfTheLadderIsLongerThanTheOneBefore]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testEveryStepOfTheLadderIsLongerThanTheOneBefore]' passed (0.136 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testMaterialsAndStableClockIDs]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testMaterialsAndStableClockIDs]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOldReaderKeepsAndNewReaderEarns]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOldReaderKeepsAndNewReaderEarns]' passed (0.012 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningFitsSafeAreasAndKeepsTheGoalClear]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningFitsSafeAreasAndKeepsTheGoalClear]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningKeepsTheWholeMarkInSight]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningKeepsTheWholeMarkInSight]' passed (0.023 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningSandIsBuiltWhereThereIsAGraphicsCard]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testOpeningSandIsBuiltWhereThereIsAGraphicsCard]' passed (13.461 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testPersonalNotesNeverBecomeSynthesizedAnswers]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testPersonalNotesNeverBecomeSynthesizedAnswers]' passed (0.005 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testRemainingTimeIncludesTheLastMinuteAndTheExtraFive]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testRemainingTimeIncludesTheLastMinuteAndTheExtraFive]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testSkyIsEarnedOnceAndNeverSelectedImplicitly]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testSkyIsEarnedOnceAndNeverSelectedImplicitly]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testSourceSpellingAndNumbersSurviveLookup]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testSourceSpellingAndNumbersSurviveLookup]' passed (0.016 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testTimebaseAtLastMillisecondAndAfterPause]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testTimebaseAtLastMillisecondAndAfterPause]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.OrbitAndRecallTests testWhatWasOpenStaysOpen]' started.
+Test Case '-[WaqtiTests.OrbitAndRecallTests testWhatWasOpenStaysOpen]' passed (0.003 seconds).
+Test Suite 'OrbitAndRecallTests' passed at 2026-12-29 07:18:16.678.
+	 Executed 16 tests, with 0 failures (0 unexpected) in 15.414 (15.594) seconds
+Test Suite 'PlaceTests' started at 2026-12-29 07:18:16.679.
+Test Case '-[WaqtiTests.PlaceTests testAnEarlyOrUnexpectedCloseIsExplained]' started.
+Test Case '-[WaqtiTests.PlaceTests testAnEarlyOrUnexpectedCloseIsExplained]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.PlaceTests testFactsAndPicturesAreInTheBundle]' started.
+Test Case '-[WaqtiTests.PlaceTests testFactsAndPicturesAreInTheBundle]' passed (0.393 seconds).
+Test Case '-[WaqtiTests.PlaceTests testHoursAndDaysAreSaidAsPeopleSayThem]' started.
+Test Case '-[WaqtiTests.PlaceTests testHoursAndDaysAreSaidAsPeopleSayThem]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.PlaceTests testTheDoorFollowsTheClockOfIrbid]' started.
+Test Case '-[WaqtiTests.PlaceTests testTheDoorFollowsTheClockOfIrbid]' passed (0.007 seconds).
+Test Suite 'PlaceTests' passed at 2026-12-29 07:18:17.178.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.412 (0.499) seconds
+Test Suite 'ReaderLayoutTests' started at 2026-12-29 07:18:17.179.
+Test Case '-[WaqtiTests.ReaderLayoutTests testFlowJumpsToRequestedPageDespiteIdenticalPhrase]' started.
+Test Case '-[WaqtiTests.ReaderLayoutTests testFlowJumpsToRequestedPageDespiteIdenticalPhrase]' passed (0.226 seconds).
+Test Case '-[WaqtiTests.ReaderLayoutTests testPDFTextMappingDisambiguatesRepeatedLinesAndSkipsBlankLines]' started.
+Test Case '-[WaqtiTests.ReaderLayoutTests testPDFTextMappingDisambiguatesRepeatedLinesAndSkipsBlankLines]' passed (0.009 seconds).
+Test Case '-[WaqtiTests.ReaderLayoutTests testSelectionAndRestoredHighlightCanSpanParagraphsAndPageHeaders]' started.
+Test Case '-[WaqtiTests.ReaderLayoutTests testSelectionAndRestoredHighlightCanSpanParagraphsAndPageHeaders]' passed (0.073 seconds).
+Test Case '-[WaqtiTests.ReaderLayoutTests testSelectionGoesOnToTheNextLeaf]' started.
+Test Case '-[WaqtiTests.ReaderLayoutTests testSelectionGoesOnToTheNextLeaf]' passed (0.066 seconds).
+Test Case '-[WaqtiTests.ReaderLayoutTests testTextKitNeverLosesCharactersOnRotationOrLargeType]' started.
+Test Case '-[WaqtiTests.ReaderLayoutTests testTextKitNeverLosesCharactersOnRotationOrLargeType]' passed (3.929 seconds).
+Test Suite 'ReaderLayoutTests' passed at 2026-12-29 07:18:21.983.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 4.303 (4.804) seconds
+Test Suite 'ReaderTests' started at 2026-12-29 07:18:21.984.
+Test Case '-[WaqtiTests.ReaderTests testArabicNumbersAndBoundedClipping]' started.
+Test Case '-[WaqtiTests.ReaderTests testArabicNumbersAndBoundedClipping]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReaderTests testBundledCatalogAndSamples]' started.
+Test Case '-[WaqtiTests.ReaderTests testBundledCatalogAndSamples]' passed (2.155 seconds).
+Test Case '-[WaqtiTests.ReaderTests testConnectedReadingDoesNotJumpOverAMissingPage]' started.
+Test Case '-[WaqtiTests.ReaderTests testConnectedReadingDoesNotJumpOverAMissingPage]' passed (0.013 seconds).
+Test Case '-[WaqtiTests.ReaderTests testContinueCardSkipsRunningHeadAndFootnoteButCanResumeOne]' started.
+Test Case '-[WaqtiTests.ReaderTests testContinueCardSkipsRunningHeadAndFootnoteButCanResumeOne]' passed (0.005 seconds).
+Test Case '-[WaqtiTests.ReaderTests testContinueCardUsesTheWordUnderTheSavedOffset]' started.
+Test Case '-[WaqtiTests.ReaderTests testContinueCardUsesTheWordUnderTheSavedOffset]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.ReaderTests testFontsAndArtwork]' started.
+Test Case '-[WaqtiTests.ReaderTests testFontsAndArtwork]' passed (0.981 seconds).
+Test Case '-[WaqtiTests.ReaderTests testImportedTextIsBoundedAndPreservesContent]' started.
+Test Case '-[WaqtiTests.ReaderTests testImportedTextIsBoundedAndPreservesContent]' passed (0.008 seconds).
+Test Case '-[WaqtiTests.ReaderTests testOldReaderCannotEndNewReaderForTheSameBook]' started.
+Test Case '-[WaqtiTests.ReaderTests testOldReaderCannotEndNewReaderForTheSameBook]' passed (0.057 seconds).
+Test Case '-[WaqtiTests.ReaderTests testParagraphPositionRoundTrip]' started.
+Test Case '-[WaqtiTests.ReaderTests testParagraphPositionRoundTrip]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReaderTests testReadingStylesAreAlwaysIndexable]' started.
+Test Case '-[WaqtiTests.ReaderTests testReadingStylesAreAlwaysIndexable]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReaderTests testReadLinkKeepsReaderAndDoesNotDoubleCountClock]' started.
+Test Case '-[WaqtiTests.ReaderTests testReadLinkKeepsReaderAndDoesNotDoubleCountClock]' passed (0.055 seconds).
+Test Case '-[WaqtiTests.ReaderTests testReconnectingDifferentFilesRequiresReview]' started.
+Test Case '-[WaqtiTests.ReaderTests testReconnectingDifferentFilesRequiresReview]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReaderTests testSearchingAndReturningDoesNotReplaceOriginalReadingPosition]' started.
+Test Case '-[WaqtiTests.ReaderTests testSearchingAndReturningDoesNotReplaceOriginalReadingPosition]' passed (0.064 seconds).
+Test Case '-[WaqtiTests.ReaderTests testSearchReturnsExactOriginalArabicAndUTF16Ranges]' started.
+Test Case '-[WaqtiTests.ReaderTests testSearchReturnsExactOriginalArabicAndUTF16Ranges]' passed (0.006 seconds).
+Test Case '-[WaqtiTests.ReaderTests testSelectionAcrossArabicSentences]' started.
+Test Case '-[WaqtiTests.ReaderTests testSelectionAcrossArabicSentences]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReaderTests testShamelaPageStylesAndFootnotes]' started.
+Test Case '-[WaqtiTests.ReaderTests testShamelaPageStylesAndFootnotes]' passed (0.019 seconds).
+Test Case '-[WaqtiTests.ReaderTests testShortLastPageCountsOnlyAtTheRealEndOfContinuousScrolling]' started.
+Test Case '-[WaqtiTests.ReaderTests testShortLastPageCountsOnlyAtTheRealEndOfContinuousScrolling]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReaderTests testTextPaginationKeepsDiacriticsAndComposedCharactersTogether]' started.
+Test Case '-[WaqtiTests.ReaderTests testTextPaginationKeepsDiacriticsAndComposedCharactersTogether]' passed (0.199 seconds).
+Test Case '-[WaqtiTests.ReaderTests testWidgetLinksHandleEmptyShelfAndUnknownDestinations]' started.
+Test Case '-[WaqtiTests.ReaderTests testWidgetLinksHandleEmptyShelfAndUnknownDestinations]' passed (0.003 seconds).
+Test Suite 'ReaderTests' passed at 2026-12-29 07:18:25.778.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 3.592 (3.793) seconds
+Test Suite 'ReadingStateTests' started at 2026-12-29 07:18:25.781.
+Test Case '-[WaqtiTests.ReadingStateTests testAndroidBackupRoundTripAndValidation]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testAndroidBackupRoundTripAndValidation]' passed (0.100 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testANoticeThatComesWhileTheAppIsOpen]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testANoticeThatComesWhileTheAppIsOpen]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testAReminderOpensTheBookAndPreviewsSaveNoHour]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testAReminderOpensTheBookAndPreviewsSaveNoHour]' passed (0.069 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testClockBoundsAndReverseTime]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testClockBoundsAndReverseTime]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testClockFitsShortPortraitAndLandscapeWithMeasuredButtons]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testClockFitsShortPortraitAndLandscapeWithMeasuredButtons]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testClockReclaimsHiddenSpaceAndKeepsLargeTextInOneColumn]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testClockReclaimsHiddenSpaceAndKeepsLargeTextInOneColumn]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testCrossParagraphQuoteRoundTripsAsOneEntry]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testCrossParagraphQuoteRoundTripsAsOneEntry]' passed (0.064 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testDailyTotalsAndGrace]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testDailyTotalsAndGrace]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testDaysInARowOfAReminderAreTheOnesTheAppCounts]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testDaysInARowOfAReminderAreTheOnesTheAppCounts]' passed (0.032 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testEveryReminderIsTrueOnItsOwnDay]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testEveryReminderIsTrueOnItsOwnDay]' passed (0.018 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testHighlightsMeltIntoALongerOne]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testHighlightsMeltIntoALongerOne]' passed (0.058 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testInvalidBackupsLeaveExistingLibraryUntouched]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testInvalidBackupsLeaveExistingLibraryUntouched]' passed (0.056 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testLockScreenUsesExtraTimeAfterACompletedGoal]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testLockScreenUsesExtraTimeAfterACompletedGoal]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testNobodyIsRemindedInTheMiddleOfASession]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testNobodyIsRemindedInTheMiddleOfASession]' passed (0.078 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testNothingIsSaidOnADayWhoseGoalIsDone]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testNothingIsSaidOnADayWhoseGoalIsDone]' passed (0.055 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testOverlappingSelectionsDoNotOverwriteNotesOrLeakAfterRestore]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testOverlappingSelectionsDoNotOverwriteNotesOrLeakAfterRestore]' passed (0.227 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testProgressAndHighlightsSurviveRelaunch]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testProgressAndHighlightsSurviveRelaunch]' passed (0.061 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testReadingPlanAndMarkerBounds]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testReadingPlanAndMarkerBounds]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testReadingSessionDeduplicatesPagesAndAwards]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testReadingSessionDeduplicatesPagesAndAwards]' passed (0.081 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testReminderComesOnceADayHoweverLongTheAppStaysClosed]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testReminderComesOnceADayHoweverLongTheAppStaysClosed]' passed (0.056 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testRequestsKeepTheirHourAndTheirPlace]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testRequestsKeepTheirHourAndTheirPlace]' passed (0.011 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testReviewSpacingAndReset]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testReviewSpacingAndReset]' passed (0.077 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testTheClockSaysItsMinutesInRightArabic]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testTheClockSaysItsMinutesInRightArabic]' passed (0.003 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testTimeIsCountedHonestly]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testTimeIsCountedHonestly]' passed (0.076 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testTimerReceiptAndSplitRounds]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testTimerReceiptAndSplitRounds]' passed (0.854 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testTrimmedMultiParagraphQuoteStopsHighlightAtStoredBoundary]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testTrimmedMultiParagraphQuoteStopsHighlightAtStoredBoundary]' passed (0.004 seconds).
+Test Case '-[WaqtiTests.ReadingStateTests testWordsOfTheNotices]' started.
+Test Case '-[WaqtiTests.ReadingStateTests testWordsOfTheNotices]' passed (0.002 seconds).
+Test Suite 'ReadingStateTests' passed at 2026-12-29 07:18:28.682.
+	 Executed 27 tests, with 0 failures (0 unexpected) in 2.006 (2.901) seconds
+Test Suite 'TasteTests' started at 2026-12-29 07:18:28.683.
+Test Case '-[WaqtiTests.TasteTests testABeginnerIsNotGivenDenseBooks]' started.
+Test Case '-[WaqtiTests.TasteTests testABeginnerIsNotGivenDenseBooks]' passed (2.647 seconds).
+Test Case '-[WaqtiTests.TasteTests testBothAppsOfferTheSame]' started.
+Test Case '-[WaqtiTests.TasteTests testBothAppsOfferTheSame]' passed (2.038 seconds).
+Test Case '-[WaqtiTests.TasteTests testTheQuestionsAfterSigningIn]' started.
+Test Case '-[WaqtiTests.TasteTests testTheQuestionsAfterSigningIn]' passed (1.848 seconds).
+Test Case '-[WaqtiTests.TasteTests testWhatIsKeptIsReadWithCare]' started.
+Test Case '-[WaqtiTests.TasteTests testWhatIsKeptIsReadWithCare]' passed (1.983 seconds).
+Test Suite 'TasteTests' passed at 2026-12-29 07:18:37.207.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 8.516 (8.524) seconds
+Test Suite 'WaqtiTests.xctest' passed at 2026-12-29 07:18:37.208.
+	 Executed 102 tests, with 0 failures (0 unexpected) in 118.989 (121.905) seconds
+Test Suite 'All tests' passed at 2026-12-29 07:18:37.210.
+	 Executed 102 tests, with 0 failures (0 unexpected) in 118.989 (121.911) seconds
+2026-12-29 07:18:40.640 xcodebuild[18117:58893] [MT] IDETestOperationsObserverDebug: 239.591 elapsed -- Testing started completed.
+2026-12-29 07:18:40.641 xcodebuild[18117:58893] [MT] IDETestOperationsObserverDebug: 0.002 sec, +0.002 sec -- start
+2026-12-29 07:18:40.766 xcodebuild[18117:58893] [MT] IDETestOperationsObserverDebug: 239.591 sec, +239.589 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/waqti-thameen/waqti-thameen/out.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
