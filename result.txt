@@ -1,0 +1,3 @@
+version 2.10.0 PREPARE_FOR_SUBMISSION | build 32 | AFTER_APPROVAL
+content rights: USES_THIRD_PARTY_CONTENT
+::error::POST /v1/reviewSubmissionItems: 409 appStoreVersions with id '06a49f19-3ec8-4c0c-b5a4-4021fc448a66' is not in valid state. This resource cannot be reviewed, please check associated errors to see why. 
