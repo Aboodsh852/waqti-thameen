@@ -1,0 +1,143 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "34BDDCBC-668D-4F89-9956-50D554A737AB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "12-sands_0_42301F59-33F5-4D2D-A4DD-9D93827B0ACA.png",
+        "timestamp" : 1798528195.1
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testChangeSandWithoutStartingClock()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testChangeSandWithoutStartingClock"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "304390BA-DA7D-4E3C-A167-556C73FA912C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-about-foot_0_74DF6804-E330-47FB-B4FE-7C9DED49C0C0.png",
+        "timestamp" : 1798528535.922
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "8F39853A-2E59-4858-BE15-0B7440C122D8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-downloads-foot_0_D2DDA5D5-270F-4EE0-BCEA-B6EB012C40A6.png",
+        "timestamp" : 1798528502.566
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "8E093BE0-5489-4DEE-92C8-A1F2766D0979.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-notebook-foot_0_9342A9ED-68DA-41EA-BA1B-971F60C397BC.png",
+        "timestamp" : 1798528467.988
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "DE9D1FC3-AEF2-4844-9874-ABC0673B0CAC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-shelf-foot_0_D43C3861-68AD-4F34-8DFE-928825589541.png",
+        "timestamp" : 1798528443.446
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "AFBC9E4F-9A45-4E21-995B-43A84D85C98F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-journey-foot_0_249B7429-9CAF-44CD-B7D2-2CD0459C8884.png",
+        "timestamp" : 1798528415.278
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testInnerPagesToTheirFeet()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testInnerPagesToTheirFeet"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "1B34259E-A602-4539-A165-20E4A4FD1588.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-ask-foot_0_7CA0423F-FB42-4787-9315-FA17BCE3C33C.png",
+        "timestamp" : 1798528741.797
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "C6BCF855-1C43-453C-8F55-41FEA8DABAEB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-library-foot_0_6167F4D0-F2B5-4782-ABD3-1CA40DDA660C.png",
+        "timestamp" : 1798528717.247
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "6915A070-81EB-4D0A-8B10-821E3D68E5AA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-today-foot_0_5807C16D-5D72-4DA8-BC42-E7FFFF30F6EC.png",
+        "timestamp" : 1798528679.645
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "77CBCD00-1EF0-4081-8F85-790502370519.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-account-foot_0_1A5448C8-757B-4D69-90BD-28747F247B0D.png",
+        "timestamp" : 1798528644.02
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testMainPagesToTheirFeet()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testMainPagesToTheirFeet"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "73E93F1E-823A-4A37-9FEB-D66AEBC869A6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-library-running-foot_0_E94B0550-8266-4D51-9565-3500B045A0A2.png",
+        "timestamp" : 1798528884.014
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "2CDDECCB-2629-42D2-ADD2-E3EE152D926A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-today-running-foot_0_1F1AB0BF-54C3-4942-B242-90E02972D1FC.png",
+        "timestamp" : 1798528830.287
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2842ADE0-EA39-4B18-B79F-3874B9EB5ECE",
+        "deviceName" : "iPhone 17",
+        "exportedFileName" : "34B111AE-ED05-4ED9-ADA7-29AD92577FDF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "40-account-running-foot_0_B2B41C59-4C7F-4CA2-9675-512E10837206.png",
+        "timestamp" : 1798528800.969
+      }
+    ],
+    "testIdentifier" : "AppFlowTests/testMainPagesToTheirFeetWhileTheClockRuns()",
+    "testIdentifierURL" : "test://com.apple.xcode/Waqti/WaqtiUITests/AppFlowTests/testMainPagesToTheirFeetWhileTheClockRuns"
+  }
+]
