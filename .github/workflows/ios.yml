@@ -3,11 +3,11 @@
 name: ios
 on:
   push:
-    branches: ['ios/run']
+    branches: ['ios/foot']
 permissions:
   contents: write
 concurrency:
-  group: ios
+  group: ios-foot
   cancel-in-progress: true
 jobs:
   app:
@@ -18,15 +18,10 @@ jobs:
       matrix:
         # a simulator on these machines is slow: the pictures, the taps and the quiet tests each get their own
         include:
-          - { part: unit, on: macos-26-intel, only: '-skip-testing:WaqtiUITests' } # the Intel machines of macOS 26 come at once; they are too slow only for the pictures and the taps
           # Apple takes only what Xcode 26 or later has built (since 2026-04-28), so the pictures and the taps come from it; the quiet tests stay on the one before
           # These two are on macos-15 with its Xcode 26: on 2026-12-28 no macos-26 machine came in 25 minutes, and GitHub cancelled them
-          - { part: gallery, on: macos-15, only: '-only-testing:WaqtiUITests/AppFlowTests/testGallery -only-testing:WaqtiUITests/AppFlowTests/testPlaceGallery -only-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -only-testing:WaqtiUITests/AppFlowTests/testToldGallery' }
-          - { part: hands, on: macos-26, allow: 1500, only: '-only-testing:WaqtiUITests/AppFlowTests/testHandsGallery' }
-          - { part: flows, on: macos-15, only: '-only-testing:WaqtiUITests -skip-testing:WaqtiUITests/BellTests -skip-testing:WaqtiUITests/AppFlowTests/testPlaceGallery -skip-testing:WaqtiUITests/AppFlowTests/testHandsGallery -skip-testing:WaqtiUITests/AppFlowTests/testToldGallery -skip-testing:WaqtiUITests/AppFlowTests/testGallery -skip-testing:WaqtiUITests/AppFlowTests/testAnswerGallery -skip-testing:WaqtiUITests/AppFlowTests/testStorePictures -skip-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
-          - { part: bells, on: macos-15, allow: 1500, only: '-only-testing:WaqtiUITests/BellTests' } # the only ones that speak to the system's notification centre
-          - { part: store-phone, on: macos-15, allow: 1500, device: 'iPhone 17 Pro Max', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures -only-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
-          - { part: store-pad, on: macos-15, allow: 1500, device: 'iPad Pro 13-inch', only: '-only-testing:WaqtiUITests/AppFlowTests/testStorePictures -only-testing:WaqtiUITests/AppFlowTests/testStoreNews' }
+          - { part: flows, on: macos-15, only: '-only-testing:WaqtiUITests/AppFlowTests/testMainPagesToTheirFeet -only-testing:WaqtiUITests/AppFlowTests/testMainPagesToTheirFeetWhileTheClockRuns -only-testing:WaqtiUITests/AppFlowTests/testRowsFarDownTheAccountPageOpen -only-testing:WaqtiUITests/AppFlowTests/testInnerPagesToTheirFeet' }
+          - { part: flows, on: macos-26, only: '-only-testing:WaqtiUITests/AppFlowTests/testMainPagesToTheirFeet -only-testing:WaqtiUITests/AppFlowTests/testMainPagesToTheirFeetWhileTheClockRuns -only-testing:WaqtiUITests/AppFlowTests/testRowsFarDownTheAccountPageOpen -only-testing:WaqtiUITests/AppFlowTests/testInnerPagesToTheirFeet' }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -43,6 +38,9 @@ jobs:
         run: |
           set -o pipefail
           pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('${{ matrix.device || 'iPhone 1' }}')][-1])"; }
+          # the app of a reader, not of a sample: how hard it works, and what it is busy with when it is too busy
+          [ "${{ matrix.part }}" != bells -a "${{ matrix.part }}" != flows ] || ( set +e +o pipefail; for n in $(seq 1 420); do p=$(ps -Ao pid,comm | grep 'Waqti\.app/Waqti$' | awk '{print $1}' | head -1); if [ -n "$p" ]; then c=$(ps -o pcpu= -p $p | cut -d. -f1 | tr -d ' '); echo "$(date -u +%T) $p ${c}%" >> res/cpu.txt
+              [ "${c:-0}" -lt 60 ] || [ $(ls res | grep -c '^sample-') -gt 40 ] || sudo sample $p 2 -mayDie -file res/sample-$(date -u +%H%M%S).txt > /dev/null 2>&1; fi; sleep 6; done ) &
           # another try only when the machine lost its simulator; a test that fails is a failure the first time
           for try in 1 2 3; do
             id=$(pick); rm -rf out.xcresult
@@ -66,13 +64,3 @@ jobs:
           cd res; git init -q -b out; git config user.name ci; git config user.email ci@users.noreply.github.com
           git add -A -f; git commit -qm "${{ github.sha }} ${{ job.status }}"
           for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-${{ matrix.part }} && exit 0; sleep $((t * 8)); done; exit 1
-  # the same code optimised for a real phone, unsigned: some mistakes show only here
-  phone:
-    runs-on: macos-26-intel
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          set -o pipefail
-          xcodebuild build -project ios/Waqti.xcodeproj -scheme Waqti -configuration Release -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.txt 2>&1 || { grep -E "error:" build.txt | sort -u | head -40; exit 1; }
-          du -sh dd/Build/Products/Release-iphoneos/Waqti.app

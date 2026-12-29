@@ -45,7 +45,7 @@ struct AppearancePanel: View {
 
     @ViewBuilder private var appearance: some View {
         if !pdf {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 129), spacing: 10)], spacing: 10) {
+            Tiles(least: 129) {
                 ForEach(ReadingPaper.presets.indices, id: \.self) { i in
                     let preset = ReadingPaper.presets[i]
                     let selected = paper.values == preset.1

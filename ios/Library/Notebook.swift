@@ -49,7 +49,7 @@ struct NotebookView: View {
                     Hint("لا توجد مقتطفات بهذه المواصفات.")
                     ActionButton("أظهر كل المقتطفات", "arrow.counterclockwise", tint: .secondary) { search = ""; color = 0 }
                 }
-                ForEach(filtered) { item in QuoteRow(quote: item) }
+                Rows(items: filtered) { item in QuoteRow(quote: item) }
             }
             if let book {
                 if !all.isEmpty || !store.data.str("note-" + book.id).trimmed.isEmpty || !store.markers(book).isEmpty {
