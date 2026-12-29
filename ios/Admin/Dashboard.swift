@@ -92,7 +92,7 @@ private struct Metrics: View {
         let metrics = data.obj("metrics")
         let week = data.rows("quiz")
         let maximum = max(1, week.map { $0.int("count") }.max() ?? 1)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 131), spacing: 10)], spacing: 10) {
+        Tiles(least: 131) {
             ForEach(fields.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 5) {
                     Text(ar(metrics.str(fields[i].0, "0"))).font(.titleInk(27)).foregroundColor(Ink.teal)

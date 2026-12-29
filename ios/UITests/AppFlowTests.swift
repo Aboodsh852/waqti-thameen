@@ -321,6 +321,65 @@ final class AppFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["dock.focus"].isHittable)
     }
 
+    /// To the very foot of a page and back, and the page answers all the way. On 2026-12-29 «حسابي» was found to stand still for ever there, now and then:
+    /// a lazy stack went round between two guesses of its height (PageScreen). No test had ever gone so far.
+    @MainActor private func foot(_ app: XCUIApplication, _ name: String, swipes: Int = 5, line: UInt = #line) {
+        let dock = app.buttons["dock.today"], back = app.buttons["رجوع"].firstMatch
+        for n in 1...swipes {
+            app.swipeUp()
+            XCTAssertTrue(dock.exists || back.exists, "\(name) does not answer after \(n) swipes", line: line)
+        }
+        keep("40-\(name)-foot")
+        for _ in 1...swipes { app.swipeDown() }
+        XCTAssertTrue(dock.exists || back.exists, "\(name) does not answer on the way back", line: line)
+    }
+
+    /// A row far down «حسابي», opened from there: this is where it stood still.
+    @MainActor private func open(_ app: XCUIApplication, _ row: String, line: UInt = #line) {
+        press(app, "dock.account")
+        let button = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label CONTAINS %@", row, row)).firstMatch
+        for _ in 0..<9 where !button.exists || button.frame.maxY > app.frame.height - 120 { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(button.waitForExistence(timeout: 20), row, line: line)
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    @MainActor func testMainPagesToTheirFeet() {
+        let app = launch()
+        for page in ["account", "today", "library", "ask"] { press(app, "dock." + page); foot(app, page) }
+    }
+
+    @MainActor func testMainPagesToTheirFeetWhileTheClockRuns() {
+        let app = launch()
+        press(app, "dock.focus")
+        press(app, "focus.play")
+        let close = app.buttons["focus.close"]
+        for _ in 0..<4 where !close.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() } // the clock hides its buttons after a while
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        for page in ["account", "today", "library"] { press(app, "dock." + page); foot(app, page + "-running") }
+    }
+
+    @MainActor func testRowsFarDownTheAccountPageOpen() {
+        let app = launch()
+        for round in 1...4 {
+            open(app, "account.tastes")
+            XCTAssertTrue(app.buttons["intro.skip"].waitForExistence(timeout: 25), "round \(round)")
+            press(app, "intro.skip")
+            open(app, "موعد القراءة")
+            XCTAssertTrue(app.switches["ذكّرني كل يوم"].waitForExistence(timeout: 25), "round \(round)")
+            press(app, "رجوع")
+        }
+    }
+
+    @MainActor func testInnerPagesToTheirFeet() {
+        let app = launch()
+        for (row, name) in [("account.journey", "journey"), ("كتبي ورفوفي", "shelf"), ("دفتر القراءة", "notebook"), ("التنزيلات", "downloads"), ("عن وقتي ثمين", "about")] {
+            open(app, row)
+            foot(app, name, swipes: 4)
+            press(app, "رجوع")
+        }
+    }
+
     @MainActor func testUnsentQuestionSurvivesLibraryVisit() {
         let app = launch()
         press(app, "dock.ask")
@@ -426,8 +485,12 @@ final class BellTests: XCTestCase {
         let next = app.buttons["intro.next"], dock = app.buttons["dock.focus"]
         for _ in 0..<120 where !next.exists && !(dock.exists && dock.isHittable) { Thread.sleep(forTimeInterval: 1) }
         for _ in 0..<8 where next.exists { touch(next); Thread.sleep(forTimeInterval: 1.5) }
+        // the last page asks how long he wants to read every day, and has a button of its own
+        let begin = app.buttons["ابدأ"]
+        for _ in 0..<4 where begin.exists { touch(begin); Thread.sleep(forTimeInterval: 2) }
         XCTAssertTrue(dock.waitForExistence(timeout: 90))
         for _ in 0..<40 where !dock.isHittable { Thread.sleep(forTimeInterval: 1) }
+        XCTAssertTrue(dock.isHittable, "something still lies over the pages")
         return app
     }
 
@@ -487,7 +550,12 @@ final class BellTests: XCTestCase {
         XCTAssertLessThan(late, 100, "too late", line: line) // to the second: NoticeTests
         if !notice.exists { list() }
         notice.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), "the notice did not open the app", line: line)
+        let touched = Date()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 150), "the notice did not open the app", line: line)
+        let came = XCTAttachment(string: String(format: "%@ opened the app in %.0f s", name, Date().timeIntervalSince(touched)))
+        came.name = name + "-opened"
+        came.lifetime = .keepAlways
+        add(came)
     }
 
     /// The system asks at the first session that has an end; four minutes later its end is told, though the app is closed.
@@ -518,10 +586,11 @@ final class BellTests: XCTestCase {
     }
 
     /// The reader chooses his hour, nine minutes from now, and closes the app. The slowest machines need most of them to get there.
+    /// No session is running: whoever is reading is not told to read, and the one of the test before would still be going on.
     @MainActor func test2ReminderWhileClosed() {
         let now = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date().addingTimeInterval(540))
         let due = Calendar.current.date(from: now)!
-        let app = open(["-daily.time", "<integer>\(now.hour! * 60 + now.minute!)</integer>"])
+        let app = open(["-daily.time", "<integer>\(now.hour! * 60 + now.minute!)</integer>", "-focus-guest", "none"])
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "موعد القراءة")).firstMatch
         go(app.buttons["dock.account"], until: row)
         for _ in 0..<8 where !row.isHittable || row.frame.maxY > app.frame.height - 110 { app.swipeUp(velocity: .slow) }

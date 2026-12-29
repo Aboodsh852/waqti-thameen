@@ -115,7 +115,7 @@ struct BookView: View {
     }
 
     private var tools: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 71), spacing: 7)], spacing: 8) {
+        Tiles(least: 71, gap: 7, rowGap: 8) {
             if book.paper { shortcut("صفحتي", "flag") { pane = .reach } }
             if count > 0 { shortcut("خطة ختم", "calendar") { pane = .plan } }
             shortcut("الدفتر", "square.and.pencil") { store.push(.notebook(book)) }

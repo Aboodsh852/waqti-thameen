@@ -43,6 +43,9 @@ jobs:
         run: |
           set -o pipefail
           pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('${{ matrix.device || 'iPhone 1' }}')][-1])"; }
+          # the app of a reader, not of a sample: how hard it works, and what it is busy with when it is too busy
+          [ "${{ matrix.part }}" != bells -a "${{ matrix.part }}" != flows ] || ( set +e +o pipefail; for n in $(seq 1 420); do p=$(ps -Ao pid,comm | grep 'Waqti\.app/Waqti$' | awk '{print $1}' | head -1); if [ -n "$p" ]; then c=$(ps -o pcpu= -p $p | cut -d. -f1 | tr -d ' '); echo "$(date -u +%T) $p ${c}%" >> res/cpu.txt
+              [ "${c:-0}" -lt 60 ] || [ $(ls res | grep -c '^sample-') -gt 40 ] || sudo sample $p 2 -mayDie -file res/sample-$(date -u +%H%M%S).txt > /dev/null 2>&1; fi; sleep 6; done ) &
           # another try only when the machine lost its simulator; a test that fails is a failure the first time
           for try in 1 2 3; do
             id=$(pick); rm -rf out.xcresult

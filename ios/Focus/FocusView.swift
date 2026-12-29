@@ -539,7 +539,7 @@ struct FocusView: View {
                     Hint("الأنشطة المباشرة غير متاحة على هذا الجهاز أو مغلقة في الإعدادات.")
                 }
             }
-            RowAction(icon: "target", title: "وِردي اليومي", detail: "\(ar(store.goal)) دقيقة") { pane = .goal }
+            RowAction(icon: "target", title: "وِردي اليومي", detail: minutesName(store.goal)) { pane = .goal }
             RowAction(icon: "chart.bar", title: "رحلتي") { close(); store.push(.journey) }
         }
     }
