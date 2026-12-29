@@ -50,6 +50,9 @@ struct SkyHeader<Actions: View>: View {
     }
 }
 
+/// A page and everything on it. Its rows are laid out whole, never lazily: a lazy stack guesses the heights of the rows that are out of sight, and with rows as
+/// unlike as these it could go round for ever between two guesses while the page moved or another was opened over it, and the app stood still
+/// (iOS 26, seen on 2026-12-29 on «حسابي»). A long list gives itself out by portions instead: `Rows`. What is alike in size may stay lazy: the covers of a hall, a rail.
 struct PageScreen<Content: View>: View {
     @Environment(\.verticalSizeClass) private var verticalClass
     @Environment(\.dynamicTypeSize) private var type
@@ -82,13 +85,14 @@ struct PageScreen<Content: View>: View {
         VStack(spacing: -22) {
             SkyHeader(title, subtitle: subtitle, back: back, short: short) { actions }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                     if short && !subtitle.isEmpty {
                         Text(subtitle).font(.waqti(14)).foregroundColor(Ink.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     content
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 19).padding(.top, short ? 13 : 22).padding(.bottom, 32)
                 .readingWidth()
             }
@@ -135,7 +139,8 @@ struct HeroScreen<Hero: View, Content: View>: View {
                                 Color.clear.onChange(of: sky.frame(in: .global).maxY < top + 4) { gone in away = gone }
                             }
                         }
-                    LazyVStack(alignment: .leading, spacing: 16) { content }
+                    VStack(alignment: .leading, spacing: 16) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 19).padding(.bottom, 32).readingWidth()
                 }
             }
@@ -225,7 +230,8 @@ struct Panel<Content: View>: View {
                     .keyboardShortcut(.escape, modifiers: [])
             }.padding(.horizontal, 18).padding(.top, verticalClass == .compact ? 6 : 18).padding(.bottom, 7)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 15) { content }
+                VStack(alignment: .leading, spacing: 15) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.vertical, 12).padding(.bottom, 18)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -339,5 +345,59 @@ struct SlowNote: View {
                     step = next
                 }
             }
+    }
+}
+
+/// A list that may be long, given out by portions.
+struct Rows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    var step = 50
+    @ViewBuilder let row: (Item) -> Row
+    @State private var shown = 0
+
+    var body: some View {
+        let end = max(step, shown)
+        ForEach(items.prefix(end)) { row($0) }
+        if items.count > end { ActionButton("أظهر المزيد", "plus", tint: .secondary) { shown = end + step } }
+    }
+}
+
+/// Equal columns, and rows as high as their highest tile: what a lazy grid draws, laid out whole.
+struct Tiles: Layout {
+    /// as many columns as this least width leaves room for, unless their number is given
+    var least: CGFloat = 0
+    var most: CGFloat = .infinity
+    var count: Int?
+    var gap: CGFloat = 10
+    var rowGap: CGFloat?
+
+    private func columns(_ width: CGFloat) -> (count: Int, width: CGFloat) {
+        let n = max(1, count ?? Int((width + gap) / (least + gap)))
+        return (n, max(0, (width - gap * CGFloat(n - 1)) / CGFloat(n)).bounded(0...most))
+    }
+
+    private func heights(_ width: CGFloat, _ tiles: Subviews) -> [CGFloat] {
+        let column = columns(width)
+        return stride(from: 0, to: tiles.count, by: column.count).map { first in
+            tiles[first..<min(tiles.count, first + column.count)].map { $0.sizeThatFits(ProposedViewSize(width: column.width, height: nil)).height }.max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = min(4000, proposal.width ?? 320), rows = heights(width, subviews)
+        return CGSize(width: width, height: rows.reduce(0, +) + (rowGap ?? gap) * CGFloat(max(0, rows.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = columns(bounds.width), step = column.width + gap
+        let left = bounds.minX + (bounds.width - step * CGFloat(column.count) + gap) / 2
+        var y = bounds.minY
+        for (r, height) in heights(bounds.width, subviews).enumerated() {
+            for k in 0..<column.count where r * column.count + k < subviews.count {
+                subviews[r * column.count + k].place(at: CGPoint(x: left + CGFloat(k) * step + column.width / 2, y: y + height / 2), anchor: .center,
+                                                    proposal: ProposedViewSize(width: column.width, height: nil))
+            }
+            y += height + (rowGap ?? gap)
+        }
     }
 }
