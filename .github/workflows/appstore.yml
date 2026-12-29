@@ -37,7 +37,7 @@ jobs:
           for t in 1 2 3 4 5; do git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" out:refs/heads/ios-part-archive && exit 0; sleep $((t * 8)); done; exit 1
   send:
     if: (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.actor == github.repository_owner
-    runs-on: macos-15 # Apple silicon with Xcode 26
+    runs-on: macos-26-intel # Xcode 26
     timeout-minutes: 60
     permissions: { contents: read }
     env:
@@ -70,3 +70,4 @@ jobs:
           ipa=$(ls store/*.ipa); unzip -q "$ipa" -d open; python3 scripts/archive.py open/Payload/Waqti.app signed
           [ "$UPLOAD" = true ] || { echo "signed and checked, not sent"; exit 0; }
           xcrun altool --upload-app -t ios -f "$ipa" --apiKey "$KEY" --apiIssuer "$ISSUER"
+
