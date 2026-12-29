@@ -1,0 +1,1 @@
+bell-8-reminder: 2.5 s after its time, the app closed
