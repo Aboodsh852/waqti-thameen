@@ -15,6 +15,8 @@ function setup(manager=null) {
   db.exec(readFileSync(new URL('./migrations/0002_plans.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0003_majlis.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0004_safety.sql',import.meta.url),'utf8')); db.exec('PRAGMA foreign_keys=ON')
+  db.exec(readFileSync(new URL('./migrations/0005_push.sql',import.meta.url),'utf8'))
+  if(manager)manager.db=db
   if(manager)manager.grant=id=>db.prepare("INSERT INTO administrators VALUES (?,?)").run(id,Date.now())
   const shelf=new Map()
   const asks=new DatabaseSync(':memory:'); asks.exec(readFileSync(new URL('./ask/schema.sql',import.meta.url),'utf8')); if(manager)manager.asks=asks
@@ -42,6 +44,7 @@ function setup(manager=null) {
       catch(e){ db.exec("ROLLBACK"); throw e }
     }
   }}
+  if(manager)manager.env=env
   return async function call(name,data=null,token='',expected=200) {
     const body=typeof data==='string'?data:data?JSON.stringify(data):undefined
     const headers={'Content-Type':'application/json','Authorization':'Bearer '+token,
@@ -244,4 +247,75 @@ test('the public pages stand alone, and one of them deletes an account',async()=
     const r=await page(path), t=await r.text(); assert.equal(r.status,200); assert.match(r.headers.get('content-type'),/text\/html/); assert.ok(t.includes(word),path); assert.ok(t.includes('dir="rtl"')); assert.doesNotMatch(r.headers.get('content-security-policy'),/unsafe/) }
   assert.equal((await page('/nothing')).status,404)
   const r=await worker.fetch(new Request('https://example.invalid/privacy',{method:'HEAD'}),{DB:{prepare(){}}},{waitUntil(){}}); assert.equal(r.status,200)
+})
+
+import {drain,tick} from './push.mjs'
+
+test('push: targeted events, replay, privacy, membership, daily reminders and sign-out',async()=>{
+  const manager={},call=setup(manager),{db,env}=manager
+  const create=name=>call('register',{name,password:randomUUID(),identifier:name+'@example.invalid'})
+  const owner=await create('Owner'),a=await create('ReaderA'),b=await create('ReaderB'),c=await create('ReaderC')
+  manager.grant(owner.id)
+  const register=(u,d,choices)=>call('push/device',{device:d.repeat(64),installation:u.id,choices},u.token)
+  const inbox=async u=>(await call('push/inbox',null,u.token)).items
+  const kinds=['plans','daily','messages','replies','thanks']
+  await register(a,'a',kinds);await register(b,'b',['replies','messages']);await register(c,'c',['messages'])
+  await call('push/device',{device:'a',installation:a.id,choices:['plans']},a.token,400)
+  await call('push/inbox',null,'',401)
+  const now=Date.now(),today=new Date(now+10800000).toISOString().slice(0,10)
+  const p=await call('admin/plan',{title:'كتاب الوقت',author:'كاتب',first:1,last:20,parts:4,start:today,pdf_id:'sh-147927'},owner.token,201)
+  for(const u of [a,b])await call('majlis/join',{id:p.id},u.token)
+  const announcement={members:true,body:'لقاء المجلس اليوم',nonce:randomUUID()}
+  await call('admin/announce',announcement,c.token,403)
+  for(const i of [1,2])await call('admin/announce',announcement,owner.token)
+  assert.equal((await inbox(c)).some(x=>x.kind==='messages'),false)
+  assert.equal((await inbox(a)).filter(x=>x.kind==='messages').length,1)
+  for(const u of [a,b])await call('majlis/done',{id:p.id,part:0},u.token)
+  await call('majlis/benefit',{id:p.id,part:0,body:'القراءة مفيدة'},a.token)
+  const parent=db.prepare('SELECT id FROM benefits').get().id
+  await call('majlis/benefit',{id:p.id,part:0,parent,body:'أحسنت النقل'},b.token)
+  for(const i of [1,2])await call('majlis/thank',{benefit:parent,on:true},b.token)
+  assert.equal((await inbox(a)).filter(x=>x.kind==='replies').length,1)
+  assert.equal((await inbox(b)).some(x=>x.kind==='replies'),false)
+  assert.equal((await inbox(a)).filter(x=>x.kind==='thanks').length,1)
+  db.exec('UPDATE push_queue SET due=0')
+  const sent=[],send=async(_,device,n)=>{sent.push(device[0]+':'+n.kind);return {ok:true}}
+  await Promise.all([drain({...env,APNS_KEY:'test'},send),drain({...env,APNS_KEY:'test'},send)])
+  assert.deepEqual(sent.sort(),['a:messages','a:plans','a:replies','a:thanks','b:messages'])
+  await call('majlis/benefit',{id:p.id,part:0,parent,body:'فائدة جديدة'},b.token)
+  db.prepare('INSERT INTO blocks VALUES(?,?,?)').run(a.id,b.id,now)
+  await drain({...env,APNS_KEY:'test'},send)
+  assert.equal(sent.length,5)
+  assert.equal((await inbox(a)).some(x=>x.kind==='replies'),false)
+  const morning=Date.parse(today+'T06:00:00Z')+86400000
+  await tick(env,morning);await tick(env,morning+300000)
+  assert.equal((await inbox(a)).filter(x=>x.kind==='daily').length,1)
+  assert.equal((await inbox(c)).some(x=>x.kind==='daily'),false)
+  await call('logout',{},a.token)
+  assert.equal(db.prepare('SELECT count(*) n FROM push_queue').get().n,0)
+  await register(b,'b',[])
+  await call('admin/announce',{...announcement,members:false,nonce:randomUUID()},owner.token)
+  assert.equal(db.prepare('SELECT count(*) n FROM push_queue').get().n,1)
+  await drain({...env,APNS_KEY:'test'},async()=>({invalid:true}))
+  assert.equal(db.prepare('SELECT count(*) n FROM push_devices').get().n,0)
+})
+
+test('Apple push transport stays on the APNs origin without forwarding credentials or private text',async()=>{
+  const {deliver}=await import('./push.mjs')
+  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+  const APNS_KEY=Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64')
+  const original=globalThis.fetch
+  try {
+    globalThis.fetch=async(url,opts)=>{
+      assert.equal(url,'https://api.push.apple.com/3/device/'+'0'.repeat(64))
+      assert.equal(opts.redirect,'manual')
+      assert.equal(opts.headers['apns-topic'],'app.waqti.thameen')
+      assert.equal(opts.headers['apns-push-type'],'alert')
+      assert.equal(JSON.parse(opts.body).open,'inbox')
+      assert.ok(!opts.body.includes('private example'))
+      return Response.json({reason:'BadDeviceToken'},{status:400})
+    }
+    const r=await deliver({APNS_KEY},'0'.repeat(64),{kind:'messages',title:'رسالة الإدارة',body:'private example',id:'message'})
+    assert.equal(r.invalid,true)
+  } finally { globalThis.fetch=original }
 })

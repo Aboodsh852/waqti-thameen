@@ -1,3 +1,4 @@
+import {notifications,drain,tick} from './push.mjs'
 import {management,localDay,selected,summary} from './club.mjs'
 import {majlis,upload} from './majlis.mjs'
 import {safety,mayWrite,decent,apart,ENOUGH} from './safety.mjs'
@@ -101,6 +102,7 @@ async function dispatch(request, env, ctx) {
   check(row,401,'session')
   const user=row.reader
   const tools={path,url,request,sql,DB,BUCKET:env.BUCKET,user,now,body,limit,reply,check,clean,env}
+  if(url.pathname.startsWith('/v1/push/')||path==='POST /v1/admin/announce')return notifications({...tools,hash})
   if(raw) return upload(tools)
   if(/^\/v1\/majlis(\/|$)/.test(url.pathname)) return majlis(tools)
   if(url.pathname==='/v1/role'||url.pathname.startsWith('/v1/admin'))
@@ -168,7 +170,14 @@ async function dispatch(request, env, ctx) {
   }
   return reply({error:'route'},404)
 }
-export default {async fetch(request,env,ctx) {
-  try { return await dispatch(request,env,ctx) }
+export default {
+ async scheduled(event,env,ctx){ctx.waitUntil(tick(env,event.scheduledTime))},
+ async fetch(request,env,ctx) {
+  try {
+    const response=await dispatch(request,env,ctx)
+    if(response.ok&&request.method==='POST'&&/[/](plan|cancel|announce|benefit|thank)$/.test(new URL(request.url).pathname))
+      ctx.waitUntil(drain(env))
+    return response
+  }
   catch(e) { return e instanceof Response?e:reply({error:'internal'},500) }
 }}
